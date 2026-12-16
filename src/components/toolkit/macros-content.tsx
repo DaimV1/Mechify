@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { matchesCad } from "@/lib/cad-search";
+import { CadFilter } from "./cad-filter";
 import { additionalMacros } from "@/lib/additional-macros";
 import { Download } from "lucide-react";
 import { CopyResult } from "@/components/toolkit/calc-ui";
@@ -41,8 +44,8 @@ function groups(locale: Locale) {
           name: tx(locale, "Batch-export tekeningen naar PDF", "Batch-export drawings to PDF"),
           note: tx(
             locale,
-            "Exporteert elke geopende, al opgeslagen tekening naar PDF.",
-            "Exports every open, already-saved drawing to PDF.",
+            "Exporteert opgeslagen open tekeningen. Bestaande en dubbele PDF-doelen worden overgeslagen.",
+            "Exports open saved drawings. Existing and duplicate PDF targets are skipped.",
           ),
         },
         {
@@ -121,8 +124,8 @@ function groups(locale: Locale) {
           name: tx(locale, "Batch-export tekeningen naar PDF", "Batch-export drawings to PDF"),
           note: tx(
             locale,
-            "Exporteert elke geopende, al opgeslagen tekening naar PDF.",
-            "Exports every open, already-saved drawing to PDF.",
+            "Exporteert opgeslagen open tekeningen. Bestaande en dubbele PDF-doelen worden overgeslagen.",
+            "Exports open saved drawings. Existing and duplicate PDF targets are skipped.",
           ),
         },
         {
@@ -187,6 +190,16 @@ function MacroValidation({ file, locale }: { file: string; locale: Locale }) {
 
 export function MacroDownloads() {
   const { locale } = useLocale();
+  const [query, setQuery] = useState("");
+  const results = groups(locale).map(group => ({
+    ...group,
+    macros: [
+        ...group.macros.map((m) => ({ ...m, source: null as string | null })),
+        ...additionalMacros
+          .filter((m) => group.title.startsWith(m.software))
+          .map((m) => ({ ...m, name: m.name[locale], note: m.note[locale] })),
+      ].filter(m => matchesCad(query, group.title, m.name, m.note, m.file)),
+  })).filter(group => group.macros.length);
   return (
     <section className="source-resources">
       <p className="mono muted">
@@ -211,17 +224,14 @@ export function MacroDownloads() {
           )}
         </p>
       </div>
-      {groups(locale).map((group) => (
+      <CadFilter value={query} onChange={setQuery} hint="Inventor PDF, SolidWorks STEP"
+        count={results.reduce((n, group) => n + group.macros.length, 0)} />
+      {results.map((group) => (
         <section key={group.title}>
           <h2>{group.title}</h2>
           <p>{group.install}</p>
           <div>
-            {[
-              ...group.macros.map((m) => ({ ...m, source: null as string | null })),
-              ...additionalMacros
-                .filter((m) => group.title.startsWith(m.software))
-                .map((m) => ({ ...m, name: m.name[locale], note: m.note[locale] })),
-            ].map((m) => (
+            {group.macros.map((m) => (
               <article key={m.file}>
                 <h3>{m.name}</h3>
                 <p>{m.note}</p>

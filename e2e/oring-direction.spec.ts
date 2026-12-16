@@ -29,7 +29,7 @@ for (const locale of ["nl", "en"] as const) {
         await expect(page.locator("figure")).toHaveCount(0);
         await expect(page.locator("dl[aria-live]")).toHaveCount(0);
         await expect(page.getByRole("table")).toBeVisible();
-        await expect(page.getByRole("table")).toContainText("2,84 mm");
+        await expect(page.getByRole("table")).toContainText((locale === "en" ? "2.84 mm" : "2,84 mm"));
         await expect.poll(() => new URL(page.url()).searchParams.get("dir")).toBe(invalid);
         await expect.poll(() => new URL(page.url()).searchParams.get("keep")).toBe("example");
         await expect.poll(() => new URL(page.url()).hash).toBe("#calculator");
@@ -48,11 +48,11 @@ for (const locale of ["nl", "en"] as const) {
           "aria-label",
           new RegExp(axial ? "axial|axiale" : "radial|radiale"),
         );
-        await expect(page.locator("figure")).toContainText("t 2,84");
+        await expect(page.locator("figure")).toContainText((locale === "en" ? "t 2.84" : "t 2,84"));
         await copy.click();
         await expect
           .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-          .toContain(`${label} = 2,84 mm`);
+          .toContain((locale === "en" ? `${label} = 2.84 mm` : `${label} = 2,84 mm`));
         await expect.poll(() => new URL(page.url()).searchParams.get("dir")).toBe(valid);
         await expect.poll(() => new URL(page.url()).searchParams.get("keep")).toBe("example");
         await expect.poll(() => new URL(page.url()).hash).toBe("#calculator");
@@ -74,7 +74,7 @@ for (const locale of ["nl", "en"] as const) {
         exact: true,
       }),
     ).toBeVisible();
-    await expect(page.locator("figure")).toContainText("t 2,84");
+    await expect(page.locator("figure")).toContainText((locale === "en" ? "t 2.84" : "t 2,84"));
     await expect.poll(() => new URL(page.url()).hash).toBe("#calculator");
   });
 }

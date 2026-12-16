@@ -1,3 +1,5 @@
+import { numberFor } from "@/lib/i18n/number";
+import { SolveFor } from "@/components/calculators/solve-for";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -152,6 +154,14 @@ const T = {
 };
 
 export function BearingLifeCalc() {
+  return (
+    <SolveFor tool="life">
+      <Forward />
+    </SolveFor>
+  );
+}
+
+function Forward() {
   const { locale } = useLocale();
   const t = T[locale];
   const [search, setSearch] = useSearchParams();
@@ -226,14 +236,14 @@ export function BearingLifeCalc() {
         rpm,
         typeLabel(bearingType),
         String(reliabilityLabel ?? 10),
-        fmtBearingLife(l10M, 2),
-        fmtBearingLife(l10h),
-        fmtBearingLife(l10Adj, 2),
-        fmtBearingLife(l10hAdj),
+        numberFor(locale, fmtBearingLife, l10M, 2),
+        numberFor(locale, fmtBearingLife, l10h),
+        numberFor(locale, fmtBearingLife, l10Adj, 2),
+        numberFor(locale, fmtBearingLife, l10hAdj),
       ),
     ];
     if (S0 != null) {
-      lines.push(t.copyStatic(fmtBearingLife(S0, 2)));
+      lines.push(t.copyStatic(numberFor(locale, fmtBearingLife, S0, 2)));
       lines.push(s0Status === "fail" ? t.s0Fail : s0Status === "caution" ? t.s0Caution : t.s0Ok);
     }
     if (highSpeedWarning) lines.push(t.speedWarning);
@@ -352,17 +362,20 @@ export function BearingLifeCalc() {
                 [
                   {
                     label: t.resultL10,
-                    value: `${fmtBearingLife(l10M, 2)} × 10⁶ ${locale === "en" ? "rev" : "omw."}`,
+                    value: `${numberFor(locale, fmtBearingLife, l10M, 2)} × 10⁶ ${locale === "en" ? "rev" : "omw."}`,
                   },
-                  { label: t.resultL10h, value: `${fmtBearingLife(l10h)} h` },
+                  { label: t.resultL10h, value: `${numberFor(locale, fmtBearingLife, l10h)} h` },
                   reliabilityId !== "90"
                     ? {
                         label: t.resultL10Adj,
-                        value: `${fmtBearingLife(l10Adj ?? 0, 2)} × 10⁶ ${locale === "en" ? "rev" : "omw."}`,
+                        value: `${numberFor(locale, fmtBearingLife, l10Adj ?? 0, 2)} × 10⁶ ${locale === "en" ? "rev" : "omw."}`,
                       }
                     : null,
                   reliabilityId !== "90"
-                    ? { label: t.resultL10hAdj, value: `${fmtBearingLife(l10hAdj ?? 0)} h` }
+                    ? {
+                        label: t.resultL10hAdj,
+                        value: `${numberFor(locale, fmtBearingLife, l10hAdj ?? 0)} h`,
+                      }
                     : null,
                 ].filter(Boolean) as { label: string; value: string }[]
               }
@@ -400,7 +413,9 @@ export function BearingLifeCalc() {
           </p>
         ) : (
           <>
-            <ResultGrid items={[{ label: t.resultS0, value: fmtBearingLife(S0, 2) }]} />
+            <ResultGrid
+              items={[{ label: t.resultS0, value: numberFor(locale, fmtBearingLife, S0, 2) }]}
+            />
             <p
               className={`mt-3 text-sm font-medium ${
                 s0Status === "fail"

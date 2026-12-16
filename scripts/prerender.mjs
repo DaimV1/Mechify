@@ -37,9 +37,7 @@ async function buildSsrBundle() {
 
 async function main() {
   await buildSsrBundle();
-  const { renderPage, getAllRoutes } = await import(
-    path.resolve(ssrOutDir, "entry-server.mjs")
-  );
+  const { renderPage, getAllRoutes } = await import(path.resolve(ssrOutDir, "entry-server.mjs"));
 
   const routes = getAllRoutes();
   let injected = 0;
@@ -49,8 +47,7 @@ async function main() {
         ? path.resolve(root, "dist/index.html")
         : path.resolve(root, "dist" + route + ".html");
     if (!fs.existsSync(filePath)) {
-      console.warn(`[prerender] skip ${route}: ${filePath} does not exist`);
-      continue;
+      throw new Error(`[prerender] ${route}: ${filePath} does not exist`);
     }
     const html = await renderPage(route);
     const before = fs.readFileSync(filePath, "utf8");
@@ -61,7 +58,9 @@ async function main() {
     fs.writeFileSync(filePath, after);
     injected++;
   }
-  console.log(`[prerender] injected server-rendered content into ${injected}/${routes.length} routes`);
+  console.log(
+    `[prerender] injected server-rendered content into ${injected}/${routes.length} routes`,
+  );
 
   fs.rmSync(ssrOutDir, { recursive: true, force: true });
 }

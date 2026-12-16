@@ -75,7 +75,7 @@ export function ToolDetail({ section }: { section: ToolSection }) {
         <Link className="back" to="/toolkit">
           ← {tx(locale, "Alle tools", "All tools")}
         </Link>
-        <Eyebrow>{tool.standard}</Eyebrow>
+        <Eyebrow>{tool.standardLabel?.[locale] ?? tool.standard}</Eyebrow>
         <h1>{tool.title[locale]}</h1>
         <p>{tool.blurb[locale]}</p>
       </section>

@@ -120,6 +120,14 @@ export function sizeMotor(input: MotorInput): MotorResult | null {
   // M-7 (16 sept 2026 audit): eta > 1 (an efficiency above 100%) used to pass
   // this guard and produce a motor power lower than the load power itself —
   // physically impossible for a driven mechanism.
+  if (
+    ![v_ms, D_m, mass_kg, mu, alpha_deg, eta, fb, a_ms2, rollerMass_kg ?? 0].every(
+      Number.isFinite,
+    ) ||
+    mu < 0 ||
+    (rollerMass_kg ?? 0) < 0
+  )
+    return null;
   if (!(v_ms > 0) || !(D_m > 0) || !(mass_kg > 0) || !(eta > 0) || !(eta <= 1) || !(fb > 0)) {
     return null;
   }
@@ -132,6 +140,10 @@ export function sizeMotor(input: MotorInput): MotorResult | null {
   const P_motor_W = (P_as_W / eta) * fb;
   const P_as_kW = P_as_W / 1000;
   const P_motor_kW = P_motor_W / 1000;
+  if (
+    ![n_rpm, N_4POLE_50HZ / n_rpm, F, T, P_as_W, P_motor_W, rollerAccelForce].every(Number.isFinite)
+  )
+    return null;
   const iecKw = nextIecKw(P_motor_kW);
   const last = IEC_KW[IEC_KW.length - 1];
   const iecOverRange = P_motor_kW > last;
@@ -167,10 +179,12 @@ export function fmtKw(n: number) {
 }
 
 /** “P=.. kW, n=.. min⁻¹, T=.. Nm, 4-polig 50 Hz, i≈..” */
-export function copyLine(r: MotorResult) {
+export function copyLine(r: MotorResult, locale: "nl" | "en" = "nl") {
   const p = fmtDotComma(r.P_motor_kW, 3);
   const n = fmtDotComma(r.n_rpm, 1);
   const t = fmtDotComma(r.T, 2);
   const iPart = r.i == null ? "" : `, i≈${fmtDotComma(r.i, 1)}`;
-  return `P=${p} kW, n=${n} min⁻¹, T=${t} Nm, 4-polig 50 Hz${iPart}`;
+  if (locale === "en")
+    return `Motor P=${r.P_motor_kW.toFixed(3)} kW · Roller n=${r.n_rpm.toFixed(1)} min⁻¹, T=${r.T.toFixed(2)} Nm, 4-pole 50 Hz${iPart.replace(",", "·").replace(",", ".")}`;
+  return `Motor P=${p} kW · Rol n=${n} min⁻¹, T=${t} Nm, 4-polig 50 Hz${iPart}`;
 }

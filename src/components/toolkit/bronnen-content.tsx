@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { matchesCad } from "@/lib/cad-search";
+import { CadFilter } from "./cad-filter";
 import { ArrowUpRight } from "lucide-react";
 import { tx, useLocale, type Locale } from "@/lib/i18n/locale";
 
@@ -140,7 +143,7 @@ function groups(locale: Locale) {
         },
         {
           href: "https://amesweb.info/fits-tolerances/preferred-tolerances-table.aspx",
-          name: "Amesweb — ISO-passingen",
+          name: tx(locale, "Amesweb — ISO-passingen", "Amesweb — ISO fits"),
           note: tx(
             locale,
             "Rekenhulp voor H7/g6 en verwanten. Controleren tegen de norm.",
@@ -149,7 +152,7 @@ function groups(locale: Locale) {
         },
         {
           href: "https://duursma.nl/kennis/Kennis/Lagerpassingen-en-toleranties",
-          name: "Duursma — Lagerpassingen",
+          name: tx(locale, "Duursma — Lagerpassingen", "Duursma — Bearing fits (NL)"),
           note: tx(
             locale,
             "Rotatie, SKF-tabellen, huis en as. Ook op deze site onder Lagerpassingen.",
@@ -157,8 +160,13 @@ function groups(locale: Locale) {
           ),
         },
         {
+          href: "https://www.rotorclip.com/product/dsh-25/",
+          name: "Rotor Clip DSH-25",
+          note: tx(locale, "Fabrikantgegevens voor de asgroef van Ø25 mm.", "Manufacturer data for the retaining ring groove on a 25 mm shaft."),
+        },
+        {
           href: "https://verspanenmuzo.wordpress.com/2015/02/24/seegerring-groef-tabbel/",
-          name: "verspanen-metaal — Seegerringgroef",
+          name: tx(locale, "verspanen-metaal — Seegerringgroef", "verspanen-metaal — Circlip groove (NL)"),
           note: tx(
             locale,
             "Werkplaatstabel DIN 471/472. Ook op deze site onder Seegerringgroef.",
@@ -167,7 +175,7 @@ function groups(locale: Locale) {
         },
         {
           href: "https://www.wurth.nl/nl/wuerth_nl/uw_branche/architecten_en_planners/din__en_normdelen/voorspan_en_aandraaimoment_3/voorspanaandraai.php",
-          name: "Würth — Aandraaimoment (VDI 2230)",
+          name: tx(locale, "Würth — Aandraaimoment (VDI 2230)", "Würth — Tightening torque (VDI 2230, NL)"),
           note: tx(
             locale,
             "Tabel A1, μ = 0,14. Ook op deze site onder Bevestigingsmateriaal.",
@@ -190,9 +198,16 @@ function groups(locale: Locale) {
 
 export function ReferenceResources() {
   const { locale } = useLocale();
+  const [query, setQuery] = useState("");
+  const results = groups(locale).map(group => ({
+    ...group,
+    links: group.links.filter(link => matchesCad(query, group.title, link.name, link.note)),
+  })).filter(group => group.links.length);
   return (
     <section className="source-resources">
-      {groups(locale).map((group) => (
+      <CadFilter value={query} onChange={setQuery} hint="STEP, SKF, DIN 471"
+        count={results.reduce((n, group) => n + group.links.length, 0)} />
+      {results.map((group) => (
         <section key={group.title}>
           <h2>{group.title}</h2>
           <div>

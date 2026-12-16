@@ -6,16 +6,14 @@ import {
   ALL_BORES,
   effectiveForce,
   extendForce,
-  fmtAir,
-  fmtN0,
-  minBoreFor,
+  cylinderSelection,
+  cylinderPressure,
   retractForce,
 } from "@/lib/calculators/pneumatic";
 import {
   columnCapacity,
   eFor,
   END_CONDITIONS,
-  fmtDotComma,
   kDesignFor,
   MATERIALS_E,
   rp02For,
@@ -47,17 +45,17 @@ const CYLINDER_META: EngineeringSourceMeta = {
   checkedDate: "2026-09-17",
   validityRange: { nl: "Boring tot Ø320 mm", en: "Bore up to Ø320 mm" },
   assumptions: {
-    nl: "ISO 15552/6432 zijn interwisselbaarheid-/montagemaatnormen, geen krachtprestatiegarantie. F = p·A hierboven is theoretisch (geen wrijving); een wrijvingsrendement en het luchtverbruik staan als optionele controle onderaan. Leidingdrukverlies, snelheids-/debietlimieten en demping zitten niet in dit model — reken zelf een veiligheidsfactor.",
-    en: "ISO 15552/6432 are interchangeability/mounting-dimension standards, not a force-performance guarantee. F = p*A above is theoretical (no friction); a friction efficiency and air consumption are available as an optional check below. Line pressure drop, speed/flow limits and cushioning are not modelled — add your own safety factor.",
+    nl: "ISO 15552/6432 zijn interwisselbaarheid-/montagemaatnormen, geen krachtprestatiegarantie. F = p·A hierboven is theoretisch (geen wrijving); η telt mee in de selectie. Leidingdrukverlies, snelheids-/debietlimieten en demping zitten niet in dit model — reken zelf een veiligheidsfactor.",
+    en: "ISO 15552/6432 are interchangeability/mounting-dimension standards, not a force-performance guarantee. F = p*A above is theoretical (no friction); efficiency is included in sizing. Line pressure drop, speed/flow limits and cushioning are not modelled — add your own safety factor.",
   },
   sourceUrl: "https://committee.iso.org/standard/66921.html?browse=ics",
 };
 
 const T = {
   nl: {
-    heading: "ISO-boring bij een last",
+    heading: "Dubbelwerkende cilinder",
     intro:
-      "F = p · A, dubbelwerkende cilinder. Zoekt de kleinste standaard boring (ISO 15552 / ISO 6432) die bij uitschuiven de opgegeven last haalt — zonder marge.",
+      "F = p · A, dubbelwerkende cilinder. Effectieve kracht = 0,1 × p (bar overdruk) × A (mm²) × η. Bij intrekken telt alleen de ringoppervlakte. Geen tegendruk of veiligheidsmarge. Controleer de stang en drukgrenzen bij de fabrikant.",
     forceLabel: "Benodigde kracht F (N)",
     pressureLabel: "Werkdruk p (bar)",
     positiveNumber: "Vul een getal groter dan 0 in.",
@@ -65,7 +63,7 @@ const T = {
     smallerNumber: "Vul een kleiner getal in.",
     fillForcePressure: "Vul een kracht en druk groter dan 0 in.",
     noBore: (p: string) =>
-      `Geen standaard boring tot Ø320 mm haalt deze kracht bij ${p} bar. Verhoog de druk of gebruik een meercilinder-opstelling.`,
+      `Geen standaard boring tot Ø320 mm haalt deze kracht bij ${p} bar. Controleer de toepassing en de toegestane druk.`,
     rodLabel: (rod?: number) => `zuigerstang Ø${rod} mm`,
     recommendedBore: "Aanbevolen boring",
     rod: "Zuigerstang",
@@ -119,9 +117,9 @@ const T = {
       `Luchtverbruik: ${perCycle} Nl/cyclus, ${perMin} Nl/min`,
   },
   en: {
-    heading: "ISO bore for a load",
+    heading: "Double-acting cylinder",
     intro:
-      "F = p · A, double-acting cylinder. Finds the smallest standard bore (ISO 15552 / ISO 6432) whose extend force meets the given load — with no margin.",
+      "F = p · A, double-acting cylinder. Effective force = 0.1 × p (bar gauge) × A (mm²) × η. Retraction uses the annular area. No back pressure or safety margin. Verify rod and pressure limits with the manufacturer.",
     forceLabel: "Required force F (N)",
     pressureLabel: "Working pressure p (bar)",
     positiveNumber: "Enter a number greater than 0.",
@@ -129,7 +127,7 @@ const T = {
     smallerNumber: "Enter a smaller number.",
     fillForcePressure: "Enter a force and pressure greater than 0.",
     noBore: (p: string) =>
-      `No standard bore up to Ø320 mm reaches this force at ${p} bar. Increase the pressure or use a multi-cylinder setup.`,
+      `No standard bore up to Ø320 mm reaches this force at ${p} bar. Check the application and pressure limits.`,
     rodLabel: (rod?: number) => `rod Ø${rod} mm`,
     recommendedBore: "Recommended bore",
     rod: "Rod",
@@ -198,9 +196,32 @@ export function PneumaticCylinderCalc() {
   const [efficiency, setEfficiency] = useState(search.get("eta") ?? "0.9");
   const [cyclesPerMin, setCyclesPerMin] = useState(search.get("cpm") ?? "10");
 
+  const nl = locale === "nl";
+  function fmt(n: number, digits = 2) {
+    return n.toLocaleString(nl ? "nl-NL" : "en-GB", {
+      useGrouping: false,
+      maximumFractionDigits: digits,
+      ...(Math.abs(n) > 0 && (Math.abs(n) < 0.01 || Math.abs(n) > 1e8)
+        ? { notation: "scientific", maximumFractionDigits: 5 }
+        : {}),
+    });
+  }
+  const [mode, setMode] = useState(search.get("mode") ?? "bore");
+  const [direction, setDirection] = useState(search.get("dir") ?? "extend");
+  const [diameter, setDiameter] = useState(search.get("D") ?? "50");
+  const [shaft, setShaft] = useState(search.get("d") ?? "20");
+  const sizing = mode === "bore";
+  const solvingPressure = mode === "pressure";
+  const solvingForce = mode === "force";
+  const retract = direction === "retract";
+  const directionLabel = retract ? t.retractForce : t.extendForce;
   useEffect(() => {
     const next = new URLSearchParams(search);
     const set = (k: string, v: string) => next.set(k, v);
+    set("mode", mode);
+    set("dir", direction);
+    set("D", diameter);
+    set("d", shaft);
     set("f", force);
     set("p", pressure);
     set("l", stroke);
@@ -210,21 +231,77 @@ export function PneumaticCylinderCalc() {
     set("cpm", cyclesPerMin);
     setSearch(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [force, pressure, stroke, endCondition, materialId, efficiency, cyclesPerMin]);
+  }, [
+    force,
+    pressure,
+    stroke,
+    endCondition,
+    materialId,
+    efficiency,
+    cyclesPerMin,
+    mode,
+    direction,
+    diameter,
+    shaft,
+  ]);
 
-  const F = parseNum(force);
-  const p = parseNum(pressure);
+  const etaVal = parseNum(efficiency);
+  const D = parseNum(diameter),
+    d = parseNum(shaft);
+  const validGeometry =
+    D != null && d != null && D > d && d > 0 && Number.isFinite(extendForce(D, 1));
+  const F = solvingForce ? null : parseNum(force);
+  const p = solvingPressure
+    ? validGeometry && F != null && etaVal != null
+      ? cylinderPressure(F, D, d, etaVal, retract)
+      : null
+    : parseNum(pressure);
   const L = parseNum(stroke);
   const pressureForCalculation =
     p != null && p > 0 && ALL_BORES.every((row) => Number.isFinite(extendForce(row.bore, p)))
       ? p
       : null;
 
-  const recommended =
-    F != null && F > 0 && pressureForCalculation != null
-      ? minBoreFor(F, pressureForCalculation)
-      : null;
-  const rod = recommended?.rods[0];
+  const selection = useMemo(
+    () =>
+      sizing && F != null && pressureForCalculation != null && etaVal != null
+        ? cylinderSelection(F, pressureForCalculation, etaVal, retract)
+        : null,
+    [sizing, F, pressureForCalculation, etaVal, retract],
+  );
+  const recommended = useMemo(
+    () =>
+      sizing
+        ? selection
+        : validGeometry &&
+            pressureForCalculation != null &&
+            Number.isFinite(extendForce(D, pressureForCalculation)) &&
+            retractForce(D, d, pressureForCalculation) > 0
+          ? { series: nl ? "Eigen maat" : "Custom", bore: D, rod: d }
+          : null,
+    [sizing, selection, validGeometry, pressureForCalculation, D, d, nl],
+  );
+  const rod = recommended?.rod;
+  const validMode =
+    (solvingForce || solvingPressure || sizing) && (retract || direction === "extend");
+  function changeMode(next: string) {
+    if (recommended && p != null && etaVal != null && etaVal > 0 && etaVal <= 1) {
+      if (sizing) {
+        setDiameter(String(recommended.bore));
+        setShaft(String(recommended.rod));
+      }
+      if (solvingPressure) setPressure(String(p));
+      if (solvingForce)
+        setForce(
+          String(
+            (retract
+              ? retractForce(recommended.bore, recommended.rod, p)
+              : extendForce(recommended.bore, p)) * etaVal,
+          ),
+        );
+    }
+    setMode(next);
+  }
   const label = (x: { label: string; labelEn: string }) => (locale === "nl" ? x.label : x.labelEn);
 
   const validEnd = END_CONDITIONS.some((c) => c.id === endCondition);
@@ -259,7 +336,6 @@ export function PneumaticCylinderCalc() {
     });
   }, [recommended, rod, L, p, endCondition, materialId, validMaterial, validEnd]);
 
-  const etaVal = parseNum(efficiency);
   const cyclesVal = parseNum(cyclesPerMin);
   const bucklingIsFinite =
     bucklingCandidate != null &&
@@ -321,34 +397,49 @@ export function PneumaticCylinderCalc() {
       : null;
 
   const copy = useMemo(() => {
-    if (!recommended || F == null || p == null) return "";
+    if (!recommended || p == null) return "";
     const extend = extendForce(recommended.bore, p);
     const lines = [
       t.intro,
-      t.copyLoad(fmtN0(F), String(p)),
-      t.copyBore(recommended.bore, recommended.series),
+      directionLabel,
+      F != null ? t.copyLoad(fmt(F), fmt(p, 4)) : fmt(p, 4) + " bar",
+      sizing
+        ? t.copyBore(recommended.bore, recommended.series)
+        : "Ø" + fmt(recommended.bore) + " mm",
       t.copyRod(rod),
-      t.copyExtend(fmtN0(extend)),
+      t.copyExtend(fmt(extend)),
     ];
     if (buckling) {
-      lines.push(t.copyBuckling(fmtN0(buckling.Fcr), fmtDotComma(buckling.safety ?? 0, 2)));
+      lines.push(t.copyBuckling(fmt(buckling.Fcr), fmt(buckling.safety ?? 0, 2)));
       lines.push(t.bucklingBasisNote);
       if (!buckling.verifiedCapacity) lines.push(t.additionalCheckNote);
       else if (buckling.safety != null && buckling.safety < 3.5)
-        lines.push(t.lowSafetyNote(fmtDotComma(buckling.safety, 2)));
+        lines.push(t.lowSafetyNote(fmt(buckling.safety, 2)));
     }
     if (efficiencyResult) {
       lines.push(
-        t.copyEfficiency(efficiency, fmtN0(efficiencyResult.effUit), fmtN0(efficiencyResult.effIn)),
+        t.copyEfficiency(efficiency, fmt(efficiencyResult.effUit), fmt(efficiencyResult.effIn)),
       );
     }
     if (airResult) {
-      lines.push(t.copyAir(fmtAir(airResult.qCycle), fmtAir(airResult.qMin)));
+      lines.push(t.copyAir(fmt(airResult.qCycle), fmt(airResult.qMin)));
     }
     lines.push(metaCopyLine(CYLINDER_META, locale));
     return lines.join("\n");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recommended, F, p, rod, buckling, efficiencyResult, airResult, efficiency, locale]);
+  }, [
+    recommended,
+    F,
+    p,
+    rod,
+    buckling,
+    efficiencyResult,
+    airResult,
+    efficiency,
+    locale,
+    directionLabel,
+    sizing,
+  ]);
 
   return (
     <>
@@ -359,33 +450,84 @@ export function PneumaticCylinderCalc() {
         </h2>
         <Note>{t.intro}</Note>
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <Field label={nl ? "Bereken" : "Calculate"}>
+            <SelectInput id="pneu-mode" value={mode} onChange={changeMode}>
+              <option value="bore">{t.thBore}</option>
+              <option value="force">{nl ? "Kracht" : "Force"}</option>
+              <option value="pressure">{nl ? "Benodigde druk" : "Required pressure"}</option>
+            </SelectInput>
+          </Field>
+          <Field label={nl ? "Richting" : "Direction"}>
+            <SelectInput id="pneu-dir" value={direction} onChange={setDirection}>
+              <option value="extend">{t.extendForce}</option>
+              <option value="retract">{t.retractForce}</option>
+            </SelectInput>
+          </Field>
+          {!sizing && (
+            <>
+              <ValidatedNumField
+                label={t.thBore + " D (mm)"}
+                id="pneu-bore"
+                value={diameter}
+                onChange={setDiameter}
+                error={D == null || D <= 0 ? t.positiveNumber : undefined}
+              />
+              <ValidatedNumField
+                label={t.rod + " d (mm)"}
+                id="pneu-rod"
+                value={shaft}
+                onChange={setShaft}
+                error={!validGeometry ? "0 < d < D" : undefined}
+              />
+            </>
+          )}
+          {!solvingForce && (
+            <ValidatedNumField
+              label={t.forceLabel}
+              id="pneu-force"
+              validateInitially={search.has("f")}
+              value={force}
+              onChange={setForce}
+              error={F == null || F <= 0 ? t.positiveNumber : undefined}
+            />
+          )}
+          {!solvingPressure && (
+            <ValidatedNumField
+              label={t.pressureLabel}
+              id="pneu-pressure"
+              validateInitially={search.has("p")}
+              value={pressure}
+              onChange={setPressure}
+              error={
+                p == null || p <= 0
+                  ? t.positiveNumber
+                  : pressureForCalculation == null
+                    ? t.smallerNumber
+                    : undefined
+              }
+            />
+          )}
           <ValidatedNumField
-            label={t.forceLabel}
-            id="pneu-force"
-            validateInitially={search.has("f")}
-            value={force}
-            onChange={setForce}
-            error={F == null || F <= 0 ? t.positiveNumber : undefined}
-          />
-          <ValidatedNumField
-            label={t.pressureLabel}
-            id="pneu-pressure"
-            validateInitially={search.has("p")}
-            value={pressure}
-            onChange={setPressure}
-            error={
-              p == null || p <= 0
-                ? t.positiveNumber
-                : pressureForCalculation == null
-                  ? t.smallerNumber
-                  : undefined
-            }
+            label={t.efficiencyLabel}
+            id="pneu-efficiency"
+            validateInitially={search.has("eta")}
+            value={efficiency}
+            onChange={setEfficiency}
+            error={efficiencyError}
           />
         </div>
-
-        {F == null || F <= 0 || pressureForCalculation == null ? (
+        {!validMode ||
+        efficiencyError ||
+        (!sizing && (!validGeometry || !recommended)) ||
+        (!solvingForce && (F == null || F <= 0)) ||
+        pressureForCalculation == null ? (
           <p className="mt-5 text-sm text-muted" role="status">
-            {t.fillForcePressure}
+            {!validMode
+              ? nl
+                ? "Kies rekenwijze en richting"
+                : "Choose calculation and direction"
+              : (efficiencyError ??
+                (!sizing && !validGeometry ? "0 < d < D" : t.fillForcePressure))}
           </p>
         ) : !recommended ? (
           <p className="mt-5 text-sm text-muted" role="status">
@@ -394,27 +536,76 @@ export function PneumaticCylinderCalc() {
         ) : (
           <>
             <p className="mt-5 text-sm text-muted">
-              {recommended.series} · Ø{recommended.bore} mm · {t.rodLabel(rod)}
+              {recommended.series} · Ø{fmt(recommended.bore)} mm · {t.rod} Ø{fmt(recommended.rod)}{" "}
+              mm
             </p>
+            <div className="mt-4 flex items-center gap-4 text-sm">
+              <svg
+                role="img"
+                aria-label={directionLabel}
+                viewBox="0 0 90 90"
+                width="82"
+                height="82"
+                className="shrink-0"
+              >
+                <circle
+                  cx="45"
+                  cy="45"
+                  r="40"
+                  fill="#48e5d0"
+                  fillOpacity=".22"
+                  stroke="currentColor"
+                />
+                {retract && (
+                  <circle
+                    cx="45"
+                    cy="45"
+                    r={(40 * recommended.rod) / recommended.bore}
+                    stroke="currentColor"
+                    fill="#101619"
+                  />
+                )}
+              </svg>
+              <span>
+                {directionLabel}
+                <br />A = π × {retract ? "(D² − d²)" : "D²"} / 4
+              </span>
+            </div>
             <ResultGrid
-              items={
-                [
-                  { label: t.recommendedBore, value: `Ø${recommended.bore} mm` },
-                  { label: t.rod, value: `Ø${rod} mm` },
-                  {
-                    label: t.extendForce,
-                    value: `${fmtN0(extendForce(recommended.bore, pressureForCalculation))} N`,
-                  },
-                  rod != null
-                    ? {
-                        label: t.retractForce,
-                        value: `${fmtN0(
-                          retractForce(recommended.bore, rod, pressureForCalculation),
-                        )} N`,
-                      }
-                    : null,
-                ].filter(Boolean) as { label: string; value: string }[]
-              }
+              items={[
+                ...(selection
+                  ? [
+                      { label: t.recommendedBore, value: "Ø" + selection.bore + " mm" },
+                      {
+                        label: (nl ? "Minimum bij stang Ø" : "Minimum with rod Ø") + selection.rod,
+                        value: "Ø" + fmt(selection.lower, 4) + " mm",
+                      },
+                    ]
+                  : []),
+                ...(solvingPressure
+                  ? [
+                      {
+                        label: nl ? "Benodigde druk" : "Required pressure",
+                        value: fmt(pressureForCalculation, 4) + " bar",
+                      },
+                    ]
+                  : []),
+                ...[retract, !retract].map((inside) => ({
+                  label: inside ? t.effRetractForce : t.effExtendForce,
+                  value:
+                    fmt((inside ? efficiencyResult?.effIn : efficiencyResult?.effUit) ?? 0) + " N",
+                })),
+                {
+                  label: t.extendForce + " (η=1)",
+                  value: fmt(extendForce(recommended.bore, pressureForCalculation)) + " N",
+                },
+                {
+                  label: t.retractForce + " (η=1)",
+                  value:
+                    fmt(retractForce(recommended.bore, recommended.rod, pressureForCalculation)) +
+                    " N",
+                },
+              ]}
             />
             <div className="flex flex-wrap gap-2">
               <CopyResult text={copy} />
@@ -502,15 +693,15 @@ export function PneumaticCylinderCalc() {
                   <>
                     <ResultGrid
                       items={[
-                        { label: "F_cr", value: `${fmtN0(buckling.Fcr)} N` },
-                        { label: t.safetyRatio, value: fmtDotComma(buckling.safety ?? 0, 2) },
-                        { label: "λ", value: fmtDotComma(buckling.lambda, 1) },
+                        { label: "F_cr", value: `${fmt(buckling.Fcr)} N` },
+                        { label: t.safetyRatio, value: fmt(buckling.safety ?? 0, 2) },
+                        { label: "λ", value: fmt(buckling.lambda, 1) },
                       ]}
                     />
                     {!buckling.verifiedCapacity ? (
                       <Note>{t.additionalCheckNote}</Note>
                     ) : buckling.safety != null && buckling.safety < 3.5 ? (
-                      <Note>{t.lowSafetyNote(fmtDotComma(buckling.safety, 2))}</Note>
+                      <Note>{t.lowSafetyNote(fmt(buckling.safety, 2))}</Note>
                     ) : null}
                     {rod != null ? (
                       <p className="mt-3 text-sm">
@@ -553,14 +744,6 @@ export function PneumaticCylinderCalc() {
                     error={strokeError}
                   />
                   <ValidatedNumField
-                    label={t.efficiencyLabel}
-                    id="pneu-efficiency"
-                    validateInitially={search.has("eta")}
-                    value={efficiency}
-                    onChange={setEfficiency}
-                    error={efficiencyError}
-                  />
-                  <ValidatedNumField
                     label={t.cyclesLabel}
                     id="pneu-cycles"
                     validateInitially={search.has("cpm")}
@@ -573,23 +756,11 @@ export function PneumaticCylinderCalc() {
                   <ResultGrid
                     items={
                       [
-                        efficiencyResult
-                          ? {
-                              label: t.effExtendForce,
-                              value: `${fmtN0(efficiencyResult.effUit)} N`,
-                            }
-                          : null,
-                        efficiencyResult
-                          ? {
-                              label: t.effRetractForce,
-                              value: `${fmtN0(efficiencyResult.effIn)} N`,
-                            }
+                        airResult
+                          ? { label: t.airPerCycle, value: `${fmt(airResult.qCycle)} Nl` }
                           : null,
                         airResult
-                          ? { label: t.airPerCycle, value: `${fmtAir(airResult.qCycle)} Nl` }
-                          : null,
-                        airResult
-                          ? { label: t.airPerMinute, value: `${fmtAir(airResult.qMin)} Nl/min` }
+                          ? { label: t.airPerMinute, value: `${fmt(airResult.qMin)} Nl/min` }
                           : null,
                       ].filter(Boolean) as { label: string; value: string }[]
                     }
@@ -607,7 +778,7 @@ export function PneumaticCylinderCalc() {
 
       <section className="mt-12">
         <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
-          {t.standardBores}
+          {t.standardBores} · η = 1
         </h2>
         <div className="table-scroll mt-4" tabIndex={0}>
           <table className="ref-table">
@@ -618,7 +789,7 @@ export function PneumaticCylinderCalc() {
                 <th>{t.thRod}</th>
                 <th>
                   {t.thExtendAt(
-                    pressureForCalculation == null ? "—" : String(pressureForCalculation),
+                    pressureForCalculation == null ? "—" : fmt(pressureForCalculation, 4),
                   )}
                 </th>
               </tr>
@@ -637,7 +808,7 @@ export function PneumaticCylinderCalc() {
                     <td>
                       {pressureForCalculation == null
                         ? "—"
-                        : `${fmtN0(extendForce(row.bore, pressureForCalculation))} N`}
+                        : `${fmt(extendForce(row.bore, pressureForCalculation))} N`}
                     </td>
                   </tr>
                 );

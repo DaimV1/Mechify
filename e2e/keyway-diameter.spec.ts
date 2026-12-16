@@ -36,7 +36,7 @@ for (const locale of ["nl", "en"] as const) {
       }
       await input.fill("20");
       await expect(input).toHaveAttribute("aria-invalid", "false");
-      await expect(page.locator("dl")).toContainText("3,5 +0,1/0 mm");
+      await expect(page.locator("dl")).toContainText((locale === "en" ? "3.5 +0.1/0 mm" : "3,5 +0,1/0 mm"));
       await expect(page.getByRole("button", { name: cadName, exact: true })).toBeVisible();
       await input.fill("");
       await expect.poll(() => new URL(page.url()).searchParams.get("d")).toBe("");

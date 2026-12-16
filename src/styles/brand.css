@@ -2452,3 +2452,133 @@ footer {
     background: transparent;
   }
 }
+
+.site-language {
+  display: inline-flex;
+  border: 1px solid #43545a;
+  border-radius: 6px;
+  padding: 2px;
+  gap: 2px;
+}
+.site-language button {
+  min-width: 36px;
+  min-height: 34px;
+  border-radius: 4px;
+  font: 600 12px var(--mono);
+  color: #bdc5c5;
+}
+.site-language button:hover {
+  color: white;
+}
+.site-language button[aria-pressed="true"] {
+  background: #193937;
+  color: var(--cyan);
+}
+.site-language button:focus-visible,
+.search:focus-within {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+.toolkit-intro {
+  padding-block: 36px 24px;
+}
+.toolkit-intro h1 {
+  font-size: clamp(32px, 4vw, 56px);
+  margin-block: 14px 0;
+  letter-spacing: -0.045em;
+}
+.toolkit-intro h1 span {
+  display: inline;
+}
+.toolkit-intro > p {
+  font-size: 16px;
+  margin-top: 12px;
+}
+#main :is(table, output, input) {
+  font-variant-numeric: tabular-nums;
+}
+@media screen and (max-width: 1250px) {
+  .header {
+    gap: 16px;
+  }
+  .header-cta {
+    display: none;
+  }
+}
+@media screen and (max-width: 880px) {
+  .header {
+    padding-inline: 16px;
+    gap: 10px;
+  }
+  .menu-button {
+    order: 2;
+    display: flex;
+    padding: 10px 0;
+    align-items: center;
+    gap: 6px;
+  }
+  .site-language {
+    margin-left: auto;
+  }
+  .header nav {
+    display: none;
+  }
+  .header nav.open {
+    display: flex;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    padding: 12px 20px;
+    background: #172227;
+    gap: 0;
+    overflow-y: auto;
+    max-height: calc(100dvh - 100%);
+    overscroll-behavior: contain;
+  }
+  .header nav a {
+    padding-block: 12px;
+  }
+}
+@media screen and (max-width: 380px) {
+  .header .brand-logo img {
+    max-width: 32vw;
+    height: auto;
+  }
+  .header {
+    gap: 6px;
+    padding-inline: 10px;
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  #main {
+    animation: reveal-content 160ms ease-out;
+  }
+  .site-language button,
+  .filters button,
+  .filter-favorite,
+  .header-cta,
+  .search {
+    transition:
+      color 140ms ease,
+      background-color 140ms ease,
+      border-color 140ms ease;
+  }
+  .header-cta:hover {
+    border-color: var(--cyan);
+  }
+}
+@keyframes reveal-content {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media print {
+  .site-language {
+    display: none;
+  }
+}

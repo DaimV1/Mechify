@@ -45,15 +45,15 @@ for (const locale of ["nl", "en"] as const) {
         await input.fill("20");
         await expect(input).toHaveAttribute("aria-invalid", "false");
         await expect(page.locator("dl")).toContainText(
-          kind === "as" ? "Ø18,87–19 mm" : "Ø21–21,13 mm",
+          kind === "as" ? (locale === "en" ? "Ø18.87–19 mm" : "Ø18,87–19 mm") : (locale === "en" ? "Ø21–21.13 mm" : "Ø21–21,13 mm"),
         );
         await page.getByRole("button", { name: copyName, exact: true }).click();
         await expect
           .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-          .toContain(kind === "as" ? "Ø18,87–19 mm" : "Ø21–21,13 mm");
+          .toContain(kind === "as" ? (locale === "en" ? "Ø18.87–19 mm" : "Ø18,87–19 mm") : (locale === "en" ? "Ø21–21.13 mm" : "Ø21–21,13 mm"));
         await expect
           .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-          .toContain(kind === "as" ? "≥1,3 mm (W)" : "1,1 mm (W)");
+          .toContain(kind === "as" ? (locale === "en" ? "≥1.3 mm (W)" : "≥1,3 mm (W)") : (locale === "en" ? "1.1 mm (W)" : "1,1 mm (W)"));
         await input.fill("");
         await expect.poll(() => new URL(page.url()).searchParams.get("d")).toBe("");
         await page.reload({ waitUntil: "networkidle" });

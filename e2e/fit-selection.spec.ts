@@ -42,12 +42,12 @@ for (const locale of ["nl", "en"] as const) {
           exact: true,
         }),
       });
-      await expect(clearance.locator("dd")).toHaveText("-0,035 … -0,001 mm");
+      await expect(clearance.locator("dd")).toHaveText((locale === "en" ? "-0.035 … -0.001 mm" : "-0,035 … -0,001 mm"));
       await panel.getByRole("button", { name: copyName, exact: true }).click();
       const copied = await page.evaluate(() => navigator.clipboard.readText());
       expect(copied).toContain("H7/p6");
-      expect(copied).toContain("-0,035");
-      expect(copied).toContain("-0,001");
+      expect(copied).toContain((locale === "en" ? "-0.035" : "-0,035"));
+      expect(copied).toContain((locale === "en" ? "-0.001" : "-0,001"));
       expect(new URL(page.url()).searchParams.get("fit")).toBe("H7/p6");
       expect(new URL(page.url()).hash).toBe("#main");
       await page.reload({ waitUntil: "networkidle" });

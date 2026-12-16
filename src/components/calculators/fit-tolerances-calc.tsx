@@ -1,3 +1,5 @@
+import { numberFor } from "@/lib/i18n/number";
+import { ReverseCheck } from "@/components/toolkit/reverse-check";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -9,7 +11,7 @@ import {
   HOLE_FIELDS,
   SHAFT_FIELDS,
   bandIndex,
-  clearanceRange,
+  clearanceRange as clearanceRangeNl,
   computeFit,
   fitExtendable,
   holeDeviationAt,
@@ -210,6 +212,10 @@ export function FitTolerancesCalc() {
     if (n != null && Number.isInteger(n)) storeDiameter(String(n));
   }
 
+  const clearanceRange = (min: number, max: number) => {
+    const range = clearanceRangeNl(min, max);
+    return locale === "en" ? range.replaceAll(",", ".") : range;
+  };
   const bandLabel = (band: (typeof BANDS)[number]) => (locale === "nl" ? band.label : band.labelEn);
   const fitUse = (f: (typeof FITS)[number]) => (locale === "nl" ? f.use : f.useEn);
   const kindText = (kind: { text: string; textEn: string }) =>
@@ -237,9 +243,9 @@ export function FitTolerancesCalc() {
     if (!result || !holeLimits || !shaftLimits) return "";
     return [
       t.copyLine(d, result.fit.id, bandLabel(result.band)),
-      `${t.hole} ${result.fit.hole}  ${mmFromUm(result.ES)} / ${mmFromUm(result.EI)} mm  (${t.absoluteLimits}: ${fmtAbsolute(holeLimits.min)} / ${fmtAbsolute(holeLimits.max)} mm)`,
-      `${t.shaft} ${result.fit.shaft}  ${mmFromUm(result.es)} / ${mmFromUm(result.ei)} mm  (${t.absoluteLimits}: ${fmtAbsolute(shaftLimits.min)} / ${fmtAbsolute(shaftLimits.max)} mm)`,
-      `${t.clearanceMinMax}  ${mmFromUm(result.minC)} … ${mmFromUm(result.maxC)} mm`,
+      `${t.hole} ${result.fit.hole}  ${numberFor(locale, mmFromUm, result.ES)} / ${numberFor(locale, mmFromUm, result.EI)} mm  (${t.absoluteLimits}: ${numberFor(locale, fmtAbsolute, holeLimits.min)} / ${numberFor(locale, fmtAbsolute, holeLimits.max)} mm)`,
+      `${t.shaft} ${result.fit.shaft}  ${numberFor(locale, mmFromUm, result.es)} / ${numberFor(locale, mmFromUm, result.ei)} mm  (${t.absoluteLimits}: ${numberFor(locale, fmtAbsolute, shaftLimits.min)} / ${numberFor(locale, fmtAbsolute, shaftLimits.max)} mm)`,
+      `${t.clearanceMinMax}  ${numberFor(locale, mmFromUm, result.minC)} … ${numberFor(locale, mmFromUm, result.maxC)} mm`,
       metaCopyLine(FIT_META, locale),
     ].join("\n");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -316,7 +322,7 @@ export function FitTolerancesCalc() {
               items={[
                 {
                   label: `${t.hole} ${result.fit.hole}`,
-                  value: `${mmFromUm(result.ES)} / ${mmFromUm(result.EI)} mm`,
+                  value: `${numberFor(locale, mmFromUm, result.ES)} / ${numberFor(locale, mmFromUm, result.EI)} mm`,
                 },
                 {
                   label: (
@@ -324,7 +330,7 @@ export function FitTolerancesCalc() {
                       {t.shaft} <span className="normal-case">{result.fit.shaft}</span>
                     </>
                   ),
-                  value: `${mmFromUm(result.es)} / ${mmFromUm(result.ei)} mm`,
+                  value: `${numberFor(locale, mmFromUm, result.es)} / ${numberFor(locale, mmFromUm, result.ei)} mm`,
                 },
                 {
                   label: t.clearanceMinMax,
@@ -336,13 +342,13 @@ export function FitTolerancesCalc() {
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <CadCallout
                   designation={`Ø${d}${result.fit.hole}`}
-                  limits={`${fmtAbsolute(holeLimits.min)} / ${fmtAbsolute(holeLimits.max)} mm`}
-                  copyText={`Ø${d}${result.fit.hole} → ${fmtAbsolute(holeLimits.min)} / ${fmtAbsolute(holeLimits.max)} mm`}
+                  limits={`${numberFor(locale, fmtAbsolute, holeLimits.min)} / ${numberFor(locale, fmtAbsolute, holeLimits.max)} mm`}
+                  copyText={`Ø${d}${result.fit.hole} → ${numberFor(locale, fmtAbsolute, holeLimits.min)} / ${numberFor(locale, fmtAbsolute, holeLimits.max)} mm`}
                 />
                 <CadCallout
                   designation={`Ø${d}${result.fit.shaft}`}
-                  limits={`${fmtAbsolute(shaftLimits.min)} / ${fmtAbsolute(shaftLimits.max)} mm`}
-                  copyText={`Ø${d}${result.fit.shaft} → ${fmtAbsolute(shaftLimits.min)} / ${fmtAbsolute(shaftLimits.max)} mm`}
+                  limits={`${numberFor(locale, fmtAbsolute, shaftLimits.min)} / ${numberFor(locale, fmtAbsolute, shaftLimits.max)} mm`}
+                  copyText={`Ø${d}${result.fit.shaft} → ${numberFor(locale, fmtAbsolute, shaftLimits.min)} / ${numberFor(locale, fmtAbsolute, shaftLimits.max)} mm`}
                 />
               </div>
             ) : null}
@@ -361,6 +367,24 @@ export function FitTolerancesCalc() {
           </>
         )}
         <SourceMetaBadge meta={FIT_META} />
+        <ReverseCheck
+          title={
+            locale === "nl"
+              ? "Passingen bij gewenste speling (negatief = overmaat)"
+              : "Fits by clearance (negative = interference)"
+          }
+          labels={["Min (µm)", "Max (µm)"]}
+          evaluate={([lo, hi]) =>
+            FITS.flatMap((f) => {
+              if (diameterError || (DISPUTED_P6_FIRST_BAND && d <= 3 && f.shaft === "p6"))
+                return [];
+              const r = computeFit(d, f.id);
+              return r && r.minC >= lo && r.maxC <= hi
+                ? [f.id + " · " + r.minC + " … " + r.maxC + " µm"]
+                : [];
+            })
+          }
+        />
       </CalcPanel>
 
       <section className="mt-12">

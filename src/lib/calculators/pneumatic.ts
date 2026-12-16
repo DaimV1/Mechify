@@ -121,3 +121,33 @@ export function airConsumptionPerMinuteL(qCycleL: number, cyclesPerMin: number):
 export function fmtAir(n: number, digits = 2): string {
   return n.toLocaleString("nl-NL", { maximumFractionDigits: digits });
 }
+
+export function cylinderSelection(load: number, pressure: number, eta: number, retract: boolean) {
+  if (![load, pressure, eta].every((x) => Number.isFinite(x) && x > 0) || eta > 1) return null;
+  for (const row of ALL_BORES) {
+    for (const rod of row.rods) {
+      const capacity =
+        (retract ? retractForce(row.bore, rod, pressure) : extendForce(row.bore, pressure)) * eta;
+      if (Number.isFinite(capacity) && capacity >= load) {
+        const lower = Math.sqrt(
+          (40 / Math.PI) * (load / pressure / eta) + (retract ? rod ** 2 : 0),
+        );
+        return { ...row, rod, lower };
+      }
+    }
+  }
+  return null;
+}
+
+export function cylinderPressure(
+  load: number,
+  bore: number,
+  rod: number,
+  eta: number,
+  retract: boolean,
+) {
+  if (![load, bore, rod, eta].every((x) => Number.isFinite(x) && x > 0) || eta > 1 || rod >= bore)
+    return null;
+  const pressure = load / ((retract ? retractForce(bore, rod, 1) : extendForce(bore, 1)) * eta);
+  return pressure > 0 && Number.isFinite(pressure) ? pressure : null;
+}

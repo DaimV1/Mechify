@@ -1,3 +1,5 @@
+import { numberFor } from "@/lib/i18n/number";
+import { SolveFor } from "@/components/calculators/solve-for";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useSearch } from "@/lib/reference-router";
@@ -43,6 +45,14 @@ function fmtInput(n: number) {
 }
 
 export function MotorCalc() {
+  return (
+    <SolveFor tool="motor">
+      <Forward />
+    </SolveFor>
+  );
+}
+
+function Forward() {
   const { locale } = useLocale();
   const search = useSearch({ from: "/toolkit/motorspecificatie" });
   const [rawSearch] = useSearchParams();
@@ -130,6 +140,8 @@ export function MotorCalc() {
     muRaw != null &&
     etaRaw != null &&
     fbRaw != null &&
+    aRaw != null &&
+    (!showRollerMass || !rollerMass.trim() || rollerMassRaw != null) &&
     !alphaInvalid
       ? sizeMotor({
           v_ms,
@@ -141,11 +153,11 @@ export function MotorCalc() {
           eta: etaRaw,
           fb: fbRaw,
           a_ms2: aRaw ?? 0,
-          rollerMass_kg: rollerMassRaw ?? undefined,
+          rollerMass_kg: showRollerMass ? (rollerMassRaw ?? undefined) : undefined,
         })
       : null;
 
-  const copy = useMemo(() => (result ? copyLine(result) : ""), [result]);
+  const copy = useMemo(() => (result ? copyLine(result, locale) : ""), [result, locale]);
 
   const showMuMain = duty === "helling";
   const showMuAdvanced = duty !== "hijsen" && duty !== "helling";
@@ -332,37 +344,38 @@ export function MotorCalc() {
               items={[
                 {
                   label: "n_rol",
-                  value: `${fmtDotComma(result.n_rpm, 1)} ${tx(locale, "omw/min", "RPM")}`,
+                  value: `${numberFor(locale, fmtDotComma, result.n_rpm, 1)} ${tx(locale, "omw/min", "RPM")}`,
                 },
-                { label: "F", value: `${fmtNl(result.F, 0)} N` },
+                { label: "F", value: `${numberFor(locale, fmtNl, result.F, 0)} N` },
                 {
                   label: tx(locale, "T (as rol, zonder f_b)", "T (roller shaft, no f_b)"),
-                  value: `${fmtDotComma(result.T, 2)} Nm`,
+                  value: `${numberFor(locale, fmtDotComma, result.T, 2)} Nm`,
                 },
                 {
                   label: "P_as",
-                  value: `${fmtDotComma(result.P_as_kW, 3)} kW`,
+                  value: `${numberFor(locale, fmtDotComma, result.P_as_kW, 3)} kW`,
                 },
                 {
                   label: "P_motor",
-                  value: `${fmtDotComma(result.P_motor_kW, 3)} kW`,
+                  value: `${numberFor(locale, fmtDotComma, result.P_motor_kW, 3)} kW`,
                 },
                 {
                   label: "IEC 60034",
                   value:
                     result.iecKw != null
-                      ? `${fmtKw(result.iecKw)} kW`
+                      ? `${numberFor(locale, fmtKw, result.iecKw)} kW`
                       : result.iecOverRange
                         ? tx(
                             locale,
-                            `boven ${fmtKw(IEC_KW[IEC_KW.length - 1])} kW — geen stap in deze reeks`,
-                            `above ${fmtKw(IEC_KW[IEC_KW.length - 1])} kW — no step in this series`,
+                            `boven ${numberFor(locale, fmtKw, IEC_KW[IEC_KW.length - 1])} kW — geen stap in deze reeks`,
+                            `above ${numberFor(locale, fmtKw, IEC_KW[IEC_KW.length - 1])} kW — no step in this series`,
                           )
                         : "—",
                 },
                 {
                   label: tx(locale, "i (4-polig 50 Hz)", "i (4-pole 50 Hz)"),
-                  value: result.i == null ? "—" : `≈ ${fmtDotComma(result.i, 1)}`,
+                  value:
+                    result.i == null ? "—" : `≈ ${numberFor(locale, fmtDotComma, result.i, 1)}`,
                 },
                 {
                   label: tx(locale, "Reductorfamilie", "Gearbox family"),
@@ -373,16 +386,16 @@ export function MotorCalc() {
             <Note>
               {tx(
                 locale,
-                `T is het kale asmoment (F · D/2), zonder bedrijfsfactor f_b. P_motor is al met f_b vermenigvuldigd. Voor een reductor die op uitgangskoppel wordt geselecteerd: gebruik T × f_b = ${fmtDotComma(result.T * result.fb, 2)} Nm, niet het kale T.`,
-                `T is the bare shaft torque (F · D/2), without the service factor f_b. P_motor already has f_b applied. When sizing a reducer on output torque: use T × f_b = ${fmtDotComma(result.T * result.fb, 2)} Nm, not the bare T.`,
+                `T is het kale asmoment (F · D/2), zonder bedrijfsfactor f_b. P_motor is al met f_b vermenigvuldigd. Voor een reductor die op uitgangskoppel wordt geselecteerd: gebruik T × f_b = ${numberFor(locale, fmtDotComma, result.T * result.fb, 2)} Nm, niet het kale T.`,
+                `T is the bare shaft torque (F · D/2), without the service factor f_b. P_motor already has f_b applied. When sizing a reducer on output torque: use T × f_b = ${numberFor(locale, fmtDotComma, result.T * result.fb, 2)} Nm, not the bare T.`,
               )}
             </Note>
             {result.rollerAccelForce !== 0 ? (
               <Note>
                 {tx(
                   locale,
-                  `Waarvan ${fmtDotComma(result.rollerAccelForce, 0)} N (in F, T en P hierboven) door de rotatietraagheid van de rol zelf tijdens versnellen.`,
-                  `Of which ${fmtDotComma(result.rollerAccelForce, 0)} N (in F, T and P above) is the roller's own rotational inertia during acceleration.`,
+                  `Waarvan ${numberFor(locale, fmtDotComma, result.rollerAccelForce, 0)} N (in F, T en P hierboven) door de rotatietraagheid van de rol zelf tijdens versnellen.`,
+                  `Of which ${numberFor(locale, fmtDotComma, result.rollerAccelForce, 0)} N (in F, T and P above) is the roller's own rotational inertia during acceleration.`,
                 )}
               </Note>
             ) : null}
@@ -505,7 +518,7 @@ export function MotorCalc() {
             <tbody>
               {IEC_KW.map((kw) => (
                 <tr key={kw} className={kw === result?.iecKw ? "is-active" : ""}>
-                  <th scope="row">{fmtKw(kw)}</th>
+                  <th scope="row">{numberFor(locale, fmtKw, kw)}</th>
                   <td>{kw === result?.iecKw ? tx(locale, "volgende stap", "next step") : ""}</td>
                 </tr>
               ))}

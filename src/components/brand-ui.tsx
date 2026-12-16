@@ -91,7 +91,7 @@ export function ToolTile({ tool, onFavorite }: { tool: Tool; onFavorite?: () => 
           {favorite ? "★" : "☆"}
         </button>
       </div>
-      <span className="mono muted">{tool.standard}</span>
+      <span className="mono muted">{tool.standardLabel?.[locale] ?? tool.standard}</span>
       <h3>
         <Link to={toolHref(tool)}>{tool.title[locale]}</Link>
       </h3>

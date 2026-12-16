@@ -1,6 +1,7 @@
 import { ArrowLeftRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearch } from "@/lib/reference-router";
+import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { tx, useLocale } from "@/lib/i18n/locale";
 import {
@@ -10,7 +11,6 @@ import {
   factorLine,
   formatQty,
   parseQty,
-  sanitizeQtyInput,
   unitById,
   type CategoryId,
 } from "@/lib/toolkit/units";
@@ -37,14 +37,17 @@ const controlClass =
 export function EenhedenCalc() {
   const { locale } = useLocale();
   const search = useSearch({ from: "/toolkit/eenheden" });
+  // Restore exponent notation and malformed values verbatim so reload never invents a default.
+  const [params] = useSearchParams();
+  const initialValue = params.get("val");
   const navigate = useNavigate({ from: "/toolkit/eenheden" });
   const initialSide: "from" | "to" = search.side === "to" ? "to" : "from";
   const [catId, setCatId] = useState<CategoryId>((search.cat as CategoryId) ?? "lengte");
   const [fromId, setFromId] = useState(search.from ?? "in");
   const [toId, setToId] = useState(search.to ?? "mm");
-  const [rawFrom, setRawFrom] = useState(initialSide === "from" ? (search.val ?? "80") : "");
+  const [rawFrom, setRawFrom] = useState(initialSide === "from" ? (initialValue ?? "80") : "");
   const [edited, setEdited] = useState<"from" | "to">(initialSide);
-  const [rawToEdit, setRawToEdit] = useState(initialSide === "to" ? (search.val ?? "") : "");
+  const [rawToEdit, setRawToEdit] = useState(initialSide === "to" ? (initialValue ?? "") : "");
 
   useEffect(() => {
     const val = edited === "from" ? rawFrom : rawToEdit;
@@ -54,7 +57,7 @@ export function EenhedenCalc() {
         cat: catId,
         from: fromId,
         to: toId,
-        val: val || undefined,
+        val,
         side: edited,
       }),
       replace: true,
@@ -63,24 +66,29 @@ export function EenhedenCalc() {
   }, [catId, fromId, toId, edited, rawFrom, rawToEdit]);
 
   const category = categoryById(catId);
+  const note = tx(locale, category.note, category.noteEn);
   const from = unitById(category, fromId);
   const to = unitById(category, toId);
 
   const fromValue = parseQty(rawFrom);
   const toTyped = parseQty(rawToEdit);
 
-  const fromShown = edited === "to" && toTyped != null ? convert(toTyped, to, from) : fromValue;
-  const toShown = edited === "from" && fromValue != null ? convert(fromValue, from, to) : toTyped;
+  const fromShown =
+    edited === "from" ? fromValue : toTyped == null ? null : convert(toTyped, to, from);
+  const toShown =
+    edited === "to" ? toTyped : fromValue == null ? null : convert(fromValue, from, to);
 
   const rawFromDisplay =
-    edited === "from" ? rawFrom : fromShown == null ? "" : formatQty(fromShown);
-  const rawToDisplay = edited === "to" ? rawToEdit : toShown == null ? "" : formatQty(toShown);
+    edited === "from" ? rawFrom : fromShown == null ? "" : formatQty(fromShown, locale);
+  const rawToDisplay =
+    edited === "to" ? rawToEdit : toShown == null ? "" : formatQty(toShown, locale);
 
   function pickCategory(next: CategoryId) {
     const cat = categoryById(next);
     setCatId(next);
     setFromId(cat.defaultFrom);
     setToId(cat.defaultTo);
+    if (edited === "to") setRawFrom(rawToEdit);
     setEdited("from");
   }
 
@@ -98,10 +106,11 @@ export function EenhedenCalc() {
     setFromId(to.id);
     setToId(from.id);
     if (edited === "from") {
-      setRawFrom(rawToDisplay);
-    } else {
-      setRawToEdit(rawFromDisplay);
+      setRawToEdit(rawFrom);
       setEdited("to");
+    } else {
+      setRawFrom(rawToEdit);
+      setEdited("from");
     }
   }
 
@@ -117,17 +126,23 @@ export function EenhedenCalc() {
   }, [category, sourceUnit, sourceValue]);
 
   const copy = useMemo(() => {
-    if (fromShown == null || toShown == null) return "";
+    if (
+      fromShown == null ||
+      toShown == null ||
+      !Number.isFinite(fromShown) ||
+      !Number.isFinite(toShown)
+    )
+      return "";
     const lines = [
-      `${formatQty(fromShown)} ${from.symbol} = ${formatQty(toShown)} ${to.symbol}`,
-      factorLine(from, to) ?? category.note,
+      `${formatQty(fromShown, locale)} ${from.symbol} = ${formatQty(toShown, locale)} ${to.symbol}`,
+      factorLine(from, to, locale) ?? note,
     ];
     for (const row of table) {
       if (row.unit.id === from.id || row.unit.id === to.id) continue;
-      lines.push(`${formatQty(row.value)} ${row.unit.symbol}`);
+      lines.push(`${formatQty(row.value, locale)} ${row.unit.symbol}`);
     }
     return lines.join("\n");
-  }, [category.note, from, fromShown, table, to, toShown]);
+  }, [locale, note, from, fromShown, table, to, toShown]);
 
   return (
     <>
@@ -173,7 +188,7 @@ export function EenhedenCalc() {
                 unit={from.symbol}
                 onChange={(v) => {
                   setEdited("from");
-                  setRawFrom(sanitizeQtyInput(v));
+                  setRawFrom(v);
                 }}
               />
             </Field>
@@ -194,7 +209,7 @@ export function EenhedenCalc() {
                 unit={to.symbol}
                 onChange={(v) => {
                   setEdited("to");
-                  setRawToEdit(sanitizeQtyInput(v));
+                  setRawToEdit(v);
                 }}
               />
             </Field>
@@ -208,12 +223,12 @@ export function EenhedenCalc() {
           </Button>
         </div>
 
-        {fromShown != null && toShown != null ? (
+        {copy ? (
           <>
-            {factorLine(from, to) ? (
-              <p className="mt-4 font-mono text-sm text-muted">{factorLine(from, to)}</p>
+            {factorLine(from, to, locale) ? (
+              <p className="mt-4 font-mono text-sm text-muted">{factorLine(from, to, locale)}</p>
             ) : (
-              <p className="mt-4 text-sm text-muted">{category.note}</p>
+              <p className="mt-4 text-sm text-muted">{note}</p>
             )}
             <div className="flex flex-wrap gap-2">
               <CopyResult text={copy} />
@@ -222,7 +237,11 @@ export function EenhedenCalc() {
           </>
         ) : (
           <p className="mt-5 text-sm text-muted">
-            {tx(locale, "Voer een getal in.", "Enter a number.")}
+            {tx(
+              locale,
+              "Voer een geldig getal in, bijvoorbeeld 1e-3.",
+              "Enter a valid number, e.g. 1e-3.",
+            )}
           </p>
         )}
       </CalcPanel>
@@ -235,7 +254,7 @@ export function EenhedenCalc() {
             `All units in ${CAT_EN[category.id].toLowerCase()}`,
           )}
         </h2>
-        <p className="mt-2 text-sm text-muted">{category.note}</p>
+        <p className="mt-2 text-sm text-muted">{note}</p>
         <div className="table-scroll mt-4" tabIndex={0}>
           <table className="ref-table">
             <thead>
@@ -258,7 +277,7 @@ export function EenhedenCalc() {
                       </span>
                     </th>
                     <td>{systemLabel(unit.system, locale)}</td>
-                    <td>{shown == null ? "—" : formatQty(shown)}</td>
+                    <td>{shown == null ? "—" : formatQty(shown, locale)}</td>
                   </tr>
                 );
               })}

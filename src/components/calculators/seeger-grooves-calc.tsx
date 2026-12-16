@@ -1,3 +1,6 @@
+import { numberFor } from "@/lib/i18n/number";
+import { ReverseCheck } from "@/components/toolkit/reverse-check";
+import { SEEGER } from "@/lib/toolkit/seeger";
 import { CirclipSection, SchemaPanel } from "@/components/toolkit/schema";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -104,14 +107,14 @@ const T = {
   },
 };
 
-function diameterText(r: NonNullable<ReturnType<typeof computeGroove>>) {
+function diameterText(locale: "nl" | "en", r: NonNullable<ReturnType<typeof computeGroove>>) {
   return r.source
-    ? `${fmtCirclip(r.source.diameterMin, 3)}–${fmtCirclip(r.source.diameterMax, 3)}`
-    : fmtCirclip(r.grooveDiameter);
+    ? `${numberFor(locale, fmtCirclip, r.source.diameterMin, 3)}–${numberFor(locale, fmtCirclip, r.source.diameterMax, 3)}`
+    : numberFor(locale, fmtCirclip, r.grooveDiameter);
 }
 
-function widthText(r: NonNullable<ReturnType<typeof computeGroove>>) {
-  return `${r.source?.widthMinimumSource ? "≥" : ""}${fmtCirclip(r.grooveWidth)}`;
+function widthText(locale: "nl" | "en", r: NonNullable<ReturnType<typeof computeGroove>>) {
+  return `${r.source?.widthMinimumSource ? "≥" : ""}${numberFor(locale, fmtCirclip, r.grooveWidth)}`;
 }
 
 export function SeegerGroovesCalc() {
@@ -166,9 +169,9 @@ export function SeegerGroovesCalc() {
     const status = result.verified ? t.verified : t.notVerified;
     return [
       `${t.copyKind[kind]} Ø${d} mm (${standard}) — ${status}`,
-      `${t.grooveDiameter} Ø${diameterText(result)} mm`,
-      `${t.grooveWidth} ${widthText(result)} mm (W)`,
-      `${t.grooveDepth} ${fmtCirclip(result.grooveDepth)} mm`,
+      `${t.grooveDiameter} Ø${diameterText(locale, result)} mm`,
+      `${t.grooveWidth} ${widthText(locale, result)} mm (W)`,
+      `${t.grooveDepth} ${numberFor(locale, fmtCirclip, result.grooveDepth)} mm`,
       result.source
         ? `Rotor Clip ${result.source.part} | ${result.source.url} | ${result.source.checkedDate}`
         : t.notVerified,
@@ -246,15 +249,15 @@ export function SeegerGroovesCalc() {
               items={[
                 {
                   label: t.grooveDiameter,
-                  value: `Ø${diameterText(result)} mm`,
+                  value: `Ø${diameterText(locale, result)} mm`,
                 },
                 {
                   label: t.grooveWidth,
-                  value: `${widthText(result)} mm (W)`,
+                  value: `${widthText(locale, result)} mm (W)`,
                 },
                 {
                   label: t.grooveDepth,
-                  value: `${fmtCirclip(result.grooveDepth)} mm`,
+                  value: `${numberFor(locale, fmtCirclip, result.grooveDepth)} mm`,
                 },
               ]}
             />
@@ -281,6 +284,23 @@ export function SeegerGroovesCalc() {
           </>
         ) : null}
         <SourceMetaBadge meta={SEEGER_META} />
+        <ReverseCheck
+          title={
+            locale === "nl"
+              ? "Geverifieerde kandidaten bij gemeten groefdiameter"
+              : "Verified candidates by measured groove diameter"
+          }
+          labels={["Ø (mm)"]}
+          evaluate={([measured]) =>
+            SEEGER.flatMap(({ d1 }) => {
+              if (!CIRCLIP_KINDS.some((k) => k.id === kind)) return [];
+              const src = computeGroove(kind, d1)?.source;
+              return src && src.diameterMin <= measured && measured <= src.diameterMax
+                ? [src.part + " · Ø" + d1 + " mm"]
+                : [];
+            })
+          }
+        />
       </CalcPanel>
       {validKind && (
         <SchemaPanel
@@ -296,7 +316,7 @@ export function SeegerGroovesCalc() {
             d2={result?.grooveDiameter}
             b={result?.grooveWidth}
             t={result?.grooveDepth}
-            diameterLimits={result?.source ? diameterText(result) : undefined}
+            diameterLimits={result?.source ? diameterText(locale, result) : undefined}
             widthMinimum={Boolean(result?.source?.widthMinimumSource)}
           />
         </SchemaPanel>
@@ -327,9 +347,9 @@ export function SeegerGroovesCalc() {
                         <th scope="row" className="normal-case">
                           {dia}
                         </th>
-                        <td>{r ? `Ø${diameterText(r)}` : "—"}</td>
-                        <td>{r ? `${widthText(r)} W` : "—"}</td>
-                        <td>{r ? fmtCirclip(r.grooveDepth) : "—"}</td>
+                        <td>{r ? `Ø${diameterText(locale, r)}` : "—"}</td>
+                        <td>{r ? `${widthText(locale, r)} W` : "—"}</td>
+                        <td>{r ? numberFor(locale, fmtCirclip, r.grooveDepth) : "—"}</td>
                         <td>
                           {r ? (
                             r.source ? (

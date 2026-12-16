@@ -1,3 +1,5 @@
+import { numberFor } from "@/lib/i18n/number";
+import { SolveFor } from "@/components/calculators/solve-for";
 import { BucklingModes, SchemaPanel } from "@/components/toolkit/schema";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -191,6 +193,14 @@ const T = {
 };
 
 export function BucklingCalc() {
+  return (
+    <SolveFor tool="buckling">
+      <Forward />
+    </SolveFor>
+  );
+}
+
+function Forward() {
   const { locale } = useLocale();
   const t = T[locale];
   const [search] = useSearchParams();
@@ -284,8 +294,12 @@ export function BucklingCalc() {
     const wall = parseNum(t2);
     const width = parseNum(b);
     const height = parseNum(h);
-    if (wall == null || wall <= 0 ||
-        (width != null && 2 * wall >= width) || (height != null && 2 * wall >= height)) {
+    if (
+      wall == null ||
+      wall <= 0 ||
+      (width != null && 2 * wall >= width) ||
+      (height != null && 2 * wall >= height)
+    ) {
       numericErrors["knik-koker-t"] = t.wallError;
     }
   }
@@ -330,7 +344,12 @@ export function BucklingCalc() {
         <Note>{t.intro}</Note>
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           <Field label={t.lengthLabel}>
-            <NumInput {...numericFieldProps("knik-length")} id="knik-length" value={L} onChange={setL} />
+            <NumInput
+              {...numericFieldProps("knik-length")}
+              id="knik-length"
+              value={L}
+              onChange={setL}
+            />
           </Field>
           <Field label={t.endConditionLabel}>
             <SelectInput
@@ -347,7 +366,7 @@ export function BucklingCalc() {
               )}
               {END_CONDITIONS.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {label(c)} (k={fmtDotComma(c.kDesign, 3).replace(/,?0+$/, "")})
+                  {label(c)} (k={numberFor(locale, fmtDotComma, c.kDesign, 3).replace(/,?0+$/, "")})
                 </option>
               ))}
             </SelectInput>
@@ -393,7 +412,12 @@ export function BucklingCalc() {
                 <NumInput {...numericFieldProps("knik-D")} id="knik-D" value={D} onChange={setD} />
               </Field>
               <Field label={t.innerD}>
-                <NumInput {...numericFieldProps("knik-d")} id="knik-d" value={dIn} onChange={setDIn} />
+                <NumInput
+                  {...numericFieldProps("knik-d")}
+                  id="knik-d"
+                  value={dIn}
+                  onChange={setDIn}
+                />
               </Field>
             </>
           ) : null}
@@ -415,13 +439,28 @@ export function BucklingCalc() {
           {sectionKind === "koker" ? (
             <>
               <Field label={t.widthB}>
-                <NumInput {...numericFieldProps("knik-koker-b")} id="knik-koker-b" value={b} onChange={setB} />
+                <NumInput
+                  {...numericFieldProps("knik-koker-b")}
+                  id="knik-koker-b"
+                  value={b}
+                  onChange={setB}
+                />
               </Field>
               <Field label={t.heightH}>
-                <NumInput {...numericFieldProps("knik-koker-h")} id="knik-koker-h" value={h} onChange={setH} />
+                <NumInput
+                  {...numericFieldProps("knik-koker-h")}
+                  id="knik-koker-h"
+                  value={h}
+                  onChange={setH}
+                />
               </Field>
               <Field label={t.wallT}>
-                <NumInput {...numericFieldProps("knik-koker-t")} id="knik-koker-t" value={t2} onChange={setT2} />
+                <NumInput
+                  {...numericFieldProps("knik-koker-t")}
+                  id="knik-koker-t"
+                  value={t2}
+                  onChange={setT2}
+                />
               </Field>
             </>
           ) : null}
@@ -460,25 +499,34 @@ export function BucklingCalc() {
             <>
               <p className="mt-5 text-sm text-muted">
                 {endLabel ? label(endLabel) : ""} · {material ? label(material) : ""} · E ={" "}
-                {E != null ? fmtN(E) : ""} N/mm²
+                {E != null ? numberFor(locale, fmtN, E) : ""} N/mm²
               </p>
               <ResultGrid
                 items={
                   [
-                    { label: t.resultI, value: `${fmtN(result.I)} mm⁴` },
-                    { label: t.resultA, value: `${fmtN(result.A)} mm²` },
-                    { label: t.resultI2, value: `${fmtDotComma(result.i, 1)} mm` },
-                    { label: t.resultLeff, value: `${fmtN(result.Leff)} mm` },
-                    { label: t.resultLambda, value: fmtDotComma(result.lambda, 1) },
+                    { label: t.resultI, value: `${numberFor(locale, fmtN, result.I)} mm⁴` },
+                    { label: t.resultA, value: `${numberFor(locale, fmtN, result.A)} mm²` },
+                    {
+                      label: t.resultI2,
+                      value: `${numberFor(locale, fmtDotComma, result.i, 1)} mm`,
+                    },
+                    { label: t.resultLeff, value: `${numberFor(locale, fmtN, result.Leff)} mm` },
+                    {
+                      label: t.resultLambda,
+                      value: numberFor(locale, fmtDotComma, result.lambda, 1),
+                    },
                     {
                       label: result.governing === "plooien" ? t.resultFcrBuckle : t.resultFcrEuler,
-                      value: `${fmtN(result.Fcr)} N`,
+                      value: `${numberFor(locale, fmtN, result.Fcr)} N`,
                     },
-                    { label: t.resultSigmaCr, value: `${fmtDotComma(result.sigmaCr, 1)} N/mm²` },
+                    {
+                      label: t.resultSigmaCr,
+                      value: `${numberFor(locale, fmtDotComma, result.sigmaCr, 1)} N/mm²`,
+                    },
                     result.safety != null
                       ? {
                           label: result.verifiedCapacity ? t.resultS : t.resultSScreening,
-                          value: fmtDotComma(result.safety, 2),
+                          value: numberFor(locale, fmtDotComma, result.safety, 2),
                         }
                       : null,
                   ].filter(Boolean) as { label: string; value: string }[]
@@ -496,11 +544,11 @@ export function BucklingCalc() {
               ) : lowLambda && lambdaWarn != null && material && E != null ? (
                 <p className="mt-3 text-sm leading-relaxed text-muted" role="status">
                   {t.lowLambdaNote(
-                    fmtDotComma(result.lambda, 1),
-                    fmtDotComma(lambdaWarn, 0),
+                    numberFor(locale, fmtDotComma, result.lambda, 1),
+                    numberFor(locale, fmtDotComma, lambdaWarn, 0),
                     label(material),
-                    fmtN(result.squashLoad),
-                    fmtN((Math.PI ** 2 * E * result.I) / result.Leff ** 2),
+                    numberFor(locale, fmtN, result.squashLoad),
+                    numberFor(locale, fmtN, (Math.PI ** 2 * E * result.I) / result.Leff ** 2),
                   )}
                 </p>
               ) : null}
@@ -554,8 +602,8 @@ export function BucklingCalc() {
               {END_CONDITIONS.map((c) => (
                 <tr key={c.id} className={c.id === endCondition ? "is-active" : ""}>
                   <th scope="row">{label(c)}</th>
-                  <td>{fmtDotComma(c.k, 3).replace(/,?0+$/, "")}</td>
-                  <td>{fmtDotComma(c.kDesign, 2).replace(/,?0+$/, "")}</td>
+                  <td>{numberFor(locale, fmtDotComma, c.k, 3).replace(/,?0+$/, "")}</td>
+                  <td>{numberFor(locale, fmtDotComma, c.kDesign, 2).replace(/,?0+$/, "")}</td>
                   <td>k · L</td>
                 </tr>
               ))}
@@ -584,7 +632,7 @@ export function BucklingCalc() {
               {MATERIALS_E.map((m) => (
                 <tr key={m.id} className={m.id === materialId ? "is-active" : ""}>
                   <th scope="row">{label(m)}</th>
-                  <td>{fmtN(m.E)}</td>
+                  <td>{numberFor(locale, fmtN, m.E)}</td>
                 </tr>
               ))}
             </tbody>

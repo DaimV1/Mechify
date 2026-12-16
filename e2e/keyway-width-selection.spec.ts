@@ -19,9 +19,9 @@ for (const locale of ["nl", "en"] as const) {
     await expect(page.locator("dl")).not.toContainText(shaft);
     await expect.poll(() => new URL(page.url()).searchParams.has("widthFit")).toBe(false);
     for (const [fit, shaftValue, hubValue] of [
-      ["P9-P9", "6 P9 (-0,012 / -0,042 mm)", "6 P9 (-0,012 / -0,042 mm)"],
-      ["N9-JS9", "6 N9 (+0,000 / -0,030 mm)", "6 JS9 (+0,015 / -0,015 mm)"],
-      ["H9-D10", "6 H9 (+0,030 / +0,000 mm)", "6 D10 (+0,078 / +0,030 mm)"],
+      ["P9-P9", (locale === "en" ? "6 P9 (-0.012 / -0.042 mm)" : "6 P9 (-0,012 / -0,042 mm)"), (locale === "en" ? "6 P9 (-0.012 / -0.042 mm)" : "6 P9 (-0,012 / -0,042 mm)")],
+      ["N9-JS9", (locale === "en" ? "6 N9 (+0.000 / -0.030 mm)" : "6 N9 (+0,000 / -0,030 mm)"), (locale === "en" ? "6 JS9 (+0.015 / -0.015 mm)" : "6 JS9 (+0,015 / -0,015 mm)")],
+      ["H9-D10", (locale === "en" ? "6 H9 (+0.030 / +0.000 mm)" : "6 H9 (+0,030 / +0,000 mm)"), (locale === "en" ? "6 D10 (+0.078 / +0.030 mm)" : "6 D10 (+0,078 / +0,030 mm)")],
     ]) {
       await select.selectOption(fit);
       await expect(page.locator("dl")).toContainText(shaftValue);
@@ -34,7 +34,7 @@ for (const locale of ["nl", "en"] as const) {
         const copied = await page.evaluate(() => navigator.clipboard.readText());
         expect(copied).toContain(`${shaft}: ${shaftValue}`);
         expect(copied).toContain(`${hub}: ${hubValue}`);
-        expect(copied).toContain("3,5 +0,1/0 mm");
+        expect(copied).toContain((locale === "en" ? "3.5 +0.1/0 mm" : "3,5 +0,1/0 mm"));
         if (fit === "H9-D10")
           expect(copied).toContain(locale === "en" ? "Shop/UNI" : "Werkplaats-/UNI");
       }
@@ -74,7 +74,7 @@ for (const locale of ["nl", "en"] as const) {
     }
     await select.selectOption("N9-JS9");
     await page.locator("#key-diameter").fill("7");
-    await expect(page.locator("dl")).toContainText("2 JS9 (+0,0125 / -0,0125 mm)");
+    await expect(page.locator("dl")).toContainText((locale === "en" ? "2 JS9 (+0.0125 / -0.0125 mm)" : "2 JS9 (+0,0125 / -0,0125 mm)"));
     await page.locator("#key-diameter").fill("6");
     await expect(page.locator("dl")).toHaveCount(0);
     await expect(
@@ -98,7 +98,7 @@ for (const locale of ["nl", "en"] as const) {
         await expect(select).toHaveAttribute("aria-describedby", "key-width-fit-error");
         await expect(page.locator("#key-width-fit-error")).toBeVisible();
         await expect(page.locator("dl")).not.toContainText(shaft);
-        await expect(page.locator("dl")).toContainText("3,5 +0,1/0 mm");
+        await expect(page.locator("dl")).toContainText((locale === "en" ? "3.5 +0.1/0 mm" : "3,5 +0,1/0 mm"));
         await expect(page.getByRole("rowheader", { name: "P9", exact: true })).toBeVisible();
         await expect.poll(() => new URL(page.url()).searchParams.get("widthFit")).toBe(invalid);
         await expect.poll(() => new URL(page.url()).hash).toBe("#calculator");
@@ -106,7 +106,7 @@ for (const locale of ["nl", "en"] as const) {
       }
       await select.selectOption("N9-JS9");
       await expect(select).toHaveAttribute("aria-invalid", "false");
-      await expect(page.locator("dl")).toContainText("6 JS9 (+0,015 / -0,015 mm)");
+      await expect(page.locator("dl")).toContainText((locale === "en" ? "6 JS9 (+0.015 / -0.015 mm)" : "6 JS9 (+0,015 / -0,015 mm)"));
       await select.selectOption("none");
       await expect.poll(() => new URL(page.url()).searchParams.has("widthFit")).toBe(false);
       await expect.poll(() => new URL(page.url()).searchParams.get("keep")).toBe("example");

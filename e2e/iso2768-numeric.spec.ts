@@ -64,15 +64,15 @@ for (const locale of ["nl", "en"] as const) {
             await expect(dimensions.locator("dd").nth(1)).toHaveText("—");
             await expect(dimensions.locator("dd").nth(2)).toHaveText("±0°30'");
           } else if (field.key === "leg") {
-            await expect(dimensions.locator("dd").nth(0)).toHaveText("±0,3 mm");
+            await expect(dimensions.locator("dd").nth(0)).toHaveText((locale === "en" ? "±0.3 mm" : "±0,3 mm"));
             await expect(dimensions.locator("dd").nth(2)).toHaveText("—");
           } else {
             await expect(geometry.locator("dd").nth(0)).toHaveText("—");
             await expect(geometry.locator("dd").nth(1)).toHaveText("—");
             await expect(geometry.locator("dd").nth(2)).toHaveText("—");
-            await expect(dimensions.locator("dd").nth(0)).toHaveText("±0,3 mm");
+            await expect(dimensions.locator("dd").nth(0)).toHaveText((locale === "en" ? "±0.3 mm" : "±0,3 mm"));
           }
-          await expect(geometry.locator("dd").nth(3)).toHaveText("0,2 mm");
+          await expect(geometry.locator("dd").nth(3)).toHaveText((locale === "en" ? "0.2 mm" : "0,2 mm"));
           await expect(page.locator("table")).toHaveCount(6);
           for (const section of [
             page.locator("#iso2768-linear-class").locator("xpath=ancestor::section[1]"),
@@ -84,7 +84,7 @@ for (const locale of ["nl", "en"] as const) {
             expect(copied).not.toMatch(field.omitted);
             expect(copied).toContain(
               locale === "en"
-                ? "total zone 0,2 mm (not ±, length-independent)"
+                ? "total zone 0.2 mm (not ±, length-independent)"
                 : "totale zone 0,2 mm (geen ±, onafh. van lengte)",
             );
             expect(copied).not.toMatch(/NaN|Infinity/);
@@ -133,18 +133,18 @@ for (const locale of ["nl", "en"] as const) {
     await expect(dimensions.nth(0)).toHaveText("—");
     await expect(dimensions.nth(1)).toHaveText("—");
     await page.locator("#iso2768-size").fill("0.5");
-    await expect(dimensions.nth(0)).toHaveText("±0,1 mm");
-    await expect(dimensions.nth(1)).toHaveText("±0,2 mm");
+    await expect(dimensions.nth(0)).toHaveText((locale === "en" ? "±0.1 mm" : "±0,1 mm"));
+    await expect(dimensions.nth(1)).toHaveText((locale === "en" ? "±0.2 mm" : "±0,2 mm"));
     await page.locator("#iso2768-size").fill("4001");
     await expect(dimensions.nth(0)).toHaveText("—");
     await expect(dimensions.nth(1)).toHaveText("±1 mm");
     await expect(page.locator("#iso2768-size")).not.toHaveAttribute("aria-invalid", "true");
     await page.locator("#iso2768-geo-length").fill("3000");
-    await expect(geometry.nth(0)).toHaveText("0,8 mm");
+    await expect(geometry.nth(0)).toHaveText((locale === "en" ? "0.8 mm" : "0,8 mm"));
     await expect(geometry.nth(1)).toHaveText("1 mm");
     await expect(geometry.nth(2)).toHaveText("1 mm");
     await page.locator("#iso2768-geo-length").fill("3001");
     for (let i = 0; i < 3; i++) await expect(geometry.nth(i)).toHaveText("—");
-    await expect(geometry.nth(3)).toHaveText("0,2 mm");
+    await expect(geometry.nth(3)).toHaveText((locale === "en" ? "0.2 mm" : "0,2 mm"));
   });
 }

@@ -1,3 +1,4 @@
+import { numberFor } from "@/lib/i18n/number";
 import type { ReactNode } from "react";
 import { useId } from "react";
 import { tx, useLocale } from "@/lib/i18n/locale";
@@ -203,9 +204,9 @@ export function BoltSection({ row, hole }: { row: FastenerRow | null; hole: numb
   const { locale } = useLocale();
   const uid = useId().replace(/:/g, "");
   const d = row ? `d M${row.d}` : "d";
-  const D = hole != null ? `D ${fmtMm(hole)}` : "D";
-  const k = row ? `k ${fmtMm(row.k)}` : "k";
-  const sw = row ? `SW ${fmtMm(row.sw)}` : "SW";
+  const D = hole != null ? `D ${numberFor(locale, fmtMm, hole)}` : "D";
+  const k = row ? `k ${numberFor(locale, fmtMm, row.k)}` : "k";
+  const sw = row ? `SW ${numberFor(locale, fmtMm, row.sw)}` : "SW";
   const plate = tx(locale, "plaat", "plate");
 
   return (
@@ -304,8 +305,12 @@ export function KeywaySection({
   const keyBot = cy - rShaft + t1;
   const keyL = cx - bw / 2;
   const keyR = cx + bw / 2;
-  const t1l = row ? `t₁ ${fmtMm(row.t1)} +${fmtMm(row.depthTol)}/0` : "t₁";
-  const t2l = row ? `t₂ ${fmtMm(row.t2)} +${fmtMm(row.depthTol)}/0` : "t₂";
+  const t1l = row
+    ? `t₁ ${numberFor(locale, fmtMm, row.t1)} +${numberFor(locale, fmtMm, row.depthTol)}/0`
+    : "t₁";
+  const t2l = row
+    ? `t₂ ${numberFor(locale, fmtMm, row.t2)} +${numberFor(locale, fmtMm, row.depthTol)}/0`
+    : "t₂";
   const bl = row ? `b ${row.b}` : "b";
 
   return (
@@ -391,9 +396,9 @@ export function CirclipSection({
   const uid = useId().replace(/:/g, "");
   const asShaft = kind === "as";
   const d1l = d1 != null ? `d₁ ${d1}` : "d₁";
-  const d2l = diameterLimits ? "d₂" : d2 != null ? `d₂ ${fmtMm(d2)}` : "d₂";
-  const bl = b != null ? `W ${widthMinimum ? "≥" : ""}${fmtMm(b)}` : "b";
-  const tl = t != null ? `t ${fmtCirclip(t)} (ref.)` : "t";
+  const d2l = diameterLimits ? "d₂" : d2 != null ? `d₂ ${numberFor(locale, fmtMm, d2)}` : "d₂";
+  const bl = b != null ? `W ${widthMinimum ? "≥" : ""}${numberFor(locale, fmtMm, b)}` : "b";
+  const tl = t != null ? `t ${numberFor(locale, fmtCirclip, t)} (ref.)` : "t";
 
   const bodyY = 70;
   const bodyH = 110;
@@ -627,8 +632,8 @@ export function OringGroove({ kind, t, b }: { kind: OringKind; t?: number; b?: n
   const { locale } = useLocale();
   const uid = useId().replace(/:/g, "");
   const axial = kind === "axial";
-  const tl = t != null ? `t ${fmtOring(t)}` : "t";
-  const bl = b != null ? `b ${fmtOring(b)}` : "b";
+  const tl = t != null ? `t ${numberFor(locale, fmtOring, t)}` : "t";
+  const bl = b != null ? `b ${numberFor(locale, fmtOring, b)}` : "b";
 
   return (
     <svg
@@ -700,10 +705,10 @@ export function BendSection({
   const accentW = Math.max(strokeW - 3, 5);
   const DIAG = Math.SQRT1_2;
 
-  const wl = w != null ? `w ${dashMm(w)}` : "w";
-  const sl = s != null ? `s ${dashMm(s)}` : "s";
-  const ril = ri != null ? `Ri ${dashMm(ri)}` : "Ri";
-  const tl = t != null ? `t ${dashMm(t)}` : "t";
+  const wl = w != null ? `w ${numberFor(locale, dashMm, w)}` : "w";
+  const sl = s != null ? `s ${numberFor(locale, dashMm, s)}` : "s";
+  const ril = ri != null ? `Ri ${numberFor(locale, dashMm, ri)}` : "Ri";
+  const tl = t != null ? `t ${numberFor(locale, dashMm, t)}` : "t";
 
   // Thickness dimension: spans the flat cut edge at the left leg's tip,
   // perpendicular to the leg (width = strokeW). The leg runs along (-1,-1),
@@ -849,7 +854,14 @@ function BuckleSupportH({
   if (kind === "fixed") return <GroundHatchH x={x} y={y} dir={dir} />;
   return (
     <>
-      <circle cx={x} cy={y} r="4" fill="var(--color-paper)" stroke="currentColor" strokeWidth="1.2" />
+      <circle
+        cx={x}
+        cy={y}
+        r="4"
+        fill="var(--color-paper)"
+        stroke="currentColor"
+        strokeWidth="1.2"
+      />
       <GroundHatchH x={x + dir * 11} y={y} dir={dir} />
     </>
   );
@@ -986,8 +998,8 @@ export function BeamDeflection({
     )
     .join(" ");
 
-  const dAtLoad = result ? `δ(a) ${fmtDotComma(result.deltaAtLoad, 2)} mm` : "";
-  const dMax = result ? `δ_max ${fmtDotComma(result.deltaMax, 2)} mm` : "";
+  const dAtLoad = result ? `δ(a) ${numberFor(locale, fmtDotComma, result.deltaAtLoad, 2)} mm` : "";
+  const dMax = result ? `δ_max ${numberFor(locale, fmtDotComma, result.deltaMax, 2)} mm` : "";
 
   return (
     <svg
@@ -1018,7 +1030,13 @@ export function BeamDeflection({
         strokeDasharray="3 4"
         opacity="0.4"
       />
-      <path d={curve} fill="none" stroke="var(--color-accent)" strokeWidth="2.5" strokeLinecap="round" />
+      <path
+        d={curve}
+        fill="none"
+        stroke="var(--color-accent)"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+      />
       {end === "ss" ? (
         <>
           <BuckleSupportH kind="pin" x={x0} y={cy} dir={-1} />
@@ -1028,7 +1046,14 @@ export function BeamDeflection({
         <BuckleSupportH kind="fixed" x={x0} y={cy} dir={-1} />
       )}
 
-      <line x1={loadX} y1={cy - 40} x2={loadX} y2={cy - 6} stroke="var(--color-accent)" strokeWidth="2" />
+      <line
+        x1={loadX}
+        y1={cy - 40}
+        x2={loadX}
+        y2={cy - 6}
+        stroke="var(--color-accent)"
+        strokeWidth="2"
+      />
       <path
         d={`M${loadX - 5},${cy - 12} L${loadX},${cy - 4} L${loadX + 5},${cy - 12}`}
         fill="none"
@@ -1090,7 +1115,7 @@ export function BeamDeflection({
           fontSize="11"
           fontFamily={FONT}
         >
-          {`δ ${fmtDotComma(result?.deltaAtLoad ?? 0, 2)} mm`}
+          {`δ ${numberFor(locale, fmtDotComma, result?.deltaAtLoad ?? 0, 2)} mm`}
         </text>
       )}
 

@@ -9,6 +9,7 @@ export type Tool = {
   slug: string;
   title: Localized;
   standard: string;
+  standardLabel?: Localized;
   blurb: Localized;
   tags: string[];
   /** "live" tools have a working calculator/reference page; "soon" render a coming-soon panel. */
@@ -183,6 +184,14 @@ export const TOOLS: Tool[] = [
     tags: [
       "borgveer",
       "circlip",
+      "zekerring",
+      "zekeringring",
+      "borgring",
+      "borgveer",
+      "seegerring",
+      "snap ring",
+      "retaining ring",
+      "c-clip",
       "as",
       "boring",
       "din 471",
@@ -224,6 +233,10 @@ export const TOOLS: Tool[] = [
     slug: "o-ring-grooves",
     title: { nl: "O-ringgroef", en: "O-ring groove" },
     standard: "ISO 3601-1 sizes · gland estimate",
+    standardLabel: {
+      nl: "ISO 3601-1 maten · groefschatting",
+      en: "ISO 3601-1 sizes · gland estimate",
+    },
     blurb: {
       nl: "ISO-koorden 1,80–7,00 mm: groefdiepte en -breedte, radiaal en axiaal.",
       en: "ISO cords 1.80–7.00 mm: groove depth and width, radial and axial.",
@@ -247,6 +260,7 @@ export const TOOLS: Tool[] = [
     slug: "edges",
     title: { nl: "Richtlijnen kanten", en: "Sheet metal edge guidelines" },
     standard: "Plaatwerk",
+    standardLabel: { nl: "Plaatwerk", en: "Sheet metal" },
     blurb: {
       nl: "Beenlengte en gat tot zetting controleren met de gereedschapstabellen van 247TailorSteel.",
       en: "Bend radius, minimum flange length, die width and Z-bend for sheet metal.",
@@ -296,11 +310,17 @@ export const TOOLS: Tool[] = [
     title: { nl: "Pneumatische cilinder", en: "Pneumatic cylinder" },
     standard: "ISO 15552 · 6432",
     blurb: {
-      nl: "F = p·A, dubbelwerkend. ISO-boring bepalen bij een last en 6 bar.",
-      en: "F = p·A, double-acting. Determine the ISO bore for a load at 6 bar.",
+      nl: "Bereken kracht, boring of werkdruk bij uit- en inschuiven.",
+      en: "Calculate force, bore or pressure for extension and retraction.",
     },
     tags: [
       "pneumatiek",
+      "cilinderkracht",
+      "zuigerdiameter",
+      "cilinderdiameter",
+      "werkdruk",
+      "bore",
+      "air pressure",
       "festo",
       "smc",
       "bar",
@@ -390,6 +410,7 @@ export const TOOLS: Tool[] = [
     slug: "beam-deflection",
     title: { nl: "Doorbuiging balk", en: "Beam deflection" },
     standard: "Puntlast · UDL",
+    standardLabel: { nl: "Puntlast · verdeelde last", en: "Point load · UDL" },
     blurb: {
       nl: "Doorbuiging van een balk onder een puntlast of gelijkmatig verdeelde last: vrij opgelegd of uitkraging.",
       en: "Deflection of a beam under a point load or uniformly distributed load: simply supported or cantilever.",
@@ -440,6 +461,7 @@ export const TOOLS: Tool[] = [
     slug: "resources",
     title: { nl: "CAD-bibliotheken", en: "CAD libraries" },
     standard: "Bronnen",
+    standardLabel: { nl: "Bronnen", en: "Resources" },
     blurb: {
       nl: "3D-modellen, componenten, plaatwerk en naslagwerken.",
       en: "3D models, components, sheet metal and reference resources.",
@@ -480,6 +502,7 @@ function foldQuery(s: string) {
     .replace(/\p{M}/gu, "")
     .replace(/ø/gi, "o")
     .toLowerCase()
+    .replace(/\b(iso|din|vdi)(?=\d)/g, "$1 ")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }
@@ -507,15 +530,23 @@ export function readStoredDiameter({
   if (typeof window === "undefined") {
     return inRange(fallback, min, max) ? fallback : "";
   }
-  const raw = sessionStorage.getItem(DIAMETER_KEY);
-  if (raw && /^\d{1,4}$/.test(raw) && inRange(raw, min, max)) return raw;
+  try {
+    const raw = sessionStorage.getItem(DIAMETER_KEY);
+    if (raw && /^\d{1,4}$/.test(raw) && inRange(raw, min, max)) return raw;
+  } catch {
+    /* Storage is optional. */
+  }
   if (inRange(fallback, min, max)) return fallback;
   return "";
 }
 
 export function storeDiameter(value: string) {
   if (typeof window === "undefined") return;
-  if (/^\d{1,4}$/.test(value)) sessionStorage.setItem(DIAMETER_KEY, value);
+  try {
+    if (/^\d{1,4}$/.test(value)) sessionStorage.setItem(DIAMETER_KEY, value);
+  } catch {
+    /* Storage is optional. */
+  }
 }
 
 /** Matches against both languages' title/blurb regardless of the active UI locale, so search works either way. */
@@ -528,6 +559,8 @@ export function matchTools(query: string, tools: Tool[] = TOOLS): Tool[] {
         tool.title.nl,
         tool.title.en,
         tool.standard,
+        tool.standardLabel?.nl,
+        tool.standardLabel?.en,
         tool.blurb.nl,
         tool.blurb.en,
         tool.id,

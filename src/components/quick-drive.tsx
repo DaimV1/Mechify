@@ -1,3 +1,4 @@
+import { SolveFor } from "@/components/calculators/solve-for";
 import { CalculationVisual } from "./calculation-visual";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -50,13 +51,17 @@ const format = (n: number, locale: Locale) =>
   n.toLocaleString(locale === "en" ? "en-GB" : "nl-NL", {
     maximumFractionDigits: Math.abs(n) > 0 && Math.abs(n) < 0.001 ? 9 : 3,
   });
-export function QuickDrive({
-  compact = false,
-  kind = "drive",
-}: {
-  compact?: boolean;
-  kind?: string;
-}) {
+export function QuickDrive(props: { compact?: boolean; kind?: string }) {
+  return props.kind === "ratio" && !props.compact ? (
+    <SolveFor tool="ratio">
+      <ForwardDrive {...props} />
+    </SolveFor>
+  ) : (
+    <ForwardDrive {...props} />
+  );
+}
+
+function ForwardDrive({ compact = false, kind = "drive" }: { compact?: boolean; kind?: string }) {
   const { locale } = useLocale();
   const [search, setSearch] = useSearchParams();
   const fields = definitions[kind];
@@ -64,7 +69,11 @@ export function QuickDrive({
     Object.fromEntries(
       Object.entries(fields).map(([k, f]) => [
         k,
-        !compact && kind === "drive" ? (search.get(k === "speed" ? "n" : k[0]) ?? f[2]) : f[2],
+        !compact && kind === "ratio"
+          ? (search.get(k) ?? f[2])
+          : !compact && kind === "drive"
+            ? (search.get(k === "speed" ? "n" : k[0]) ?? f[2])
+            : f[2],
       ]),
     );
   const defaults = (): Values =>
@@ -78,7 +87,14 @@ export function QuickDrive({
   );
   const [status, setStatus] = useState("");
   useEffect(() => {
-    if (compact || kind !== "drive") return;
+    if (compact) return;
+    if (kind === "ratio") {
+      const next = new URLSearchParams(search);
+      for (const [key, value] of Object.entries(v)) next.set(key, value);
+      setSearch(next, { replace: true, preventScrollReset: true });
+      return;
+    }
+    if (kind !== "drive") return;
     const next = new URLSearchParams(search);
     next.set("mode", target);
     next.set("p", v.power);
@@ -87,7 +103,7 @@ export function QuickDrive({
     setSearch(next, { replace: true });
     // Only calculation state drives the URL; reacting to `search` would loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [compact, kind, target, v.power, v.speed, v.torque]);
+  }, [compact, kind, target, v]);
   let error = "";
   let results: [string, number, string][] = [];
   try {
@@ -97,9 +113,7 @@ export function QuickDrive({
         power: [{ nl: "Mechanisch vermogen", en: "Mechanical power" }, SAME("kW")],
         speed: [{ nl: "Toerental", en: "Speed" }, RPM],
       };
-      results = [
-        [labels[target][0][locale], driveResult(target, v), labels[target][1][locale]],
-      ];
+      results = [[labels[target][0][locale], driveResult(target, v), labels[target][1][locale]]];
     } else if (kind === "ratio") {
       const r = ratioResult(v);
       results = [
@@ -280,7 +294,7 @@ export function QuickDrive({
         >
           {tx(locale, "Kopieer resultaat", "Copy result")} ⧉
         </button>
-        {!compact && kind === "drive" ? (
+        {!compact && (kind === "drive" || kind === "ratio") ? (
           <button
             onClick={async () => {
               try {

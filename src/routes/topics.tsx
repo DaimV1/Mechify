@@ -167,6 +167,13 @@ export function TopicArticle() {
             <div>
               <dt>{tx(locale, "Technische basis", "Technical basis")}</dt>
               <dd>{a.basis[locale]}</dd>
+              {a.slug === "borgveer-twee-groeven-niet-een" && (
+                <dd>
+                  <a href="https://www.rotorclip.com/product/dsh-20/">Rotor Clip DSH-20</a>
+                  {" · "}
+                  <a href="https://www.rotorclip.com/product/dho-20/">Rotor Clip DHO-20</a>
+                </dd>
+              )}
               {a.slug === "spiebaan-toleranties-kiezen" && (
                 <dd>
                   <a href="https://test-katalog.ganternorm.com/pdf/ganter/en/6885-1.pdf">

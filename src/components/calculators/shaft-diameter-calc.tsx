@@ -1,3 +1,4 @@
+import { SolveFor } from "@/components/calculators/solve-for";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -114,6 +115,10 @@ const T = {
 };
 
 export function ShaftDiameterCalc() {
+  return <SolveFor tool="shaft"><Forward /></SolveFor>;
+}
+
+function Forward() {
   const { locale } = useLocale();
   const t = T[locale];
   const fmt = (n: number, digits = 2) =>

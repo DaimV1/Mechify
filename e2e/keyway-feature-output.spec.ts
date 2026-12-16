@@ -13,11 +13,11 @@ for (const locale of ["nl", "en"] as const) {
     const hub = locale === "nl" ? "Spiebaan naaf · diepte t₂" : "Hub keyway · depth t₂";
     const results = page.locator("dl");
     await expect(results.locator("dt").first()).toHaveText(shaft);
-    await expect(results).toContainText("3,5 +0,1/0 mm");
-    await expect(results).toContainText("2,8 +0,1/0 mm");
+    await expect(results).toContainText((locale === "en" ? "3.5 +0.1/0 mm" : "3,5 +0,1/0 mm"));
+    await expect(results).toContainText((locale === "en" ? "2.8 +0.1/0 mm" : "2,8 +0,1/0 mm"));
     const diagram = page.locator("figure").first();
-    await expect(diagram).toContainText("t₁ 3,5 +0,1/0");
-    await expect(diagram).toContainText("t₂ 2,8 +0,1/0");
+    await expect(diagram).toContainText((locale === "en" ? "t₁ 3.5 +0.1/0" : "t₁ 3,5 +0,1/0"));
+    await expect(diagram).toContainText((locale === "en" ? "t₂ 2.8 +0.1/0" : "t₂ 2,8 +0,1/0"));
     await expect(diagram.locator("svg text").filter({ hasText: /^h / })).toHaveCount(0);
     await expect(diagram).toContainText(
       locale === "nl" ? "kies breedtepassing" : "select width fit",
@@ -42,8 +42,8 @@ for (const locale of ["nl", "en"] as const) {
     ]) {
       await page.getByRole("button", { name, exact: true }).click();
       const copied = await page.evaluate(() => navigator.clipboard.readText());
-      expect(copied).toContain(`${shaft}: 3,5 +0,1/0 mm`);
-      expect(copied).toContain(`${hub}: 2,8 +0,1/0 mm`);
+      expect(copied).toContain((locale === "en" ? `${shaft}: 3.5 +0.1/0 mm` : `${shaft}: 3,5 +0,1/0 mm`));
+      expect(copied).toContain((locale === "en" ? `${hub}: 2.8 +0.1/0 mm` : `${hub}: 2,8 +0,1/0 mm`));
       expect(copied).toContain(
         locale === "nl" ? "Kies de breedtepassing" : "Select the shaft and hub width fits",
       );
@@ -59,6 +59,6 @@ for (const locale of ["nl", "en"] as const) {
         exact: true,
       }),
     ).toHaveCount(0);
-    await expect(diagram).not.toContainText("+0,1/0");
+    await expect(diagram).not.toContainText((locale === "en" ? "+0.1/0" : "+0,1/0"));
   });
 }

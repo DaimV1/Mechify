@@ -32,7 +32,7 @@ for (const locale of ["nl", "en"] as const) {
         await expect(page.locator("dl[aria-live]")).toHaveCount(0);
         await expect(page.locator("figure svg")).toBeVisible();
         await expect(page.locator("figure svg")).not.toContainText(/\d/);
-        await expect(page.getByRole("table")).toContainText("2,84 mm");
+        await expect(page.getByRole("table")).toContainText((locale === "en" ? "2.84 mm" : "2,84 mm"));
         await expect(page.getByRole("table").locator("tbody tr")).toHaveCount(5);
         await expect(page.locator("tr.is-active")).toHaveCount(0);
         await expect.poll(() => new URL(page.url()).searchParams.get("cord")).toBe(invalid);
@@ -43,13 +43,13 @@ for (const locale of ["nl", "en"] as const) {
       await cord.selectOption("3.55");
       await expect(cord).toHaveAttribute("aria-invalid", "false");
       await expect(page.locator("#oring-cord-error")).toHaveCount(0);
-      await expect(page.locator("dl[aria-live]")).toContainText("2,84 mm");
-      await expect(page.locator("figure")).toContainText("t 2,84");
-      await expect(page.locator("figure")).toContainText("b 4,97");
+      await expect(page.locator("dl[aria-live]")).toContainText((locale === "en" ? "2.84 mm" : "2,84 mm"));
+      await expect(page.locator("figure")).toContainText((locale === "en" ? "t 2.84" : "t 2,84"));
+      await expect(page.locator("figure")).toContainText((locale === "en" ? "b 4.97" : "b 4,97"));
       await copy.click();
       await expect
         .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-        .toContain("2,84 mm");
+        .toContain((locale === "en" ? "2.84 mm" : "2,84 mm"));
       await expect.poll(() => new URL(page.url()).searchParams.get("cord")).toBe("3.55");
       await expect.poll(() => new URL(page.url()).searchParams.get("keep")).toBe("example");
       await expect.poll(() => new URL(page.url()).hash).toBe("#calculator");
@@ -59,10 +59,10 @@ for (const locale of ["nl", "en"] as const) {
     });
   }
   for (const [raw, canonical, depth] of [
-    ["3.550", "3.55", "2,84"],
-    ["3,55", "3.55", "2,84"],
-    ["1.80", "1.8", "1,44"],
-    ["5.30", "5.3", "4,24"],
+    ["3.550", "3.55", (locale === "en" ? "2.84" : "2,84")],
+    ["3,55", "3.55", (locale === "en" ? "2.84" : "2,84")],
+    ["1.80", "1.8", (locale === "en" ? "1.44" : "1,44")],
+    ["5.30", "5.3", (locale === "en" ? "4.24" : "4,24")],
   ]) {
     test(`O-ring cord alias ${raw} selects supported option (${locale})`, async ({
       page,
@@ -96,8 +96,8 @@ for (const locale of ["nl", "en"] as const) {
       waitUntil: "networkidle",
     });
     await expect(page.getByLabel(label, { exact: true })).toHaveValue("3.55");
-    await expect(page.locator("dl[aria-live]")).toContainText("2,84 mm");
-    await expect(page.locator("figure")).toContainText("t 2,84");
+    await expect(page.locator("dl[aria-live]")).toContainText((locale === "en" ? "2.84 mm" : "2,84 mm"));
+    await expect(page.locator("figure")).toContainText((locale === "en" ? "t 2.84" : "t 2,84"));
     await expect(page.getByRole("button", { name: copyName, exact: true })).toBeVisible();
     await expect.poll(() => new URL(page.url()).searchParams.get("cord")).toBe("3.55");
   });

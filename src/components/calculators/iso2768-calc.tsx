@@ -1,3 +1,5 @@
+import { numberFor } from "@/lib/i18n/number";
+import { ReverseCheck } from "@/components/toolkit/reverse-check";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -264,18 +266,30 @@ export function Iso2768Calc() {
     if (legError) lines.push(t.invalidLegCopy);
     if (lengthError) lines.push(t.invalidLengthCopy);
     if (validLinearClass && linearRow)
-      lines.push(t.copyLinear(size, linearClass, fmtIso2768(linearDev)));
-    if (validLinearClass && radiusRow) lines.push(t.copyRadius(fmtIso2768(radiusDev)));
+      lines.push(t.copyLinear(size, linearClass, numberFor(locale, fmtIso2768, linearDev)));
+    if (validLinearClass && radiusRow)
+      lines.push(t.copyRadius(numberFor(locale, fmtIso2768, radiusDev)));
     if (validLinearClass && angularRow)
       lines.push(t.copyAngle(legLength, linearClass, fmtAngle(angularDev ?? 0)));
     if (geoClassError) lines.push(t.invalidGeoCopy);
     if (validGeoClass && straightRow)
-      lines.push(t.copyStraight(geoLength, geoClass, fmtGeoZone(straightRow[validGeoClass])));
+      lines.push(
+        t.copyStraight(
+          geoLength,
+          geoClass,
+          numberFor(locale, fmtGeoZone, straightRow[validGeoClass]),
+        ),
+      );
     if (validGeoClass && perpRow)
-      lines.push(t.copyPerp(geoLength, geoClass, fmtGeoZone(perpRow[validGeoClass])));
+      lines.push(
+        t.copyPerp(geoLength, geoClass, numberFor(locale, fmtGeoZone, perpRow[validGeoClass])),
+      );
     if (validGeoClass && symRow)
-      lines.push(t.copySym(geoLength, geoClass, fmtGeoZone(symRow[validGeoClass])));
-    if (validGeoClass) lines.push(t.copyRunout(geoClass, fmtGeoZone(RUNOUT[validGeoClass])));
+      lines.push(
+        t.copySym(geoLength, geoClass, numberFor(locale, fmtGeoZone, symRow[validGeoClass])),
+      );
+    if (validGeoClass)
+      lines.push(t.copyRunout(geoClass, numberFor(locale, fmtGeoZone, RUNOUT[validGeoClass])));
     if (validLinearClass && (linearRow || radiusRow || angularRow))
       lines.push(metaCopyLine(DIMENSIONAL_META, locale));
     if (validGeoClass) lines.push(metaCopyLine(GEOMETRIC_META, locale));
@@ -362,8 +376,14 @@ export function Iso2768Calc() {
         {validLinearClass && (
           <ResultGrid
             items={[
-              { label: t.linearSize, value: linearRow ? `${fmtIso2768(linearDev)} mm` : "—" },
-              { label: t.radiusChamfer, value: radiusRow ? `${fmtIso2768(radiusDev)} mm` : "—" },
+              {
+                label: t.linearSize,
+                value: linearRow ? `${numberFor(locale, fmtIso2768, linearDev)} mm` : "—",
+              },
+              {
+                label: t.radiusChamfer,
+                value: radiusRow ? `${numberFor(locale, fmtIso2768, radiusDev)} mm` : "—",
+              },
               { label: t.angularSize, value: angularRow ? fmtAngle(angularDev ?? 0) : "—" },
             ]}
           />
@@ -391,10 +411,10 @@ export function Iso2768Calc() {
                   <th scope="row" className="normal-case">
                     {b.label}
                   </th>
-                  <td>{fmtIso2768(b.f)}</td>
-                  <td>{fmtIso2768(b.m)}</td>
-                  <td>{fmtIso2768(b.c)}</td>
-                  <td>{fmtIso2768(b.v)}</td>
+                  <td>{numberFor(locale, fmtIso2768, b.f)}</td>
+                  <td>{numberFor(locale, fmtIso2768, b.m)}</td>
+                  <td>{numberFor(locale, fmtIso2768, b.c)}</td>
+                  <td>{numberFor(locale, fmtIso2768, b.v)}</td>
                 </tr>
               ))}
             </tbody>
@@ -419,10 +439,10 @@ export function Iso2768Calc() {
                   <th scope="row" className="normal-case">
                     {b.label}
                   </th>
-                  <td>{fmtIso2768(b.f)}</td>
-                  <td>{fmtIso2768(b.m)}</td>
-                  <td>{fmtIso2768(b.c)}</td>
-                  <td>{fmtIso2768(b.v)}</td>
+                  <td>{numberFor(locale, fmtIso2768, b.f)}</td>
+                  <td>{numberFor(locale, fmtIso2768, b.m)}</td>
+                  <td>{numberFor(locale, fmtIso2768, b.c)}</td>
+                  <td>{numberFor(locale, fmtIso2768, b.v)}</td>
                 </tr>
               ))}
             </tbody>
@@ -457,6 +477,22 @@ export function Iso2768Calc() {
           </table>
         </div>
         <p className="mt-2 text-xs text-subtle">{t.table3Note}</p>
+        <ReverseCheck
+          title={
+            locale === "nl"
+              ? "Lineaire klassen bij maximale afwijking"
+              : "Linear classes by maximum deviation"
+          }
+          labels={["± (mm)"]}
+          evaluate={([limit]) =>
+            LINEAR_CLASSES.flatMap(({ id }) => {
+              const dev = linearRow?.[id];
+              return dev != null && dev <= limit
+                ? [id + " · ±" + dev.toLocaleString(locale) + " mm"]
+                : [];
+            })
+          }
+        />
       </CalcPanel>
 
       <section className="mt-12">
@@ -506,17 +542,24 @@ export function Iso2768Calc() {
             items={[
               {
                 label: t.straightnessFlatness,
-                value: straightRow ? `${fmtGeoZone(straightRow[validGeoClass])} mm` : "—",
+                value: straightRow
+                  ? `${numberFor(locale, fmtGeoZone, straightRow[validGeoClass])} mm`
+                  : "—",
               },
               {
                 label: t.perpendicularity,
-                value: perpRow ? `${fmtGeoZone(perpRow[validGeoClass])} mm` : "—",
+                value: perpRow
+                  ? `${numberFor(locale, fmtGeoZone, perpRow[validGeoClass])} mm`
+                  : "—",
               },
               {
                 label: t.symmetry,
-                value: symRow ? `${fmtGeoZone(symRow[validGeoClass])} mm` : "—",
+                value: symRow ? `${numberFor(locale, fmtGeoZone, symRow[validGeoClass])} mm` : "—",
               },
-              { label: t.runout, value: `${fmtGeoZone(RUNOUT[validGeoClass])} mm` },
+              {
+                label: t.runout,
+                value: `${numberFor(locale, fmtGeoZone, RUNOUT[validGeoClass])} mm`,
+              },
             ]}
           />
         )}
@@ -544,9 +587,9 @@ export function Iso2768Calc() {
                   <th scope="row" className="normal-case">
                     {b.label}
                   </th>
-                  <td>{fmtGeoZone(b.H)}</td>
-                  <td>{fmtGeoZone(b.K)}</td>
-                  <td>{fmtGeoZone(b.L)}</td>
+                  <td>{numberFor(locale, fmtGeoZone, b.H)}</td>
+                  <td>{numberFor(locale, fmtGeoZone, b.K)}</td>
+                  <td>{numberFor(locale, fmtGeoZone, b.L)}</td>
                 </tr>
               ))}
             </tbody>
@@ -569,9 +612,9 @@ export function Iso2768Calc() {
                   <th scope="row" className="normal-case">
                     {b.label}
                   </th>
-                  <td>{fmtGeoZone(b.H)}</td>
-                  <td>{fmtGeoZone(b.K)}</td>
-                  <td>{fmtGeoZone(b.L)}</td>
+                  <td>{numberFor(locale, fmtGeoZone, b.H)}</td>
+                  <td>{numberFor(locale, fmtGeoZone, b.K)}</td>
+                  <td>{numberFor(locale, fmtGeoZone, b.L)}</td>
                 </tr>
               ))}
             </tbody>
@@ -594,9 +637,9 @@ export function Iso2768Calc() {
                   <th scope="row" className="normal-case">
                     {b.label}
                   </th>
-                  <td>{fmtGeoZone(b.H)}</td>
-                  <td>{fmtGeoZone(b.K)}</td>
-                  <td>{fmtGeoZone(b.L)}</td>
+                  <td>{numberFor(locale, fmtGeoZone, b.H)}</td>
+                  <td>{numberFor(locale, fmtGeoZone, b.K)}</td>
+                  <td>{numberFor(locale, fmtGeoZone, b.L)}</td>
                 </tr>
               ))}
             </tbody>

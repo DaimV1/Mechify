@@ -23,10 +23,10 @@ for (const locale of ["nl", "en"] as const) {
       const diagram = page.locator("figure").first();
       const results = page.locator("dl");
       await expect(results.locator("dt").first()).toHaveText(depth);
-      await expect(results).toContainText("2,84 mm");
-      await expect(results).toContainText("4,97 mm");
-      await expect(diagram).toContainText("t 2,84");
-      await expect(diagram).toContainText("b 4,97");
+      await expect(results).toContainText((locale === "en" ? "2.84 mm" : "2,84 mm"));
+      await expect(results).toContainText((locale === "en" ? "4.97 mm" : "4,97 mm"));
+      await expect(diagram).toContainText((locale === "en" ? "t 2.84" : "t 2,84"));
+      await expect(diagram).toContainText((locale === "en" ? "b 4.97" : "b 4,97"));
       await expect(diagram).toContainText(notice);
       await expect(diagram.locator("svg circle")).toHaveCount(0);
       await expect(diagram.locator("svg[role=img]")).toHaveAttribute("aria-label", /t .* b /);
@@ -42,13 +42,13 @@ for (const locale of ["nl", "en"] as const) {
         })
         .click();
       const copied = await page.evaluate(() => navigator.clipboard.readText());
-      expect(copied.startsWith(`${depth} = 2,84 mm\n${width} = 4,97 mm`)).toBe(true);
+      expect(copied.startsWith((locale === "en" ? `${depth} = 2.84 mm\n${width} = 4.97 mm` : `${depth} = 2,84 mm\n${width} = 4,97 mm`))).toBe(true);
       expect(copied).toContain(notice);
       expect(copied).toContain("squeeze 20%");
       // Changing the input must update all three representations, not just the initial render.
       await page.locator("#oring-squeeze").fill("25");
-      await expect(results).toContainText("2,66 mm");
-      await expect(diagram).toContainText("t 2,66");
+      await expect(results).toContainText((locale === "en" ? "2.66 mm" : "2,66 mm"));
+      await expect(diagram).toContainText((locale === "en" ? "t 2.66" : "t 2,66"));
       await page
         .getByRole("button", {
           name: locale === "nl" ? "Kopieer resultaat" : "Copy result",
@@ -57,7 +57,7 @@ for (const locale of ["nl", "en"] as const) {
         .click();
       await expect
         .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-        .toContain(`${depth} = 2,66 mm`);
+        .toContain((locale === "en" ? `${depth} = 2.66 mm` : `${depth} = 2,66 mm`));
     });
   }
 }

@@ -1,3 +1,5 @@
+import { numberFor } from "@/lib/i18n/number";
+import { SolveFor } from "@/components/calculators/solve-for";
 import { BeamDeflection, SchemaPanel } from "@/components/toolkit/schema";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -84,7 +86,8 @@ const T = {
     nonnegative: "Vul een geldig getal van 0 of groter in.",
     innerError: "Vul een binnendiameter in van 0 of groter en kleiner dan buitendiameter D.",
     wallError: "Vul een wanddikte groter dan 0 en kleiner dan de helft van zowel b als h in.",
-    positionError: "Vul een lastpositie in: 0 < a < L voor vrij opgelegd, 0 < a ≤ L voor uitkraging.",
+    positionError:
+      "Vul een lastpositie in: 0 < a < L voor vrij opgelegd, 0 < a ≤ L voor uitkraging.",
     fillDims: "Vul geldige afmetingen in voor de gekozen doorsnede.",
     fillSpan:
       "Vul een overspanning L en een lastpositie a in (0 < a < L voor vrij opgelegd, 0 < a ≤ L voor uitkraging).",
@@ -156,7 +159,8 @@ const T = {
     nonnegative: "Enter a valid number of 0 or greater.",
     innerError: "Enter an inner diameter of 0 or greater and smaller than outer diameter D.",
     wallError: "Enter a wall thickness greater than 0 and smaller than half of both b and h.",
-    positionError: "Enter a load position: 0 < a < L for simply supported, 0 < a ≤ L for cantilever.",
+    positionError:
+      "Enter a load position: 0 < a < L for simply supported, 0 < a ≤ L for cantilever.",
     fillDims: "Enter valid dimensions for the selected cross-section.",
     fillSpan:
       "Enter a span L and a load position a (0 < a < L for simply supported, 0 < a ≤ L for cantilever).",
@@ -194,6 +198,14 @@ const T = {
 };
 
 export function BeamDeflectionCalc() {
+  return (
+    <SolveFor tool="beam">
+      <Forward />
+    </SolveFor>
+  );
+}
+
+function Forward() {
   const { locale } = useLocale();
   const t = T[locale];
   const [search] = useSearchParams();
@@ -243,6 +255,7 @@ export function BeamDeflectionCalc() {
     next.set("material", materialId);
     next.set("axis", axis);
     set("allow", allowable);
+    if (next.toString() === search.toString()) return;
     navigate({ search: `?${next}`, hash: location.hash }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -334,8 +347,12 @@ export function BeamDeflectionCalc() {
     const wall = parseNum(t2);
     const width = parseNum(b);
     const height = parseNum(h);
-    if (wall == null || wall <= 0 ||
-        (width != null && 2 * wall >= width) || (height != null && 2 * wall >= height)) {
+    if (
+      wall == null ||
+      wall <= 0 ||
+      (width != null && 2 * wall >= width) ||
+      (height != null && 2 * wall >= height)
+    ) {
       numericErrors["beam-koker-t"] = t.wallError;
     }
   }
@@ -344,9 +361,13 @@ export function BeamDeflectionCalc() {
       if (udlRaw == null || udlRaw < 0) numericErrors["beam-udl"] = t.nonnegative;
     } else {
       if (Fraw == null || Fraw < 0) numericErrors["beam-force"] = t.nonnegative;
-      if (posARaw == null || posARaw <= 0 ||
-          (Lraw != null && validBeamType &&
-            (beamType === "opgelegd" ? posARaw >= Lraw : posARaw > Lraw))) {
+      if (
+        posARaw == null ||
+        posARaw <= 0 ||
+        (Lraw != null &&
+          validBeamType &&
+          (beamType === "opgelegd" ? posARaw >= Lraw : posARaw > Lraw))
+      ) {
         numericErrors["beam-a"] = t.positionError;
       }
     }
@@ -403,19 +424,23 @@ export function BeamDeflectionCalc() {
     const loadText = isUDL ? `w=${udl} N/mm` : `a=${posA} mm, F=${force} N`;
     return [
       overYield
-        ? t.overYieldNote(fmtBeamNum(sigma ?? 0, 1), fmtBeamNum(rp02, 0), label(material))
+        ? t.overYieldNote(
+            numberFor(locale, fmtBeamNum, sigma ?? 0, 1),
+            numberFor(locale, fmtBeamNum, rp02, 0),
+            label(material),
+          )
         : "",
       `${beamLabelText}, L=${L} mm, ${loadText}, ${label(material)}, ${axisApplies && validAxis ? (axis === "strong" ? t.axisStrong : t.axisWeak) : ""}`,
-      isUDL ? "" : `δ(a) = ${fmtBeamNum(result.deflectionAtLoad, 3)} mm`,
-      `δ_max = ${fmtBeamNum(result.deflectionMax, 3)} mm ${locale === "en" ? "at" : "bij"} x=${fmtBeamNum(result.xMax, 0)} mm`,
-      `M_max = ${fmtBeamNum(result.momentMax, 0)} N·mm`,
-      `${reactionALabel} = ${fmtBeamNum(result.reactionA, 0)} N, ${reactionBLabel} = ${fmtBeamNum(result.reactionB, 0)} N`,
-      sigma != null ? `σ_max = ${fmtBeamNum(sigma, 1)} N/mm²` : "",
-      ratio != null ? `L/δ_max ≈ ${fmtBeamNum(ratio, 0)}` : "",
+      isUDL ? "" : `δ(a) = ${numberFor(locale, fmtBeamNum, result.deflectionAtLoad, 3)} mm`,
+      `δ_max = ${numberFor(locale, fmtBeamNum, result.deflectionMax, 3)} mm ${locale === "en" ? "at" : "bij"} x=${numberFor(locale, fmtBeamNum, result.xMax, 0)} mm`,
+      `M_max = ${numberFor(locale, fmtBeamNum, result.momentMax, 0)} N·mm`,
+      `${reactionALabel} = ${numberFor(locale, fmtBeamNum, result.reactionA, 0)} N, ${reactionBLabel} = ${numberFor(locale, fmtBeamNum, result.reactionB, 0)} N`,
+      sigma != null ? `σ_max = ${numberFor(locale, fmtBeamNum, sigma, 1)} N/mm²` : "",
+      ratio != null ? `L/δ_max ≈ ${numberFor(locale, fmtBeamNum, ratio, 0)}` : "",
       allowableOk != null
         ? allowableOk
-          ? t.allowablePassNote(fmtBeamNum(result.deflectionMax, 3), allowable)
-          : t.allowableFailNote(fmtBeamNum(result.deflectionMax, 3), allowable)
+          ? t.allowablePassNote(numberFor(locale, fmtBeamNum, result.deflectionMax, 3), allowable)
+          : t.allowableFailNote(numberFor(locale, fmtBeamNum, result.deflectionMax, 3), allowable)
         : "",
       metaCopyLine(BEAM_META, locale),
     ]
@@ -507,15 +532,30 @@ export function BeamDeflectionCalc() {
           </Field>
           {isUDL ? (
             <Field label={t.udlLoad}>
-              <NumInput {...numericFieldProps("beam-udl")} id="beam-udl" value={udl} onChange={setUdl} />
+              <NumInput
+                {...numericFieldProps("beam-udl")}
+                id="beam-udl"
+                value={udl}
+                onChange={setUdl}
+              />
             </Field>
           ) : (
             <>
               <Field label={t.loadPosition}>
-                <NumInput {...numericFieldProps("beam-a")} id="beam-a" value={posA} onChange={setPosA} />
+                <NumInput
+                  {...numericFieldProps("beam-a")}
+                  id="beam-a"
+                  value={posA}
+                  onChange={setPosA}
+                />
               </Field>
               <Field label={t.pointLoad}>
-                <NumInput {...numericFieldProps("beam-force")} id="beam-force" value={force} onChange={setForce} />
+                <NumInput
+                  {...numericFieldProps("beam-force")}
+                  id="beam-force"
+                  value={force}
+                  onChange={setForce}
+                />
               </Field>
             </>
           )}
@@ -573,7 +613,12 @@ export function BeamDeflectionCalc() {
                 <NumInput {...numericFieldProps("beam-D")} id="beam-D" value={D} onChange={setD} />
               </Field>
               <Field label={t.innerD}>
-                <NumInput {...numericFieldProps("beam-d")} id="beam-d" value={dIn} onChange={setDIn} />
+                <NumInput
+                  {...numericFieldProps("beam-d")}
+                  id="beam-d"
+                  value={dIn}
+                  onChange={setDIn}
+                />
               </Field>
             </>
           ) : null}
@@ -589,19 +634,39 @@ export function BeamDeflectionCalc() {
           ) : null}
           {sectionKind === "vierkant" ? (
             <Field label={t.sideA}>
-              <NumInput {...numericFieldProps("beam-side")} id="beam-side" value={a} onChange={setA} />
+              <NumInput
+                {...numericFieldProps("beam-side")}
+                id="beam-side"
+                value={a}
+                onChange={setA}
+              />
             </Field>
           ) : null}
           {sectionKind === "koker" ? (
             <>
               <Field label={t.widthB}>
-                <NumInput {...numericFieldProps("beam-koker-b")} id="beam-koker-b" value={b} onChange={setB} />
+                <NumInput
+                  {...numericFieldProps("beam-koker-b")}
+                  id="beam-koker-b"
+                  value={b}
+                  onChange={setB}
+                />
               </Field>
               <Field label={t.heightH}>
-                <NumInput {...numericFieldProps("beam-koker-h")} id="beam-koker-h" value={h} onChange={setH} />
+                <NumInput
+                  {...numericFieldProps("beam-koker-h")}
+                  id="beam-koker-h"
+                  value={h}
+                  onChange={setH}
+                />
               </Field>
               <Field label={t.wallT}>
-                <NumInput {...numericFieldProps("beam-koker-t")} id="beam-koker-t" value={t2} onChange={setT2} />
+                <NumInput
+                  {...numericFieldProps("beam-koker-t")}
+                  id="beam-koker-t"
+                  value={t2}
+                  onChange={setT2}
+                />
               </Field>
             </>
           ) : null}
@@ -654,18 +719,38 @@ export function BeamDeflectionCalc() {
                     ? null
                     : {
                         label: t.deflectionAtLoad,
-                        value: `${fmtBeamNum(result.deflectionAtLoad, 3)} mm`,
+                        value: `${numberFor(locale, fmtBeamNum, result.deflectionAtLoad, 3)} mm`,
                       },
-                  { label: t.deflectionMax, value: `${fmtBeamNum(result.deflectionMax, 3)} mm` },
-                  { label: t.xMax, value: `${fmtBeamNum(result.xMax, 0)} mm` },
-                  { label: t.moment, value: `${fmtBeamNum(result.momentMax, 0)} N·mm` },
-                  { label: reactionALabel, value: `${fmtBeamNum(result.reactionA, 0)} N` },
-                  { label: reactionBLabel, value: `${fmtBeamNum(result.reactionB, 0)} N` },
+                  {
+                    label: t.deflectionMax,
+                    value: `${numberFor(locale, fmtBeamNum, result.deflectionMax, 3)} mm`,
+                  },
+                  { label: t.xMax, value: `${numberFor(locale, fmtBeamNum, result.xMax, 0)} mm` },
+                  {
+                    label: t.moment,
+                    value: `${numberFor(locale, fmtBeamNum, result.momentMax, 0)} N·mm`,
+                  },
+                  {
+                    label: reactionALabel,
+                    value: `${numberFor(locale, fmtBeamNum, result.reactionA, 0)} N`,
+                  },
+                  {
+                    label: reactionBLabel,
+                    value: `${numberFor(locale, fmtBeamNum, result.reactionB, 0)} N`,
+                  },
                   sigma != null
-                    ? { label: t.sigmaMax, value: `${fmtBeamNum(sigma, 1)} N/mm²` }
+                    ? {
+                        label: t.sigmaMax,
+                        value: `${numberFor(locale, fmtBeamNum, sigma, 1)} N/mm²`,
+                      }
                     : null,
-                  { label: t.momentOfInertia, value: `${fmtBeamNum(section.I, 0)} mm⁴` },
-                  ratio != null ? { label: t.ratio, value: `≈ ${fmtBeamNum(ratio, 0)}` } : null,
+                  {
+                    label: t.momentOfInertia,
+                    value: `${numberFor(locale, fmtBeamNum, section.I, 0)} mm⁴`,
+                  },
+                  ratio != null
+                    ? { label: t.ratio, value: `≈ ${numberFor(locale, fmtBeamNum, ratio, 0)}` }
+                    : null,
                 ].filter(Boolean) as { label: string; value: string }[]
               }
             />
@@ -677,8 +762,8 @@ export function BeamDeflectionCalc() {
             {overYield ? (
               <p className="mt-3 text-sm leading-relaxed text-muted" role="status">
                 {t.overYieldNote(
-                  fmtBeamNum(sigma ?? 0, 1),
-                  fmtBeamNum(rp02 ?? 0, 0),
+                  numberFor(locale, fmtBeamNum, sigma ?? 0, 1),
+                  numberFor(locale, fmtBeamNum, rp02 ?? 0, 0),
                   material ? label(material) : "",
                 )}
               </p>
@@ -686,8 +771,14 @@ export function BeamDeflectionCalc() {
             {allowableOk != null ? (
               <p className="mt-3 text-sm leading-relaxed text-muted" role="status">
                 {allowableOk
-                  ? t.allowablePassNote(fmtBeamNum(result.deflectionMax, 3), allowable)
-                  : t.allowableFailNote(fmtBeamNum(result.deflectionMax, 3), allowable)}
+                  ? t.allowablePassNote(
+                      numberFor(locale, fmtBeamNum, result.deflectionMax, 3),
+                      allowable,
+                    )
+                  : t.allowableFailNote(
+                      numberFor(locale, fmtBeamNum, result.deflectionMax, 3),
+                      allowable,
+                    )}
               </p>
             ) : null}
             <div className="flex flex-wrap gap-2">

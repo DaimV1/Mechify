@@ -38,7 +38,7 @@ for (const locale of ["nl", "en"] as const) {
         await expect(page.getByRole("button", { name: resultName, exact: true })).toHaveCount(0);
         await expect(page.getByRole("button", { name: cadName, exact: true })).toHaveCount(0);
         await expect(page.locator("table")).toHaveCount(3);
-        await expect(page.locator("table").last()).toContainText("+0,007 / -0,018 mm");
+        await expect(page.locator("table").last()).toContainText((locale === "en" ? "+0.007 / -0.018 mm" : "+0,007 / -0,018 mm"));
         await page.reload({ waitUntil: "networkidle" });
       }
       await input.fill("20");
@@ -46,11 +46,11 @@ for (const locale of ["nl", "en"] as const) {
       await page.getByRole("button", { name: resultName, exact: true }).click();
       await expect
         .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-        .toContain("20,002 / 20,015 mm");
+        .toContain((locale === "en" ? "20.002 / 20.015 mm" : "20,002 / 20,015 mm"));
       await page.getByRole("button", { name: cadName, exact: true }).first().click();
       await expect
         .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-        .toBe("Ø20k6 → 20,002 / 20,015 mm");
+        .toBe((locale === "en" ? "Ø20k6 → 20.002 / 20.015 mm" : "Ø20k6 → 20,002 / 20,015 mm"));
       await input.fill("");
       await expect.poll(() => new URL(page.url()).searchParams.get("d")).toBe("");
       await page.reload({ waitUntil: "networkidle" });

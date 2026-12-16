@@ -66,3 +66,15 @@ test("CAD macros use the declared host API and expose their declared entry point
     }
   }
 });
+
+test("batch PDF exports preflight duplicate names and skip existing destinations", async () => {
+  for (const host of ["solidworks", "inventor"]) {
+    const source = await readFile(new URL(host + "-batch-pdf.bas", root), "utf8");
+    const count = source.indexOf("targets(destination) = CLng(targets(destination)) + 1");
+    const check = source.indexOf("targets(pdfPath) <> 1 Or fs.FileExists(pdfPath)");
+    const save = source.indexOf(host === "solidworks" ? ".Extension.SaveAs(" : ".SaveCopyAs(");
+    assert.match(source, /targets.CompareMode = vbTextCompare/);
+    assert.ok(count >= 0 && count < check && check < save);
+    if (host === "solidworks") assert.match(source, /If saveWarnings <> 0 Then/);
+  }
+});

@@ -1,3 +1,6 @@
+import { numberFor } from "@/lib/i18n/number";
+import { ReverseCheck } from "@/components/toolkit/reverse-check";
+import { nominalDiameter } from "@/lib/calculators/fasteners";
 import { BoltSection, SchemaPanel } from "@/components/toolkit/schema";
 import { lookupFastener } from "@/lib/toolkit/fastener";
 import { useEffect, useMemo, useState } from "react";
@@ -183,7 +186,7 @@ export function FastenersCalc() {
         hole.coarse,
         wrench.hex,
         wrench.socket,
-        fmtFastener(torqueResult.torque),
+        numberFor(locale, fmtFastener, torqueResult.torque),
         Number.isFinite(kVal) ? String(kVal) : "—",
       ),
       metaCopyLine(FASTENER_META, locale),
@@ -260,7 +263,10 @@ export function FastenersCalc() {
                 { label: t.wrenchHex, value: `${wrench.hex} mm` },
                 { label: t.wrenchSocket, value: `${wrench.socket} mm` },
                 torqueResult
-                  ? { label: t.torque, value: `≈ ${fmtFastener(torqueResult.torque)} N·m` }
+                  ? {
+                      label: t.torque,
+                      value: `≈ ${numberFor(locale, fmtFastener, torqueResult.torque)} N·m`,
+                    }
                   : null,
               ].filter(Boolean) as { label: string; value: string }[]
             }
@@ -285,6 +291,28 @@ export function FastenersCalc() {
           <CopyLink />
         </div>
         <SourceMetaBadge meta={FASTENER_META} />
+        <ReverseCheck
+          title={
+            locale === "nl"
+              ? "Voorspanning schatten uit moment en gekozen K"
+              : "Estimate preload from torque and selected K"
+          }
+          labels={["T (N·m)"]}
+          evaluate={([torque]) => {
+            if (!supportedSize || !kVal || !torqueResult || torque < 0) return [];
+            const force = (1000 * torque) / (kVal * nominalDiameter(supportedSize));
+            if (!Number.isFinite(force)) return [];
+            return [
+              "F ≈ " + force.toLocaleString(locale, { maximumSignificantDigits: 6 }) + " N",
+              locale === "nl"
+                ? "Sterk afhankelijk van wrijving. Geen gegarandeerde voorspanning."
+                : "Highly friction dependent. Preload is not guaranteed.",
+              ...(force > torqueResult.As * torqueResult.Rp
+                ? [locale === "nl" ? "Boven de nominale vloeigrens." : "Above nominal yield."]
+                : []),
+            ];
+          }}
+        />
       </CalcPanel>
       {hole && (
         <SchemaPanel
@@ -322,7 +350,10 @@ export function FastenersCalc() {
                   <td>{STRESS_AREA[s]}</td>
                   {PROPERTY_CLASSES.map((c) => (
                     <td key={c.id}>
-                      {kVal != null ? fmtFastener(computeTorque(s, c, kVal).torque) : "—"} N·m
+                      {kVal != null
+                        ? numberFor(locale, fmtFastener, computeTorque(s, c, kVal).torque)
+                        : "—"}{" "}
+                      N·m
                     </td>
                   ))}
                 </tr>

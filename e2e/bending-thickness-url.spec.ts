@@ -71,7 +71,7 @@ for (const locale of ["nl", "en"] as const) {
       await expect(
         main.getByRole("button", { name: /^(Copy result|Kopieer resultaat)$/ }),
       ).toBeVisible();
-      await expect(page.locator("table.ref-table tr.is-active")).toHaveText("32,7512,41620,1");
+      await expect(page.locator("table.ref-table tr.is-active")).toHaveText((language === "en" ? "32.7512.41620.1" : "32,7512,41620,1"));
       await expect(clearance.getByText(/Te dichtbij:|Too close:/)).toBeVisible();
       await expect(
         clearance.getByRole("button", { name: /^(Copy result|Kopieer resultaat)$/ }),
@@ -109,7 +109,7 @@ for (const locale of ["nl", "en"] as const) {
         if (index < 2) await expect(main.locator("dl")).toHaveCount(0);
       }
       await expect(main.locator("dl")).toBeVisible();
-      await expect(page.locator("table.ref-table tr.is-active")).toHaveText("32,7512,41620,1");
+      await expect(page.locator("table.ref-table tr.is-active")).toHaveText((locale === "en" ? "32.7512.41620.1" : "32,7512,41620,1"));
     }
   });
 }

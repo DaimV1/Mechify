@@ -24,7 +24,7 @@ for (const locale of ["nl", "en"] as const) {
           locale === "en" ? "Choose a supported application." : "Kies een ondersteunde toepassing.",
         );
         await expect(copy).toHaveCount(0);
-        await expect(page.getByText("2,84 mm", { exact: true })).toHaveCount(0);
+        await expect(page.getByText((locale === "en" ? "2.84 mm" : "2,84 mm"), { exact: true })).toHaveCount(0);
         await expect(page.getByText(/15–30/)).toHaveCount(0);
         await expect.poll(() => new URL(page.url()).searchParams.get("seal")).toBe(invalid);
         await expect.poll(() => new URL(page.url()).hash).toBe("#calculator");
@@ -37,7 +37,7 @@ for (const locale of ["nl", "en"] as const) {
       await copy.click();
       await expect
         .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-        .toContain("3,12 mm");
+        .toContain((locale === "en" ? "3.12 mm" : "3,12 mm"));
       await expect.poll(() => new URL(page.url()).searchParams.get("seal")).toBe("dynamisch");
       await page.reload({ waitUntil: "networkidle" });
       await expect(application).toHaveValue("dynamisch");

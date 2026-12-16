@@ -1,3 +1,5 @@
+import { numberFor } from "@/lib/i18n/number";
+import { ReverseCheck } from "@/components/toolkit/reverse-check";
 import { OringGroove, SchemaPanel } from "@/components/toolkit/schema";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -225,9 +227,9 @@ export function OringGroovesCalc() {
         sealLabel(seal),
         squeeze,
         depthLabel,
-        fmtOring(result.depth),
-        fmtOring(result.width),
-        fmtOring(result.fillPercent, 0),
+        numberFor(locale, fmtOring, result.depth),
+        numberFor(locale, fmtOring, result.width),
+        numberFor(locale, fmtOring, result.fillPercent, 2),
       ),
       t.estimate,
       ...(outOfRange
@@ -341,7 +343,7 @@ export function OringGroovesCalc() {
           <>
             {result.overfilled ? (
               <p className="mt-3 text-sm font-medium leading-relaxed text-danger" role="alert">
-                {t.overfilled(fmtOring(result.fillPercent, 0))}
+                {t.overfilled(numberFor(locale, fmtOring, result.fillPercent, 2))}
               </p>
             ) : outOfRange ? (
               <p className="mt-3 text-sm leading-relaxed text-muted" role="status">
@@ -353,10 +355,13 @@ export function OringGroovesCalc() {
               items={[
                 {
                   label: direction === "radiaal" ? t.depthRadial : t.depthAxial,
-                  value: `${fmtOring(result.depth)} mm`,
+                  value: `${numberFor(locale, fmtOring, result.depth)} mm`,
                 },
-                { label: t.grooveWidth, value: `${fmtOring(result.width)} mm` },
-                { label: t.fillPercent, value: `${fmtOring(result.fillPercent, 0)} %` },
+                { label: t.grooveWidth, value: `${numberFor(locale, fmtOring, result.width)} mm` },
+                {
+                  label: t.fillPercent,
+                  value: `${numberFor(locale, fmtOring, result.fillPercent, 2)} %`,
+                },
               ]}
             />
             {!result.overfilled ? (
@@ -368,6 +373,30 @@ export function OringGroovesCalc() {
           </>
         )}
         <SourceMetaBadge meta={ORING_META} />
+        <ReverseCheck
+          title={
+            locale === "nl"
+              ? "Bestaande groef toetsen met gekozen koord"
+              : "Check existing groove with selected cord"
+          }
+          labels={[
+            locale === "nl" ? "Diepte (mm)" : "Depth (mm)",
+            locale === "nl" ? "Breedte (mm)" : "Width (mm)",
+          ]}
+          evaluate={([depth, width]) => {
+            if (!cordVal || !cordValid || depth <= 0 || width <= 0) return [];
+            const squeezePct = 100 * (1 - depth / cordVal);
+            const fill = (25 * Math.PI * cordVal ** 2) / (depth * width);
+            const fmt = (n: number) =>
+              n.toLocaleString(locale, { maximumFractionDigits: 3 }) + " %";
+            return [
+              (locale === "nl" ? "Compressie " : "Squeeze ") + fmt(squeezePct),
+              (locale === "nl" ? "Vulgraad " : "Fill ") + fmt(fill),
+              ...(fill > 100 ? [locale === "nl" ? "Overvuld (>100%)" : "Overfilled (>100%)"] : []),
+              ...(squeezePct <= 0 ? [locale === "nl" ? "Geen compressie" : "No compression"] : []),
+            ];
+          }}
+        />
       </CalcPanel>
       {directionValid && (
         <SchemaPanel
@@ -413,10 +442,12 @@ export function OringGroovesCalc() {
                     <th scope="row" className="normal-case">
                       {c.toFixed(2)}
                     </th>
-                    <td>{r ? `${fmtOring(r.depth)} mm` : "—"}</td>
-                    <td>{r ? `${fmtOring(r.width)} mm` : "—"}</td>
+                    <td>{r ? `${numberFor(locale, fmtOring, r.depth)} mm` : "—"}</td>
+                    <td>{r ? `${numberFor(locale, fmtOring, r.width)} mm` : "—"}</td>
                     <td className={r?.overfilled ? "text-danger" : undefined}>
-                      {r ? `${fmtOring(r.fillPercent, 0)} %${r.overfilled ? " ⚠" : ""}` : "—"}
+                      {r
+                        ? `${numberFor(locale, fmtOring, r.fillPercent, 2)} %${r.overfilled ? " ⚠" : ""}`
+                        : "—"}
                     </td>
                   </tr>
                 );

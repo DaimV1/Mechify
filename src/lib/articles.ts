@@ -132,8 +132,8 @@ export const articles = [
     reviewedDateIso: ARTICLE_REVIEWED_DATE_ISO,
     slug: "pneumatische-cilinder",
     basis: {
-      nl: "F = p·A (ISO 15552/6432 oppervlakteformule), fysica, met een aangenomen 90% krachtfactor voor verliezen — een schatting, geen fabrikantwaarde. Statische axiale kracht — geen snelheid, luchtverbruik, demping of knik.",
-      en: "F = p·A (ISO 15552/6432 area formula), physics, with an assumed 90% force factor for losses — an estimate, not a manufacturer value. Static axial force — no speed, air consumption, cushioning or buckling.",
+      nl: "F = p·A volgt uit de definitie van druk. ISO 15552 en ISO 6432 beschrijven maatvoering. We rekenen met een aangenomen 90% krachtfactor voor verliezen — een schatting, geen fabrikantwaarde. Statische axiale kracht — geen snelheid, luchtverbruik, demping of knik.",
+      en: "F = p·A follows from the definition of pressure. ISO 15552 and ISO 6432 cover dimensions. We calculate with an assumed 90% force factor for losses — an estimate, not a manufacturer value. Static axial force — no speed, air consumption, cushioning or buckling.",
     },
     category: "Pneumatiek",
     title: {
@@ -869,6 +869,7 @@ export const articles = [
   },
   {
     slug: "randen-en-flenzen-in-plaatwerk",
+    source: ["247TailorSteel (NL)", "https://247tailorsteel.com/nl/aanleverspecificaties/richtlijnen-voor-kanten"],
     reviewedDate: { nl: "24 sept 2026", en: "24 Sept 2026" },
     reviewedDateIso: "2026-09-24",
     basis: {
@@ -1207,8 +1208,8 @@ export const articles = [
           en: "Example: manufacturer limits at Ø20 mm",
         },
         {
-          nl: "Voor DSH-20 vermeldt Rotor Clip groefdiameter 18,87–19,00 mm en W = 1,3 mm (https://www.rotorclip.com/product/dsh-20/). Voor DHO-20 zijn dat 21,00–21,13 mm en W = 1,1 mm (https://www.rotorclip.com/product/dho-20/). De tool neemt deze diametergrenzen rechtstreeks over. Uit de gepubliceerde W-waarde wordt geen breedtetolerantieklasse afgeleid.",
-          en: "For DSH-20, Rotor Clip specifies groove diameter 18.87–19.00 mm and W = 1.3 mm (https://www.rotorclip.com/product/dsh-20/). For DHO-20 these are 21.00–21.13 mm and W = 1.1 mm (https://www.rotorclip.com/product/dho-20/). The tool reproduces these diameter limits directly. No width tolerance class is inferred from the published W value.",
+          nl: "Voor DSH-20 vermeldt Rotor Clip groefdiameter 18,87–19,00 mm en W = 1,3 mm. Voor DHO-20 zijn dat 21,00–21,13 mm en W = 1,1 mm. De tool neemt deze diametergrenzen rechtstreeks over. Uit de gepubliceerde W-waarde wordt geen breedtetolerantieklasse afgeleid.",
+          en: "For DSH-20, Rotor Clip specifies groove diameter 18.87–19.00 mm and W = 1.3 mm. For DHO-20 these are 21.00–21.13 mm and W = 1.1 mm. The tool reproduces these diameter limits directly. No width tolerance class is inferred from the published W value.",
         },
       ],
       [

@@ -23,15 +23,15 @@ npm run test:e2e
 
 ## Structuur
 
-- src/routes: homepage, toolkit, 7 artikelen, CAD-workflows en oorspronkelijke routes.
+- src/routes: homepage, toolkit, 21 artikelen, CAD-workflows en oorspronkelijke routes.
 - src/lib/calculators: oorspronkelijke Mechify-rekenlogica plus koppel en transmissie.
 - src/lib/toolkit: originele aanvullende rekenlogica van Damianvink.
 - src/components/toolkit/schema.tsx: acht oorspronkelijke reactieve SVG-visuals.
-- src/lib/tools.ts: 17 tooldefinities; migration-models.tsx koppelt alternatieve modellen.
+- src/lib/tools.ts: 20 tooldefinities; migration-models.tsx koppelt alternatieve modellen.
 - src/lib/articles.ts: uitbreidbare inhoud.
 - src/styles/brand.css: eigen Mechify-identiteit en responsive gedrag.
 - public/assembly.js: eigen hero, lazy geladen en met reduced-motion-ondersteuning.
-- public/macros: tien oorspronkelijke VBA-downloads.
+- public/macros: 14 VBA-downloads.
 - docs/MIGRATION.md en migration-manifest.json: volledige inventarisatie, verschillen en tests.
 
 De originele tool-URL’s blijven bestaan. Oude /toolkit/:slug-links worden met behoud van invoer omgezet. Relevante zoekfilters staan in de URL; favorieten blijven lokaal in de browser.

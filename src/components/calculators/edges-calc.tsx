@@ -1,3 +1,4 @@
+import { numberFor } from "@/lib/i18n/number";
 import { KantenCalc } from "@/components/toolkit/kanten-calc";
 import { useEffect, useMemo, useState } from "react";
 import { useBendingSearchParams } from "@/lib/bending-search-params";
@@ -130,11 +131,11 @@ export function EdgesCalc() {
   const copy = useMemo(() => {
     if (!finiteResults || BA == null || BD == null) return "";
     const lines = [
-      `T=${thickness} mm, Ri=${radius} mm, θ=${angle}°, K=${fmtBendNum(K!, 2)}`,
-      `${t.ba} = ${fmtBendNum(BA, 2)} mm`,
-      `${t.bd} = ${fmtBendNum(BD, 2)} mm`,
+      `T=${thickness} mm, Ri=${radius} mm, θ=${angle}°, K=${numberFor(locale, fmtBendNum, K!, 2)}`,
+      `${t.ba} = ${numberFor(locale, fmtBendNum, BA, 2)} mm`,
+      `${t.bd} = ${numberFor(locale, fmtBendNum, BD, 2)} mm`,
     ];
-    if (flat != null) lines.push(`${t.flatLength} = ${fmtBendNum(flat, 2)} mm`);
+    if (flat != null) lines.push(`${t.flatLength} = ${numberFor(locale, fmtBendNum, flat, 2)} mm`);
     lines.push(metaCopyLine(KFACTOR_META, locale));
     return lines.join("\n");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -187,11 +188,14 @@ export function EdgesCalc() {
               <ResultGrid
                 items={
                   [
-                    { label: t.kFactor, value: fmtBendNum(K!, 2) },
-                    { label: t.ba, value: `${fmtBendNum(BA!, 2)} mm` },
-                    { label: t.bd, value: `${fmtBendNum(BD!, 2)} mm` },
+                    { label: t.kFactor, value: numberFor(locale, fmtBendNum, K!, 2) },
+                    { label: t.ba, value: `${numberFor(locale, fmtBendNum, BA!, 2)} mm` },
+                    { label: t.bd, value: `${numberFor(locale, fmtBendNum, BD!, 2)} mm` },
                     flat != null
-                      ? { label: t.flatLength, value: `${fmtBendNum(flat, 2)} mm` }
+                      ? {
+                          label: t.flatLength,
+                          value: `${numberFor(locale, fmtBendNum, flat, 2)} mm`,
+                        }
                       : null,
                   ].filter(Boolean) as { label: string; value: string }[]
                 }

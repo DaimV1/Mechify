@@ -26,7 +26,7 @@ for (const locale of ["nl", "en"] as const) {
           await expect(select).toHaveAttribute("aria-describedby", "iso2768-geo-class-error");
           await expect(page.locator("#iso2768-geo-class-error")).toBeVisible();
           await expect(section.locator("dl")).toHaveCount(0);
-          await expect(page.locator("dl")).toContainText("±0,3 mm");
+          await expect(page.locator("dl")).toContainText((locale === "en" ? "±0.3 mm" : "±0,3 mm"));
           await expect(section.locator("table")).toHaveCount(3);
           await expect.poll(() => new URL(page.url()).searchParams.get("gc")).toBe(invalid);
           await expect.poll(() => new URL(page.url()).searchParams.has("form")).toBe(false);
@@ -37,7 +37,7 @@ for (const locale of ["nl", "en"] as const) {
             await button.click();
             const copied = await page.evaluate(() => navigator.clipboard.readText());
             expect(copied).toContain(warning);
-            expect(copied).toContain("±0,3 mm");
+            expect(copied).toContain((locale === "en" ? "±0.3 mm" : "±0,3 mm"));
             expect(copied).not.toMatch(
               /Straightness\/flatness \(|Rechtheid\/vlakheid \(|Circular run-out,|Rondloop,|NaN|function Object/,
             );
@@ -49,12 +49,12 @@ for (const locale of ["nl", "en"] as const) {
         await select.selectOption("K");
         await expect(select).toHaveAttribute("aria-invalid", "false");
         await expect(section.locator("dl")).toContainText(geoLabel);
-        await expect(section.locator("dl")).toContainText("0,2 mm");
+        await expect(section.locator("dl")).toContainText((locale === "en" ? "0.2 mm" : "0,2 mm"));
         await page.getByRole("button", { name: copyName, exact: true }).last().click();
         const copied = await page.evaluate(() => navigator.clipboard.readText());
         expect(copied).not.toContain(warning);
         expect(copied).toContain(
-          locale === "en" ? "total zone 0,2 mm (not ±)" : "totale zone 0,2 mm (geen ±)",
+          locale === "en" ? "total zone 0.2 mm (not ±)" : "totale zone 0,2 mm (geen ±)",
         );
         await expect.poll(() => new URL(page.url()).searchParams.get("gc")).toBe("K");
       });
@@ -66,7 +66,7 @@ for (const locale of ["nl", "en"] as const) {
     await expect(select).toHaveValue("K");
     await expect(select).toHaveAttribute("aria-invalid", "false");
     await expect(select.locator("xpath=ancestor::section[1]").locator("dl")).toContainText(
-      "0,2 mm",
+      (locale === "en" ? "0.2 mm" : "0,2 mm"),
     );
   });
   test(`ISO 2768 both invalid classes omit both result families (${locale})`, async ({
@@ -86,7 +86,7 @@ for (const locale of ["nl", "en"] as const) {
       expect(copied).not.toMatch(/NaN|function Object|±0°/);
     }
     await page.locator("#iso2768-linear-class").selectOption("m");
-    await expect(page.locator("dl")).toContainText("±0,3 mm");
+    await expect(page.locator("dl")).toContainText((locale === "en" ? "±0.3 mm" : "±0,3 mm"));
     await expect(page.locator("#iso2768-geo-class")).toHaveAttribute("aria-invalid", "true");
     await page.locator("#iso2768-geo-class").selectOption("K");
     await expect(page.locator("dl")).toHaveCount(2);

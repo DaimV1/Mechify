@@ -12,8 +12,8 @@
       "limitations": { "nl": "Alleen opgeslagen parts/assemblies; een bestaande STEP kan zonder bevestiging worden overschreven. Exportopties en referenties zijn niet in SolidWorks getest.", "en": "Saved parts/assemblies only; an existing STEP may be overwritten without confirmation. Export options and references were not tested in SolidWorks." }
     },
     {
-      "file": "solidworks-batch-pdf.bas", "sha256": "57e6df2ec24663650da4834816daa9c164bc1aeeb062623c2944ef055ddf7dc3", "software": "SolidWorks", "targetVersion": "2024", "entryPoint": "main",
-      "reviewedOn": "2026-09-27", "nextReviewDue": "2027-03-27", "runtimeTested": false,
+      "file": "solidworks-batch-pdf.bas", "sha256": "0260eba7331ac94aa20ccf87f112eace675948b6424bc3a8b93457d99c35a469", "software": "SolidWorks", "targetVersion": "2024", "entryPoint": "main",
+      "reviewedOn": "2026-12-16", "nextReviewDue": "2027-03-27", "runtimeTested": false,
       "source": { "label": "SOLIDWORKS API 2024 — SaveAs", "url": "https://help.solidworks.com/2024/english/api/sldworksapi/SolidWorks.Interop.sldworks~SolidWorks.Interop.sldworks.IModelDocExtension~SaveAs.html" },
       "limitations": { "nl": "Alleen open, opgeslagen tekeningen; PDF-instellingen, fonts en referenties zijn niet in SolidWorks getest.", "en": "Open, saved drawings only; PDF settings, fonts and references were not tested in SolidWorks." }
     },
@@ -66,8 +66,8 @@
       "limitations": { "nl": "Leest vier Summary Information-velden; overige iProperties en lokalisatiegedrag zijn niet in Inventor getest.", "en": "Reads four Summary Information fields; other iProperties and localization behavior were not tested in Inventor." }
     },
     {
-      "file": "inventor-batch-pdf.bas", "sha256": "3b49f1b913ffe83c9e09d8d051d4573e4d5eed8d7a00931264b92ff1620ba406", "software": "Inventor", "targetVersion": "2024", "entryPoint": "BatchExportTekeningenNaarPDF",
-      "reviewedOn": "2026-09-27", "nextReviewDue": "2027-03-27", "runtimeTested": false,
+      "file": "inventor-batch-pdf.bas", "sha256": "94a87e3d07eec20e308ec178ea74a092c85c92f70f19224c07307113fcc35610", "software": "Inventor", "targetVersion": "2024", "entryPoint": "BatchExportTekeningenNaarPDF",
+      "reviewedOn": "2026-12-16", "nextReviewDue": "2027-03-27", "runtimeTested": false,
       "source": { "label": "Inventor API 2024 — PDF Translator sample", "url": "https://help.autodesk.com/cloudhelp/2024/ENU/Inventor-API/files/SaveAsPDFTranslator_Sample.htm" },
       "limitations": { "nl": "Alleen open, opgeslagen tekeningen; PDF AddIn, sheets, fonts en referenties zijn niet in Inventor getest.", "en": "Open, saved drawings only; PDF AddIn, sheets, fonts and references were not tested in Inventor." }
     },

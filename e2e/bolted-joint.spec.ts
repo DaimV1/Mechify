@@ -44,16 +44,16 @@ for (const locale of ["nl", "en"] as const) {
       }
       await select.selectOption("12.9");
       await expect(select).not.toHaveAttribute("aria-invalid");
-      await expect(safety).toHaveText("3,09");
-      await expect(page.getByText("349,1 N/mm²", { exact: true })).toBeVisible();
+      await expect(safety).toHaveText((locale === "en" ? "3.09" : "3,09"));
+      await expect(page.getByText((locale === "en" ? "349.1 N/mm²" : "349,1 N/mm²"), { exact: true })).toBeVisible();
       await copy.click();
       const text = await page.evaluate(() => navigator.clipboard.readText());
       expect(text).toContain(locale === "en" ? "M10, class 12.9" : "M10, klasse 12.9");
-      expect(text).toContain("S_F = 3,09");
+      expect(text).toContain((locale === "en" ? "S_F = 3.09" : "S_F = 3,09"));
       await expect.poll(() => new URL(page.url()).searchParams.get("c")).toBe("12.9");
       await page.reload({ waitUntil: "networkidle" });
       await expect(select).toHaveValue("12.9");
-      await expect(safety).toHaveText("3,09");
+      await expect(safety).toHaveText((locale === "en" ? "3.09" : "3,09"));
     });
   }
   test(`bolted joint ${locale} missing property class keeps default and simultaneous invalid selections remain correctable`, async ({
@@ -68,7 +68,7 @@ for (const locale of ["nl", "en"] as const) {
     await page.locator("#bolted-joint-class").selectOption("12.9");
     await expect(page.locator("dl")).toHaveCount(0);
     await page.locator("#bolted-joint-size").selectOption("M10");
-    await expect(page.getByText("349,1 N/mm²", { exact: true })).toBeVisible();
+    await expect(page.getByText((locale === "en" ? "349.1 N/mm²" : "349,1 N/mm²"), { exact: true })).toBeVisible();
   });
 }
 

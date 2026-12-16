@@ -101,7 +101,7 @@ test("cylinder copy retains calculated force and column-capacity limitation", as
   await page.getByRole("button", { name: "Copy result", exact: true }).click();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain("Recommended bore: Ø50 mm");
-  expect(copied).toMatch(/^Extend force 1[., ]?178 N$/m);
+  expect(copied).toMatch(/^Extend force 1178\.1 N$/m);
   expect(copied).toContain("blocked/stalled case");
   expect(copied).toContain("not a verified column capacity");
 });
@@ -248,7 +248,7 @@ for (const locale of ["nl", "en"] as const) {
       await input.selectOption("10.9");
       await expect(input).not.toHaveAttribute("aria-invalid");
       await expect(copy).toBeVisible();
-      await expect(page.getByText("≈ 39,5 N·m", { exact: true })).toBeVisible();
+      await expect(page.getByText((locale === "en" ? "≈ 39.5 N·m" : "≈ 39,5 N·m"), { exact: true })).toBeVisible();
       await expect.poll(() => new URL(page.url()).searchParams.get("c")).toBe("10.9");
       expect(new URL(page.url()).hash).toBe("#tool");
     });
@@ -262,7 +262,7 @@ for (const locale of ["nl", "en"] as const) {
       page.getByLabel(locale === "en" ? "Thread size" : "Draadmaat"),
     ).toHaveValue("M8");
     await expect.poll(() => new URL(page.url()).searchParams.get("m")).toBe("M8");
-    await expect(page.getByText("≈ 28,1 N·m", { exact: true })).toBeVisible();
+    await expect(page.getByText((locale === "en" ? "≈ 28.1 N·m" : "≈ 28,1 N·m"), { exact: true })).toBeVisible();
   });
   test(`fastener ${locale} simultaneous invalid thread and class retain associated errors`, async ({
     page,
@@ -321,13 +321,13 @@ for (const locale of ["nl", "en"] as const) {
       }
       await select.selectOption("M3");
       await expect(select).not.toHaveAttribute("aria-invalid");
-      await expect(page.getByText("≈ 1,4 N·m", { exact: true })).toBeVisible();
+      await expect(page.getByText((locale === "en" ? "≈ 1.4 N·m" : "≈ 1,4 N·m"), { exact: true })).toBeVisible();
       await expect(page.getByText("Ø3.4 mm", { exact: true })).toBeVisible();
       await copy.click();
       expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("M3");
       await page.reload({ waitUntil: "networkidle" });
       await expect(select).toHaveValue("M3");
-      await expect(page.getByText("≈ 1,4 N·m", { exact: true })).toBeVisible();
+      await expect(page.getByText((locale === "en" ? "≈ 1.4 N·m" : "≈ 1,4 N·m"), { exact: true })).toBeVisible();
       expect(new URL(page.url()).hash).toBe("#tool");
     });
   }
@@ -374,8 +374,8 @@ for (const locale of ["nl", "en"] as const) {
 
       await select.selectOption("M3");
       await expect(select).not.toHaveAttribute("aria-invalid");
-      await expect(page.getByText("4.025,8 N/mm²", { exact: true })).toBeVisible();
-      await expect(safety).toHaveText("0,16");
+      await expect(page.getByText((locale === "en" ? "4\u202f025.8 N/mm²" : "4.025,8 N/mm²"), { exact: true })).toBeVisible();
+      await expect(safety).toHaveText((locale === "en" ? "0.16" : "0,16"));
       await expect(
         page.getByRole("button", {
           name: locale === "en" ? "Copy result" : "Kopieer resultaat",
@@ -385,7 +385,7 @@ for (const locale of ["nl", "en"] as const) {
       await expect.poll(() => new URL(page.url()).searchParams.get("m")).toBe("M3");
       await page.reload({ waitUntil: "networkidle" });
       await expect(select).toHaveValue("M3");
-      await expect(safety).toHaveText("0,16");
+      await expect(safety).toHaveText((locale === "en" ? "0.16" : "0,16"));
     });
   }
 }
@@ -442,10 +442,10 @@ for (const locale of ["nl", "en"] as const) {
 
       await select.selectOption("verdeeld");
       await expect(select).not.toHaveAttribute("aria-invalid");
-      await expect(maximumDeflection).toHaveText("11,626 mm");
-      await expect(page.getByText("1.250.000 N·mm", { exact: true })).toBeVisible();
-      await expect(page.getByText("468,8 N/mm²", { exact: true })).toBeVisible();
-      await expect(page.getByText("5.000 N", { exact: true })).toHaveCount(2);
+      await expect(maximumDeflection).toHaveText((locale === "en" ? "11.626 mm" : "11,626 mm"));
+      await expect(page.getByText((locale === "en" ? "1\u202f250\u202f000 N·mm" : "1.250.000 N·mm"), { exact: true })).toBeVisible();
+      await expect(page.getByText((locale === "en" ? "468.8 N/mm²" : "468,8 N/mm²"), { exact: true })).toBeVisible();
+      await expect(page.getByText((locale === "en" ? "5\u202f000 N" : "5.000 N"), { exact: true })).toHaveCount(2);
       await expect(
         page.getByRole("button", {
           name: locale === "en" ? "Copy result" : "Kopieer resultaat",
@@ -456,7 +456,7 @@ for (const locale of ["nl", "en"] as const) {
       expect(new URL(page.url()).hash).toBe("#calculator");
       await page.reload({ waitUntil: "networkidle" });
       await expect(select).toHaveValue("verdeeld");
-      await expect(maximumDeflection).toHaveText("11,626 mm");
+      await expect(maximumDeflection).toHaveText((locale === "en" ? "11.626 mm" : "11,626 mm"));
       expect(new URL(page.url()).hash).toBe("#calculator");
     });
   }
@@ -513,8 +513,8 @@ for (const locale of ["nl", "en"] as const) {
 
       await select.selectOption("opgelegd");
       await expect(select).not.toHaveAttribute("aria-invalid");
-      await expect(maximumDeflection).toHaveText("0,93 mm");
-      await expect(page.getByText("125.000 N·mm", { exact: true })).toBeVisible();
+      await expect(maximumDeflection).toHaveText((locale === "en" ? "0.93 mm" : "0,93 mm"));
+      await expect(page.getByText((locale === "en" ? "125\u202f000 N·mm" : "125.000 N·mm"), { exact: true })).toBeVisible();
       await expect(page.getByText("250 N", { exact: true })).toHaveCount(2);
       await expect(
         page.getByRole("button", {
@@ -526,7 +526,7 @@ for (const locale of ["nl", "en"] as const) {
       expect(new URL(page.url()).hash).toBe("#calculator");
       await page.reload({ waitUntil: "networkidle" });
       await expect(select).toHaveValue("opgelegd");
-      await expect(maximumDeflection).toHaveText("0,93 mm");
+      await expect(maximumDeflection).toHaveText((locale === "en" ? "0.93 mm" : "0,93 mm"));
       expect(new URL(page.url()).hash).toBe("#calculator");
     });
   }
@@ -584,8 +584,8 @@ for (const locale of ["nl", "en"] as const) {
 
       await select.selectOption("kunststof");
       await expect(select).not.toHaveAttribute("aria-invalid");
-      await expect(maximumDeflection).toHaveText("65,104 mm");
-      await expect(page.getByText("125.000 N·mm", { exact: true })).toBeVisible();
+      await expect(maximumDeflection).toHaveText((locale === "en" ? "65.104 mm" : "65,104 mm"));
+      await expect(page.getByText((locale === "en" ? "125\u202f000 N·mm" : "125.000 N·mm"), { exact: true })).toBeVisible();
       await expect(
         page.getByRole("button", {
           name: locale === "en" ? "Copy result" : "Kopieer resultaat",
@@ -596,7 +596,7 @@ for (const locale of ["nl", "en"] as const) {
       expect(new URL(page.url()).hash).toBe("#calculator");
       await page.reload({ waitUntil: "networkidle" });
       await expect(select).toHaveValue("kunststof");
-      await expect(maximumDeflection).toHaveText("65,104 mm");
+      await expect(maximumDeflection).toHaveText((locale === "en" ? "65.104 mm" : "65,104 mm"));
       expect(new URL(page.url()).hash).toBe("#calculator");
     });
   }
@@ -654,8 +654,8 @@ for (const locale of ["nl", "en"] as const) {
 
       await select.selectOption("weak");
       await expect(select).not.toHaveAttribute("aria-invalid");
-      await expect(maximumDeflection).toHaveText("14,881 mm");
-      await expect(page.getByText("187,5 N/mm²", { exact: true })).toBeVisible();
+      await expect(maximumDeflection).toHaveText((locale === "en" ? "14.881 mm" : "14,881 mm"));
+      await expect(page.getByText((locale === "en" ? "187.5 N/mm²" : "187,5 N/mm²"), { exact: true })).toBeVisible();
       await expect(
         page.getByRole("button", {
           name: locale === "en" ? "Copy result" : "Kopieer resultaat",
@@ -666,7 +666,7 @@ for (const locale of ["nl", "en"] as const) {
       expect(new URL(page.url()).hash).toBe("#calculator");
       await page.reload({ waitUntil: "networkidle" });
       await expect(select).toHaveValue("weak");
-      await expect(maximumDeflection).toHaveText("14,881 mm");
+      await expect(maximumDeflection).toHaveText((locale === "en" ? "14.881 mm" : "14,881 mm"));
       expect(new URL(page.url()).hash).toBe("#calculator");
     });
   }
@@ -721,8 +721,8 @@ for (const locale of ["nl", "en"] as const) {
 
       await select.selectOption("licht");
       await expect(select).not.toHaveAttribute("aria-invalid");
-      await expect(shaftResult).toHaveText("+0,009 / -0,004 mm");
-      await expect(housingResult).toHaveText("+0,014 / -0,011 mm");
+      await expect(shaftResult).toHaveText((locale === "en" ? "+0.009 / -0.004 mm" : "+0,009 / -0,004 mm"));
+      await expect(housingResult).toHaveText((locale === "en" ? "+0.014 / -0.011 mm" : "+0,014 / -0,011 mm"));
       await expect(
         page.getByRole("button", {
           name: locale === "en" ? "Copy result" : "Kopieer resultaat",
@@ -733,7 +733,7 @@ for (const locale of ["nl", "en"] as const) {
       expect(new URL(page.url()).hash).toBe("#calculator");
       await page.reload({ waitUntil: "networkidle" });
       await expect(select).toHaveValue("licht");
-      await expect(shaftResult).toHaveText("+0,009 / -0,004 mm");
+      await expect(shaftResult).toHaveText((locale === "en" ? "+0.009 / -0.004 mm" : "+0,009 / -0,004 mm"));
       expect(new URL(page.url()).hash).toBe("#calculator");
     });
   }
@@ -792,8 +792,8 @@ for (const locale of ["nl", "en"] as const) {
 
       await select.selectOption("los");
       await expect(select).not.toHaveAttribute("aria-invalid");
-      await expect(shaftResult).toHaveText("+0,009 / -0,004 mm");
-      await expect(housingResult).toHaveText("+0,025 / +0,000 mm");
+      await expect(shaftResult).toHaveText((locale === "en" ? "+0.009 / -0.004 mm" : "+0,009 / -0,004 mm"));
+      await expect(housingResult).toHaveText((locale === "en" ? "+0.025 / +0.000 mm" : "+0,025 / +0,000 mm"));
       await expect(
         page.getByRole("button", {
           name: locale === "en" ? "Copy result" : "Kopieer resultaat",
@@ -804,7 +804,7 @@ for (const locale of ["nl", "en"] as const) {
       expect(new URL(page.url()).hash).toBe("#calculator");
       await page.reload({ waitUntil: "networkidle" });
       await expect(select).toHaveValue("los");
-      await expect(housingResult).toHaveText("+0,025 / +0,000 mm");
+      await expect(housingResult).toHaveText((locale === "en" ? "+0.025 / +0.000 mm" : "+0,025 / +0,000 mm"));
       expect(new URL(page.url()).hash).toBe("#calculator");
     });
   }
@@ -838,7 +838,7 @@ for (const locale of ["nl", "en"] as const) {
       await select.selectOption("95");
       await expect(select).not.toHaveAttribute("aria-invalid");
       await expect(copy).toBeVisible();
-      await expect(page.getByText(/77,5 × 10⁶/)).toBeVisible();
+      await expect(page.getByText(locale === "en" ? /77\.5 × 10⁶/ : /77,5 × 10⁶/)).toBeVisible();
       await expect.poll(() => new URL(page.url()).searchParams.get("rel")).toBe("95");
     });
   }
@@ -915,7 +915,7 @@ for (const locale of ["nl", "en"] as const) {
       await select.selectOption("rvs");
       await expect(select).not.toHaveAttribute("aria-invalid");
       await expect(page.getByText(/^F_cr/).first()).toBeVisible();
-      await expect(page.getByText(/3[., ]392 N/, { exact: false })).toBeVisible();
+      await expect(page.getByText(locale === "en" ? /3\u202f392 N/ : /3\.392 N/, { exact: false })).toBeVisible();
       await expect(
         page.getByRole("button", {
           name: locale === "en" ? "Copy result" : "Kopieer resultaat",
@@ -926,7 +926,7 @@ for (const locale of ["nl", "en"] as const) {
       expect(new URL(page.url()).hash).toBe("#calculator");
       await page.reload({ waitUntil: "networkidle" });
       await expect(select).toHaveValue("rvs");
-      await expect(page.getByText(/3[., ]392 N/, { exact: false })).toBeVisible();
+      await expect(page.getByText(locale === "en" ? /3\u202f392 N/ : /3\.392 N/, { exact: false })).toBeVisible();
       expect(new URL(page.url()).hash).toBe("#calculator");
     });
   }
@@ -966,7 +966,7 @@ for (const locale of ["nl", "en"] as const) {
       await select.selectOption("fc");
       await expect(select).not.toHaveAttribute("aria-invalid");
       await expect(page.getByText(/^F_cr/).first()).toBeVisible();
-      await expect(page.getByText(/3[., ]392 N/, { exact: false })).toBeVisible();
+      await expect(page.getByText(locale === "en" ? /3\u202f392 N/ : /3\.392 N/, { exact: false })).toBeVisible();
       await expect(
         page.getByRole("button", {
           name: locale === "en" ? "Copy result" : "Kopieer resultaat",
@@ -977,7 +977,7 @@ for (const locale of ["nl", "en"] as const) {
       expect(new URL(page.url()).hash).toBe("#calculator");
       await page.reload({ waitUntil: "networkidle" });
       await expect(select).toHaveValue("fc");
-      await expect(page.getByText(/3[., ]392 N/, { exact: false })).toBeVisible();
+      await expect(page.getByText(locale === "en" ? /3\u202f392 N/ : /3\.392 N/, { exact: false })).toBeVisible();
       expect(new URL(page.url()).hash).toBe("#calculator");
     });
   }

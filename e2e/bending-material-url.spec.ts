@@ -102,10 +102,10 @@ for (const locale of ["nl", "en"] as const) {
         ).toBeVisible();
         await expect(page.locator("table.ref-table tr.is-active")).toHaveText(
           {
-            staal: "32,7512,41620,1",
-            alu: "32,512,41620,1",
-            rvs: "33,7515,122024,75",
-            hoogsterkte: "3—16,82423,45",
+            staal: (nextLocale === "en" ? "32.7512.41620.1" : "32,7512,41620,1"),
+            alu: (nextLocale === "en" ? "32.512.41620.1" : "32,512,41620,1"),
+            rvs: (nextLocale === "en" ? "33.7515.122024.75" : "33,7515,122024,75"),
+            hoogsterkte: (nextLocale === "en" ? "3—16.82423.45" : "3—16,82423,45"),
           }[material],
         );
         await expect(page.getByRole("heading", { name: /^(Doorsnede|Section)$/ })).toBeVisible();
@@ -132,7 +132,7 @@ for (const locale of ["nl", "en"] as const) {
     await page.goto(`${route}?keep=sentinel#kind-state`);
     await expect(page.locator("#kanten-material")).toHaveValue("staal");
     await expect(page.locator("#kanten-material-error")).toHaveCount(0);
-    await expect(page.locator("table.ref-table tr.is-active")).toHaveText("21,889,11213,8");
+    await expect(page.locator("table.ref-table tr.is-active")).toHaveText((locale === "en" ? "21.889.11213.8" : "21,889,11213,8"));
     expect(new URL(page.url()).searchParams.get("keep")).toBe("sentinel");
     expect(new URL(page.url()).hash).toBe("#kind-state");
   });
@@ -175,10 +175,10 @@ for (const locale of ["nl", "en"] as const) {
       await expect(page.locator('[id^="kanten-"][aria-invalid="true"]')).toHaveCount(0);
       // Preserve supported sharp rows too, including the existing unavailable Ri.
       for (const [value, row] of Object.entries({
-        staal: "32,5121,32434,95",
-        alu: "32,8621,32434,95",
-        rvs: "33,7321,52436,05",
-        hoogsterkte: "3—21,152433,75",
+        staal: (locale === "en" ? "32.5121.32434.95" : "32,5121,32434,95"),
+        alu: (locale === "en" ? "32.8621.32434.95" : "32,8621,32434,95"),
+        rvs: (locale === "en" ? "33.7321.52436.05" : "33,7321,52436,05"),
+        hoogsterkte: (locale === "en" ? "3—21.152433.75" : "3—21,152433,75"),
       })) {
         await material.selectOption(value);
         await expect(page.locator("table.ref-table tr.is-active")).toHaveText(row);

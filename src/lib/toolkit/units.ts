@@ -28,6 +28,7 @@ export type Category = {
   label: string;
   base: string;
   note: string;
+  noteEn: string;
   defaultFrom: string;
   defaultTo: string;
   units: Unit[];
@@ -46,7 +47,8 @@ export const CATEGORIES: Category[] = [
     base: "m",
     defaultFrom: "in",
     defaultTo: "mm",
-    note: "Inch is exact 25,4 mm (CGPM 1959 / ISO 1).",
+    note: "Inch is exact 25,4 mm.",
+    noteEn: "1 inch = 25.4 mm exactly.",
     units: [
       {
         id: "nm",
@@ -111,6 +113,7 @@ export const CATEGORIES: Category[] = [
     defaultFrom: "in2",
     defaultTo: "mm2",
     note: "Vierkante inch = (25,4 mm)².",
+    noteEn: "1 square inch = (25.4 mm)².",
     units: [
       {
         id: "mm2",
@@ -169,6 +172,7 @@ export const CATEGORIES: Category[] = [
     defaultFrom: "dm3",
     defaultTo: "l",
     note: "1 dm³ = 1 L exact. US gallon = 231 in³; UK gallon = 4,54609 L.",
+    noteEn: "1 dm³ = 1 L exactly. US gallon = 231 in³. UK gallon = 4.54609 L.",
     units: [
       {
         id: "mm3",
@@ -252,6 +256,7 @@ export const CATEGORIES: Category[] = [
     defaultFrom: "lb",
     defaultTo: "kg",
     note: "Pond (lb) is exact 0,45359237 kg.",
+    noteEn: "1 lb = 0.45359237 kg exactly.",
     units: [
       {
         id: "mg",
@@ -275,6 +280,7 @@ export const CATEGORIES: Category[] = [
     defaultFrom: "lbf",
     defaultTo: "n",
     note: "1 kgf = 9,80665 N (standaardvalversnelling). 1 lbf = 4,4482216152605 N.",
+    noteEn: "1 kgf = 9.80665 N (standard gravity). 1 lbf = 4.4482216152605 N.",
     units: [
       { id: "n", symbol: "N", name: "newton", nameEn: "newton", toBase: 1, system: "si" },
       {
@@ -309,7 +315,8 @@ export const CATEGORIES: Category[] = [
     base: "Pa",
     defaultFrom: "psi",
     defaultTo: "bar",
-    note: "1 bar = 10⁵ Pa. 1 psi = 6 894,757 Pa. 1 atm = 101 325 Pa.",
+    note: "1 bar = 10⁵ Pa. 1 psi ≈ 6 894,757 Pa. 1 atm = 101 325 Pa.",
+    noteEn: "1 bar = 10⁵ Pa. 1 psi ≈ 6 894.757 Pa. 1 atm = 101 325 Pa.",
     units: [
       { id: "pa", symbol: "Pa", name: "pascal", nameEn: "pascal", toBase: 1, system: "si" },
       {
@@ -362,6 +369,7 @@ export const CATEGORIES: Category[] = [
     defaultFrom: "c",
     defaultTo: "k",
     note: "T/K = t/°C + 273,15. T/K = (t/°F + 459,67) × 5/9.",
+    noteEn: "T/K = t/°C + 273.15. T/K = (t/°F + 459.67) × 5/9.",
     units: [
       {
         id: "c",
@@ -391,6 +399,7 @@ export const CATEGORIES: Category[] = [
     defaultFrom: "mph",
     defaultTo: "ms",
     note: "1 km/h = 1/3,6 m/s. 1 mph = 0,44704 m/s.",
+    noteEn: "1 km/h = 1/3.6 m/s. 1 mph = 0.44704 m/s.",
     units: [
       {
         id: "mms",
@@ -449,6 +458,7 @@ export const CATEGORIES: Category[] = [
     defaultFrom: "lbfft",
     defaultTo: "nm",
     note: "1 N·m = 1000 N·mm. 1 lbf·ft ≈ 1,355818 N·m.",
+    noteEn: "1 N·m = 1000 N·mm. 1 lbf·ft ≈ 1.355818 N·m.",
     units: [
       {
         id: "nmm",
@@ -507,6 +517,7 @@ export const CATEGORIES: Category[] = [
     defaultFrom: "hp",
     defaultTo: "kw",
     note: "pk is metrisch (735,49875 W). hp is mechanisch (745,69987 W).",
+    noteEn: "Metric horsepower ≈ 735.49875 W. Mechanical horsepower ≈ 745.69987 W.",
     units: [
       { id: "w", symbol: "W", name: "watt", nameEn: "watt", toBase: 1, system: "si" },
       { id: "kw", symbol: "kW", name: "kilowatt", nameEn: "kilowatt", toBase: 1e3, system: "si" },
@@ -535,6 +546,7 @@ export const CATEGORIES: Category[] = [
     defaultFrom: "kwh",
     defaultTo: "kj",
     note: "1 cal = 4,184 J (thermochemisch). 1 kWh = 3,6 MJ.",
+    noteEn: "1 thermochemical calorie = 4.184 J. 1 kWh = 3.6 MJ.",
     units: [
       { id: "j", symbol: "J", name: "joule", nameEn: "joule", toBase: 1, system: "si" },
       { id: "kj", symbol: "kJ", name: "kilojoule", nameEn: "kilojoule", toBase: 1e3, system: "si" },
@@ -580,6 +592,7 @@ export const CATEGORIES: Category[] = [
     defaultFrom: "deg",
     defaultTo: "rad",
     note: "2π rad = 360°. 1 gon = π/200 rad.",
+    noteEn: "2π rad = 360°. 1 gon = π/200 rad.",
     units: [
       {
         id: "deg",
@@ -623,67 +636,23 @@ export function convert(value: number, from: Unit, to: Unit) {
 }
 
 export function parseQty(raw: string): number | null {
-  const t = raw.trim().replace(/\s/g, "").replace(",", ".");
+  const t = raw.trim().replace(",", ".");
   if (t === "" || t === "-" || t === "+" || t === "." || t === "-.") return null;
   if (!/^[+-]?\d*\.?\d+(e[+-]?\d+)?$/i.test(t)) return null;
   const n = Number(t);
-  return Number.isFinite(n) ? n : null;
+  if (!Number.isFinite(n) || (n === 0 && /[1-9]/.test(t.split(/e/i)[0]))) return null;
+  return n;
 }
 
-/** Keep one decimal mark and optional leading minus; allow scientific e. */
-export function sanitizeQtyInput(raw: string) {
-  let v = raw.replace(/[^\d.,eE+-]/g, "");
-  const neg = v.startsWith("-");
-  v = (neg ? "-" : "") + v.replace(/[+-]/g, "").replace(/e/gi, "e");
-  const e = v.toLowerCase().indexOf("e", 1);
-  if (e >= 0) {
-    const head = sanitizePlain(v.slice(neg ? 1 : 0, e));
-    let exp = v.slice(e + 1).replace(/[^0-9+-]/g, "");
-    if (exp.startsWith("+") || exp.startsWith("-")) {
-      exp = exp[0] + exp.slice(1).replace(/[+-]/g, "").slice(0, 3);
-    } else {
-      exp = exp.slice(0, 3);
-    }
-    return `${neg ? "-" : ""}${head}e${exp}`;
-  }
-  return `${neg ? "-" : ""}${sanitizePlain(v.slice(neg ? 1 : 0))}`;
-}
-
-function sanitizePlain(v: string) {
-  v = v.replace(/[^0-9.,]/g, "");
-  const sep = v.search(/[.,]/);
-  if (sep >= 0) {
-    const mark = v[sep];
-    const [head, tail = ""] = (v.slice(0, sep + 1) + v.slice(sep + 1).replace(/[.,]/g, "")).split(
-      mark,
-    );
-    return `${head.slice(0, 12)}${mark}${tail.slice(0, 12)}`;
-  }
-  return v.slice(0, 16);
-}
-
-export function formatQty(n: number) {
+// Keep the entire string visible while typing. Reject malformed input instead of repairing it.
+export function formatQty(n: number, locale: "nl" | "en" = "nl") {
   if (!Number.isFinite(n)) return "—";
-  if (n === 0) return "0";
-  const abs = Math.abs(n);
-  if (abs < 1e-6 || abs >= 1e7) {
-    const [mant, exp] = n.toExponential(6).split("e");
-    return `${trimZeros(mant).replace(".", ",")}·10${exp.replace("+", "")}`;
-  }
-  let digits = 6;
-  if (abs >= 100) digits = 4;
-  if (abs >= 1000) digits = 3;
-  if (abs >= 10000) digits = 2;
-  return trimZeros(n.toFixed(digits)).replace(".", ",");
+  const value = Number(n.toPrecision(12)).toString();
+  return locale === "nl" ? value.replace(".", ",") : value;
 }
 
-function trimZeros(s: string) {
-  if (!s.includes(".")) return s;
-  return s.replace(/\.?0+$/, "");
-}
-
-export function factorLine(from: Unit, to: Unit) {
+export function factorLine(from: Unit, to: Unit, locale: "nl" | "en" = "nl") {
   if (from.offset != null || to.offset != null) return null;
   const f = convert(1, from, to);
-  return `1 ${from.symbol} = ${formatQty(f)} ${to.symbol}`;
+  return `1 ${from.symbol} = ${formatQty(f, locale)} ${to.symbol}`;
 }

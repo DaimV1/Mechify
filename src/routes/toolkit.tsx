@@ -44,11 +44,10 @@ export function Toolkit() {
   );
   return (
     <PageShell>
-      <section className="wrap page-intro">
+      <section className="wrap page-intro toolkit-intro">
         <Eyebrow>{tx(locale, "JE DIGITALE WERKBANK", "YOUR DIGITAL WORKBENCH")}</Eyebrow>
         <h1>
-          {tx(locale, "De engineering", "The engineering")}
-          <span>toolkit.</span>
+          {tx(locale, "De engineering", "The engineering")} <span>toolkit.</span>
         </h1>
         <p>
           {tx(

@@ -19,6 +19,11 @@ export function LocaleProvider({
   const [locale] = useState<Locale>(initialLocale);
   function setLocale(next: Locale) {
     if (next === locale) return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      // Navigation works even without storage.
+    }
     const base = window.location.pathname.replace(/^\/en(?=\/|$)/, "") || "/";
     window.location.assign(
       (next === "en" ? "/en" + (base === "/" ? "" : base) : base) +
@@ -29,7 +34,16 @@ export function LocaleProvider({
   useEffect(() => {
     document.documentElement.lang = locale;
     try {
-      window.localStorage.setItem(STORAGE_KEY, locale);
+      // Only a bare visit to the homepage follows the saved choice.
+      // Shared links and explicit language routes keep their own locale.
+      if (
+        window.location.pathname === "/" &&
+        !window.location.search &&
+        !window.location.hash &&
+        window.localStorage.getItem(STORAGE_KEY) === "en"
+      ) {
+        window.location.replace("/en");
+      }
     } catch {
       /* optional preference */
     }

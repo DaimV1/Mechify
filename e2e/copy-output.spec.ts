@@ -77,7 +77,7 @@ test.describe("Copy result and copy link report clipboard denial", () => {
   test("macro library copy code shows a denial message", async ({ page }) => {
     await page.goto("/en/cad/macros", { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Copy code", exact: true }).first().click();
-    await expect(page.getByRole("status")).toHaveText(
+    await expect(page.getByRole("status").filter({ hasText: "Copying" })).toHaveText(
       "Copying isn't allowed. Select the code to copy it manually.",
     );
   });

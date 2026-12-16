@@ -1,3 +1,5 @@
+import { numberFor } from "@/lib/i18n/number";
+import { ReverseCheck } from "@/components/toolkit/reverse-check";
 import { BearingFitChart, SchemaPanel } from "@/components/toolkit/schema";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -220,11 +222,11 @@ export function BearingFitsCalc() {
         loadObj ? loadLabel(loadObj) : load,
         sideObj ? sideLabel(sideObj) : side,
         shaftClass,
-        shaftFit.range,
+        (locale === "en" ? shaftFit.range.replaceAll(",", ".") : shaftFit.range),
         housingClass,
-        housingFit.range,
-        `${fmtAbsolute(shaftLimits.min)} / ${fmtAbsolute(shaftLimits.max)}`,
-        `${fmtAbsolute(housingLimits.min)} / ${fmtAbsolute(housingLimits.max)}`,
+        (locale === "en" ? housingFit.range.replaceAll(",", ".") : housingFit.range),
+        `${numberFor(locale, fmtAbsolute, shaftLimits.min)} / ${numberFor(locale, fmtAbsolute, shaftLimits.max)}`,
+        `${numberFor(locale, fmtAbsolute, housingLimits.min)} / ${numberFor(locale, fmtAbsolute, housingLimits.max)}`,
       ),
       metaCopyLine(BEARING_META, locale),
     ].join("\n");
@@ -348,22 +350,22 @@ export function BearingFitsCalc() {
                       {t.shaft} — <span className="normal-case">{shaftClass}</span>
                     </>
                   ),
-                  value: `${shaftFit.range} mm`,
+                  value: `${(locale === "en" ? shaftFit.range.replaceAll(",", ".") : shaftFit.range)} mm`,
                 },
-                { label: `${t.housing} — ${housingClass}`, value: `${housingFit.range} mm` },
+                { label: `${t.housing} — ${housingClass}`, value: `${(locale === "en" ? housingFit.range.replaceAll(",", ".") : housingFit.range)} mm` },
               ]}
             />
             {shaftLimits && housingLimits ? (
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <CadCallout
                   designation={`Ø${d}${shaftClass}`}
-                  limits={`${fmtAbsolute(shaftLimits.min)} / ${fmtAbsolute(shaftLimits.max)} mm`}
-                  copyText={`Ø${d}${shaftClass} → ${fmtAbsolute(shaftLimits.min)} / ${fmtAbsolute(shaftLimits.max)} mm`}
+                  limits={`${numberFor(locale, fmtAbsolute, shaftLimits.min)} / ${numberFor(locale, fmtAbsolute, shaftLimits.max)} mm`}
+                  copyText={`Ø${d}${shaftClass} → ${numberFor(locale, fmtAbsolute, shaftLimits.min)} / ${numberFor(locale, fmtAbsolute, shaftLimits.max)} mm`}
                 />
                 <CadCallout
                   designation={`Ø${D}${housingClass}`}
-                  limits={`${fmtAbsolute(housingLimits.min)} / ${fmtAbsolute(housingLimits.max)} mm`}
-                  copyText={`Ø${D}${housingClass} → ${fmtAbsolute(housingLimits.min)} / ${fmtAbsolute(housingLimits.max)} mm`}
+                  limits={`${numberFor(locale, fmtAbsolute, housingLimits.min)} / ${numberFor(locale, fmtAbsolute, housingLimits.max)} mm`}
+                  copyText={`Ø${D}${housingClass} → ${numberFor(locale, fmtAbsolute, housingLimits.min)} / ${numberFor(locale, fmtAbsolute, housingLimits.max)} mm`}
                 />
               </div>
             ) : null}
@@ -374,6 +376,32 @@ export function BearingFitsCalc() {
           </>
         )}
         <SourceMetaBadge meta={BEARING_META} />
+        <ReverseCheck
+          title={
+            locale === "nl"
+              ? "Gemeten zittingen toetsen aan gekozen advies"
+              : "Check measured seats against selected recommendation"
+          }
+          labels={[
+            locale === "nl" ? "As (mm)" : "Shaft (mm)",
+            locale === "nl" ? "Huis (mm)" : "Housing (mm)",
+          ]}
+          evaluate={([a, b]) => {
+            if (!shaftLimits || !housingLimits || shaftError) return [];
+            const status = (pass: boolean) =>
+              pass
+                ? locale === "nl"
+                  ? "binnen grens"
+                  : "within limits"
+                : locale === "nl"
+                  ? "buiten grens"
+                  : "outside limits";
+            return [
+              shaftClass + " · " + status(a >= shaftLimits.min && a <= shaftLimits.max),
+              housingClass + " · " + status(b >= housingLimits.min && b <= housingLimits.max),
+            ];
+          }}
+        />
       </CalcPanel>
       <SchemaPanel
         caption={
@@ -435,7 +463,7 @@ export function BearingFitsCalc() {
                       <th scope="row" className="normal-case">
                         {c}
                       </th>
-                      <td>{fit ? `${fit.range} mm` : "—"}</td>
+                      <td>{fit ? `${(locale === "en" ? fit.range.replaceAll(",", ".") : fit.range)} mm` : "—"}</td>
                     </tr>
                   );
                 })}
@@ -458,7 +486,7 @@ export function BearingFitsCalc() {
                       <th scope="row" className="normal-case">
                         {c}
                       </th>
-                      <td>{fit ? `${fit.range} mm` : "—"}</td>
+                      <td>{fit ? `${(locale === "en" ? fit.range.replaceAll(",", ".") : fit.range)} mm` : "—"}</td>
                     </tr>
                   );
                 })}

@@ -98,7 +98,7 @@ for (const locale of ["nl", "en"] as const) {
           main.getByRole("button", { name: /^(Copy result|Kopieer resultaat)$/ }),
         ).toBeVisible();
         await expect(page.locator("table.ref-table tr.is-active")).toHaveText(
-          kind === "haaks" ? "21,889,11213,8" : "21,312,41220,65",
+          kind === "haaks" ? (nextLocale === "en" ? "21.889.11213.8" : "21,889,11213,8") : (nextLocale === "en" ? "21.312.41220.65" : "21,312,41220,65"),
         );
         await expect(page.getByRole("heading", { name: /^(Doorsnede|Section)$/ })).toBeVisible();
         await expect(
@@ -124,7 +124,7 @@ for (const locale of ["nl", "en"] as const) {
     await page.goto(`${route}?keep=sentinel#kind-state`);
     await expect(page.locator("#kanten-kind")).toHaveValue("haaks");
     await expect(page.locator("#kanten-kind-error")).toHaveCount(0);
-    await expect(page.locator("table.ref-table tr.is-active")).toHaveText("21,889,11213,8");
+    await expect(page.locator("table.ref-table tr.is-active")).toHaveText((locale === "en" ? "21.889.11213.8" : "21,889,11213,8"));
     expect(new URL(page.url()).searchParams.get("keep")).toBe("sentinel");
     expect(new URL(page.url()).hash).toBe("#kind-state");
   });

@@ -1,3 +1,4 @@
+import { ReverseCheck } from "@/components/toolkit/reverse-check";
 import { BendClearance } from "./bend-clearance";
 import { useEffect, useMemo, useState } from "react";
 import { useSearch } from "@/lib/reference-router";
@@ -11,7 +12,7 @@ import {
   MATERIALS,
   THICKNESSES,
   copyLine,
-  dashMm,
+  dashMm as dashMmNl,
   isRiNonMonotone,
   lookupKanten,
   parseBendDimension,
@@ -38,6 +39,7 @@ function parseK(raw: string): number | null {
 
 export function KantenCalc() {
   const { locale } = useLocale();
+  const dashMm = (n: number | null) => locale === "en" ? dashMmNl(n).replace(",", ".") : dashMmNl(n);
   const search = useSearch({ from: "/toolkit/kanten" });
   const [, setParams] = useBendingSearchParams();
   const [tRaw, setTRaw] = useState(search.t ?? "2");
@@ -51,7 +53,7 @@ export function KantenCalc() {
     "Choose steel, aluminium, stainless steel or high-strength.",
   );
   const kindError = tx(locale, "Kies haaks of scherp.", "Choose right angle or sharp.");
-  const [kRaw, setKRaw] = useState(search.k ?? String(DEFAULT_K_FACTOR).replace(".", ","));
+  const [kRaw, setKRaw] = useState(search.k ?? String(DEFAULT_K_FACTOR).replace(".", locale === "nl" ? "," : "."));
 
   useEffect(() => {
     setParams(
@@ -93,11 +95,14 @@ export function KantenCalc() {
         : null,
     [kind, ri, t, kFactor],
   );
-  const copy = useMemo(() => (row ? copyLine(row, bendMath) : ""), [row, bendMath]);
+
   const materialLabel = MATERIALS.find((m) => m.id === material)?.label ?? "";
   const materialLabelEn = MATERIALS.find((m) => m.id === material)?.labelEn ?? "";
   const kindLabel = KINDS.find((k) => k.id === kind)?.label ?? "";
   const kindLabelEn = KINDS.find((k) => k.id === kind)?.labelEn ?? "";
+  const copy = !row ? "" : locale === "nl" ? copyLine(row, bendMath) :
+    `Ri=${dashMm(row.ri)} mm, s=${dashMm(row.s)} mm (min. flange), w=${dashMm(row.w)} mm (die opening), ${dashMm(row.t)} mm ${materialLabelEn} ${kindLabelEn}` +
+    (bendMath ? `, BA=${bendMath.ba.toFixed(2)} mm, BD=${bendMath.bd.toFixed(2)} mm` : "");
 
   return (
     <>
@@ -216,13 +221,13 @@ export function KantenCalc() {
                   bendMath
                     ? {
                         label: tx(locale, "Bend allowance (90°)", "Bend allowance (90°)"),
-                        value: `${bendMath.ba.toFixed(2).replace(".", ",")} mm`,
+                        value: `${bendMath.ba.toFixed(2).replace(".", locale === "nl" ? "," : ".")} mm`,
                       }
                     : null,
                   bendMath
                     ? {
                         label: tx(locale, "Bend deduction (90°)", "Bend deduction (90°)"),
-                        value: `${bendMath.bd.toFixed(2).replace(".", ",")} mm`,
+                        value: `${bendMath.bd.toFixed(2).replace(".", locale === "nl" ? "," : ".")} mm`,
                       }
                     : null,
                 ].filter(Boolean) as { label: string; value: string }[]
@@ -297,6 +302,29 @@ export function KantenCalc() {
             "If the part contains a sharp bend, use the sharp tables for every bend. A table row does not confirm availability or bendability of every alloy/temper at that thickness.",
           )}
         </Note>
+        <ReverseCheck
+          title={
+            locale === "nl"
+              ? "Plaatdiktes op basis van alleen beenlengte"
+              : "Sheet thicknesses by flange length only"
+          }
+          labels={[locale === "nl" ? "Beschikbare beenlengte (mm)" : "Available flange (mm)"]}
+          evaluate={([length]) =>
+            THICKNESSES.flatMap((thickness) => {
+              if (!supportedKind || !supportedMaterial) return [];
+              const min = lookupKanten(thickness, supportedMaterial, supportedKind)?.s;
+              return min != null && min <= length
+                ? [
+                    "t = " +
+                      thickness.toLocaleString(locale) +
+                      " mm · s ≥ " +
+                      min.toLocaleString(locale) +
+                      " mm",
+                  ]
+                : [];
+            })
+          }
+        />
       </CalcPanel>
 
       <details className="mt-8">

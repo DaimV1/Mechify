@@ -1,3 +1,5 @@
+import { numberFor } from "@/lib/i18n/number";
+import { ReverseCheck } from "@/components/toolkit/reverse-check";
 import { KeywaySection, SchemaPanel } from "@/components/toolkit/schema";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -185,7 +187,8 @@ export function KeywaysCalc() {
     if (next.status === "ok") storeDiameter(String(next.mm));
   }
 
-  const depth = (value: number) => `${fmtMm(value)} +${fmtMm(row!.depthTol)}/0 mm`;
+  const depth = (value: number) =>
+    `${numberFor(locale, fmtMm, value)} +${numberFor(locale, fmtMm, row!.depthTol)}/0 mm`;
   const widthItems =
     row && pair
       ? [
@@ -195,7 +198,7 @@ export function KeywaysCalc() {
           const tolerance = keyWidthTol(row.b, fit)!;
           return {
             label,
-            value: `${row.b} ${fit} (${mmFromUm(tolerance.ES)} / ${mmFromUm(tolerance.EI)} mm)`,
+            value: `${row.b} ${fit} (${numberFor(locale, mmFromUm, tolerance.ES)} / ${numberFor(locale, mmFromUm, tolerance.EI)} mm)`,
           };
         })
       : row
@@ -302,6 +305,15 @@ export function KeywaysCalc() {
           </>
         ) : null}
         <SourceMetaBadge meta={KEYWAY_META} />
+        <ReverseCheck
+          title={locale === "nl" ? "Asbereik uit spiemaat" : "Shaft range from key size"}
+          labels={["b (mm)", "h (mm)"]}
+          evaluate={([b, h]) =>
+            KEYWAYS.filter((row) => row.b === b && row.h === h).map(
+              (row) => row.over + " < d ≤ " + row.to + " mm",
+            )
+          }
+        />
       </CalcPanel>
       <SchemaPanel
         caption={
@@ -337,9 +349,9 @@ export function KeywaysCalc() {
                     <td>
                       {k.b} × {k.h}
                     </td>
-                    <td>{fmtMm(k.t1)}</td>
-                    <td>{fmtMm(k.t2)}</td>
-                    <td>0 / +{fmtMm(k.depthTol)}</td>
+                    <td>{numberFor(locale, fmtMm, k.t1)}</td>
+                    <td>{numberFor(locale, fmtMm, k.t2)}</td>
+                    <td>0 / +{numberFor(locale, fmtMm, k.depthTol)}</td>
                   </tr>
                 );
               })}
@@ -393,7 +405,11 @@ export function KeywaysCalc() {
                       <th scope="row" className="normal-case">
                         {fit}
                       </th>
-                      <td>{wt ? `${mmFromUm(wt.ES)} / ${mmFromUm(wt.EI)} mm` : "—"}</td>
+                      <td>
+                        {wt
+                          ? `${numberFor(locale, mmFromUm, wt.ES)} / ${numberFor(locale, mmFromUm, wt.EI)} mm`
+                          : "—"}
+                      </td>
                     </tr>
                   );
                 })}

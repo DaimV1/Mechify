@@ -1,3 +1,5 @@
+import { numberFor } from "@/lib/i18n/number";
+import { SolveFor } from "@/components/calculators/solve-for";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -164,6 +166,14 @@ const T = {
 };
 
 export function BoltedJointCalc() {
+  return (
+    <SolveFor tool="bolt">
+      <Forward />
+    </SolveFor>
+  );
+}
+
+function Forward() {
   const { locale } = useLocale();
   const t = T[locale];
   const [search] = useSearchParams();
@@ -204,7 +214,8 @@ export function BoltedJointCalc() {
 
   const numericErrors: Record<string, string> = {};
   if (fvVal == null || fvVal <= 0) numericErrors["fv"] = t.positive;
-  if (fzVal == null || fzVal < 0 || (fvVal != null && fzVal > fvVal)) numericErrors["fz"] = t.lossError;
+  if (fzVal == null || fzVal < 0 || (fvVal != null && fzVal > fvVal))
+    numericErrors["fz"] = t.lossError;
   if (phiVal == null || phiVal < 0 || phiVal > 1) numericErrors["phi"] = t.factorError;
   if (faVal == null || faVal < 0) numericErrors["fa"] = t.nonnegative;
   if (fkreqVal == null || fkreqVal < 0) numericErrors["fkreq"] = t.nonnegative;
@@ -245,10 +256,12 @@ export function BoltedJointCalc() {
         fz,
         phi,
         fa,
-        fmtBoltedJoint(result.fKR),
-        result.fSmax == null ? t.unavailable : fmtBoltedJoint(result.fSmax),
-        result.sigmaS == null ? t.unavailable : fmtBoltedJoint(result.sigmaS, 1),
-        result.safetyFactor == null ? t.unavailable : fmtBoltedJoint(result.safetyFactor),
+        numberFor(locale, fmtBoltedJoint, result.fKR),
+        result.fSmax == null ? t.unavailable : numberFor(locale, fmtBoltedJoint, result.fSmax),
+        result.sigmaS == null ? t.unavailable : numberFor(locale, fmtBoltedJoint, result.sigmaS, 1),
+        result.safetyFactor == null
+          ? t.unavailable
+          : numberFor(locale, fmtBoltedJoint, result.safetyFactor),
       ),
       `F_Kerf = ${fkreq} kN`,
       result.separated
@@ -318,24 +331,54 @@ export function BoltedJointCalc() {
             </SelectInput>
           </Field>
           <Field label={t.preload}>
-            <NumInput {...numericFieldProps("fv")} id="bolted-joint-fv" value={fv} onChange={setFv} />
+            <NumInput
+              {...numericFieldProps("fv")}
+              id="bolted-joint-fv"
+              value={fv}
+              onChange={setFv}
+            />
           </Field>
           <Field label={t.embedding}>
-            <NumInput {...numericFieldProps("fz")} id="bolted-joint-fz" value={fz} onChange={setFz} />
+            <NumInput
+              {...numericFieldProps("fz")}
+              id="bolted-joint-fz"
+              value={fz}
+              onChange={setFz}
+            />
           </Field>
           <Field label={t.loadFactor}>
-            <NumInput {...numericFieldProps("phi")} id="bolted-joint-phi" value={phi} onChange={setPhi} />
+            <NumInput
+              {...numericFieldProps("phi")}
+              id="bolted-joint-phi"
+              value={phi}
+              onChange={setPhi}
+            />
           </Field>
           <Field label={t.workingLoad}>
-            <NumInput {...numericFieldProps("fa")} id="bolted-joint-fa" value={fa} onChange={setFa} />
+            <NumInput
+              {...numericFieldProps("fa")}
+              id="bolted-joint-fa"
+              value={fa}
+              onChange={setFa}
+            />
           </Field>
           <Field label={t.requiredClamp}>
-            <NumInput {...numericFieldProps("fkreq")} id="bolted-joint-fkreq" value={fkreq} onChange={setFkreq} />
+            <NumInput
+              {...numericFieldProps("fkreq")}
+              id="bolted-joint-fkreq"
+              value={fkreq}
+              onChange={setFkreq}
+            />
           </Field>
         </div>
 
         {Object.entries(numericErrors).map(([key, message]) => (
-          <p key={key} id={`bolted-joint-${key}-error`} className="mt-5 text-sm text-muted" role="status">
+          <p
+            key={key}
+            id={`bolted-joint-${key}-error`}
+            className="mt-5 text-sm text-muted"
+            role="status"
+          >
             {message}
           </p>
         ))}
@@ -360,25 +403,33 @@ export function BoltedJointCalc() {
           <>
             <ResultGrid
               items={[
-                { label: t.resultFVRest, value: `${fmtBoltedJoint(result.fVRest)} kN` },
-                { label: t.resultFKR, value: `${fmtBoltedJoint(result.fKR)} kN` },
+                {
+                  label: t.resultFVRest,
+                  value: `${numberFor(locale, fmtBoltedJoint, result.fVRest)} kN`,
+                },
+                {
+                  label: t.resultFKR,
+                  value: `${numberFor(locale, fmtBoltedJoint, result.fKR)} kN`,
+                },
                 {
                   label: t.resultFSmax,
                   value:
-                    result.fSmax == null ? t.unavailable : `${fmtBoltedJoint(result.fSmax)} kN`,
+                    result.fSmax == null
+                      ? t.unavailable
+                      : `${numberFor(locale, fmtBoltedJoint, result.fSmax)} kN`,
                 },
                 {
                   label: t.resultSigma,
                   value:
                     result.sigmaS == null
                       ? t.unavailable
-                      : `${fmtBoltedJoint(result.sigmaS, 1)} N/mm²`,
+                      : `${numberFor(locale, fmtBoltedJoint, result.sigmaS, 1)} N/mm²`,
                 },
                 {
                   label: t.resultSF,
                   value:
                     result.safetyFactor != null
-                      ? fmtBoltedJoint(result.safetyFactor)
+                      ? numberFor(locale, fmtBoltedJoint, result.safetyFactor)
                       : t.unavailable,
                 },
               ]}
