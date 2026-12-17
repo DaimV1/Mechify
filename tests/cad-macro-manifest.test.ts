@@ -78,3 +78,17 @@ test("batch PDF exports preflight duplicate names and skip existing destinations
     if (host === "solidworks") assert.match(source, /If saveWarnings <> 0 Then/);
   }
 });
+
+test("every macro belongs to a searchable task and batch PDF reports distinguish per-file outcomes", async () => {
+  const { macros } = JSON.parse(await readFile(new URL("manifest.json",root),"utf8"));
+  for (const {file,task} of macros) {
+    assert.ok(["step","pdf","dxf","properties","save","report"].includes(task),file);
+    if (!file.endsWith("-batch-pdf.bas")) continue;
+    const source = await readFile(new URL(file,root),"utf8");
+    assert.match(source,/Private Sub ExportOne[\s\S]*On Error GoTo ExportFailed/);
+    assert.match(source,/geen opgeslagen bronpad/);
+    assert.match(source,/Err.Number & " - " & Err.Description/);
+    assert.match(source,/Debug.Print sourceName & " - " & reason/);
+    assert.match(source,/If Not fs.FileExists\(pdfPath\)[\s\S]*GetFile\(pdfPath\).Size = 0[\s\S]*exported = exported \+ 1/);
+  }
+});

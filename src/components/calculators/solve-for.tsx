@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useState, type ReactNode } from "react";
+import { useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { targets, inputsFor, solve } from "@/lib/calculators/inverse";
 import { CalcPanel, Field, CopyLink, CopyResult } from "./calc-ui";
@@ -51,19 +51,27 @@ const descriptions: Record<string, [string, string, string, string]> = {
 export function SolveFor({ tool, children }: { tool: string; children: ReactNode }) {
   const { locale } = useLocale();
   const lang = locale === "nl" ? 0 : 1;
-  const [query, setQuery] = useSearchParams();
+  const [query] = useSearchParams();
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  // Router transitions may lag behind the next keystroke. Keep edits synchronous.
+  const [draft, setDraft] = useState<Record<string, string>>({});
   const options = targets[tool];
   const index = Number(query.get("solve"));
   const mode = options[index - 1];
   function update(key: string, value: string) {
     const next = new URLSearchParams(query);
+    for (const [name, raw] of Object.entries(draft)) next.set(name, raw);
     if (key === "solve" && value === "0") next.delete(key);
     else next.set(key, value);
-    setQuery(next, { replace: true, preventScrollReset: true });
+    if (key !== "solve") setDraft((current) => ({ ...current, [key]: value }));
+    navigate({ search: next.toString(), hash }, { replace: true, preventScrollReset: true });
   }
   const description = descriptions[tool];
   const fields = mode ? inputsFor(mode) : [];
-  const values = fields.map(({ key, field }) => query.get("inv_" + key) ?? String(field[3]));
+  const values = fields.map(
+    ({ key, field }) => draft["inv_" + key] ?? query.get("inv_" + key) ?? String(field[3]),
+  );
   const answer = mode ? solve(mode, values) : null;
   const result =
     answer === null
@@ -82,9 +90,17 @@ export function SolveFor({ tool, children }: { tool: string; children: ReactNode
         aria-label={lang ? "Calculate" : "Bereken"}
       >
         <strong>{lang ? "Calculate" : "Bereken"}</strong>
-        {tool === "beam" ? (
+        {options.length > 2 ? (
           <select
-            aria-label={lang ? "Result and load case" : "Resultaat en belastinggeval"}
+            aria-label={
+              tool === "beam"
+                ? lang
+                  ? "Result and load case"
+                  : "Resultaat en belastinggeval"
+                : lang
+                  ? "Result and bearing type"
+                  : "Resultaat en lagertype"
+            }
             className="min-w-0 max-w-full rounded-md bg-bg p-2 text-ink"
             value={mode ? index : 0}
             onChange={(event) => update("solve", event.target.value)}

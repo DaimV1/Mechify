@@ -10,7 +10,6 @@ import { DIAMETER_KEY, findTool, SECTIONS, type ToolSection } from "@/lib/tools"
 import { SOURCE_KEYS } from "@/lib/migration-models";
 import { toolkitCopy } from "@/lib/i18n/toolkit-pages";
 import { Faq } from "@/components/toolkit/calc-ui";
-import { MacroDownloads } from "@/components/toolkit/macros-content";
 import { ReferenceResources } from "@/components/toolkit/bronnen-content";
 import { useDocumentMeta, useFaqJsonLd } from "@/lib/use-document-meta";
 import { NotFound } from "./not-found";
@@ -82,11 +81,13 @@ export function ToolDetail({ section }: { section: ToolSection }) {
       <section className="wrap listing migration-tool">
         <div className="tool-toolbar">
           <span className="mono muted">
-            {tx(
-              locale,
-              "DIRECT BEREKEND · FORMULE & AANNAMES IN BEELD",
-              "CALCULATED LIVE · FORMULA & ASSUMPTIONS IN VIEW",
-            )}
+            {tool.id === "macros"
+              ? tx(locale, "VBA · ALLEEN STATISCH BEOORDEELD", "VBA · STATIC REVIEW ONLY")
+              : tx(
+                  locale,
+                  "DIRECT BEREKEND · FORMULE & AANNAMES IN BEELD",
+                  "CALCULATED LIVE · FORMULA & ASSUMPTIONS IN VIEW",
+                )}
           </span>
           <label className="mono">
             {COMMON[locale].calcHelper}:{" "}
@@ -131,19 +132,6 @@ export function ToolDetail({ section }: { section: ToolSection }) {
             {calculatorWorkbench}
           </Suspense>
         )}
-        {tool.id === "macros" ? (
-          <>
-            <h2 className="mt-12">{tx(locale, "Downloadbare macro’s", "Downloadable macros")}</h2>
-            <p>
-              {tx(
-                locale,
-                "VBA-modules en aanvullende rapportmacro’s voor SolidWorks en Inventor. Inspecteer de code en test op een kopie; Mechify voert deze bestanden niet uit.",
-                "VBA modules and additional report macros for SolidWorks and Inventor. Inspect the code and test on a copy; Mechify never runs these files.",
-              )}
-            </p>
-            <MacroDownloads />
-          </>
-        ) : null}
         {tool.id === "cad-resources" ? <ReferenceResources /> : null}
         {copy?.faq ? <Faq items={copy.faq} /> : null}
       </section>

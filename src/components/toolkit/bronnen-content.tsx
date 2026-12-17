@@ -1,230 +1,359 @@
 import { useState } from "react";
-import { matchesCad } from "@/lib/cad-search";
-import { CadFilter } from "./cad-filter";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
-import { tx, useLocale, type Locale } from "@/lib/i18n/locale";
+import { matchesCad } from "@/lib/cad-search";
+import { tx, useLocale } from "@/lib/i18n/locale";
+import { CadFilter } from "./cad-filter";
 
-function groups(locale: Locale) {
-  return [
-    {
-      title: tx(locale, "CAD-bibliotheken", "CAD libraries"),
-      links: [
-        {
-          href: "https://www.traceparts.com/",
-          name: "TraceParts",
-          note: tx(
-            locale,
-            "Grote fabrikantencatalogus. STEP, native CAD. Bouten, lagers, pneumatiek.",
-            "Large manufacturer catalogue. STEP, native CAD. Bolts, bearings, pneumatics.",
-          ),
-        },
-        {
-          href: "https://www.3dfindit.com/",
-          name: "3Dfindit (CADENAS)",
-          note: tx(
-            locale,
-            "Zoeken op merk of DIN/ISO. Zelfde familie als PARTcommunity.",
-            "Search by brand or DIN/ISO. Same family as PARTcommunity.",
-          ),
-        },
-        {
-          href: "https://b2b.partcommunity.com/",
-          name: "PARTcommunity",
-          note: tx(
-            locale,
-            "Componenten per leverancier, configureerbaar, download in SolidWorks / STEP.",
-            "Components per supplier, configurable, download in SolidWorks / STEP.",
-          ),
-        },
-        {
-          href: "https://www.mcmaster.com/",
-          name: "McMaster-Carr",
-          note: tx(
-            locale,
-            "Snel een STEP van standaardhardware. Maten zijn inch-gericht; wel handig als referentie.",
-            "Quick STEP of standard hardware. Sizes are inch-oriented; still useful as a reference.",
-          ),
-        },
-        {
-          href: "https://uk.misumi-ec.com/",
-          name: "MISUMI",
-          note: tx(
-            locale,
-            "Asjes, geleiders, platen op maat. CAD volgt de configuratie.",
-            "Shafts, guides, plates to size. CAD follows the configuration.",
-          ),
-        },
-        {
-          href: "https://grabcad.com/library",
-          name: "GrabCAD Library",
-          note: tx(
-            locale,
-            "Community-modellen. Kwaliteit wisselt; controleren voor je het in een assemblage zet.",
-            "Community models. Quality varies; check before putting it in an assembly.",
-          ),
-        },
-      ],
-    },
-    {
-      title: tx(locale, "Componenten", "Components"),
-      links: [
-        {
-          href: "https://www.skf.com/nl",
-          name: "SKF",
-          note: tx(
-            locale,
-            "Lagers, passingadvies, CAD en levensduurberekening.",
-            "Bearings, fit advice, CAD and life calculation.",
-          ),
-        },
-        {
-          href: "https://www.igus.nl/",
-          name: "igus",
-          note: tx(
-            locale,
-            "Kunststof glijlagers, energiekettingen, lineair. Eigen CAD-configurator.",
-            "Plastic plain bearings, energy chains, linear. Own CAD configurator.",
-          ),
-        },
-        {
-          href: "https://www.elesa-ganter.com/nl",
-          name: "Elesa+Ganter",
-          note: tx(
-            locale,
-            "Handgrepen, stelvoeten, indexpennen. DIN 6885-tabellen in hun docs.",
-            "Handles, levelling feet, indexing plungers. DIN 6885 tables in their docs.",
-          ),
-        },
-        {
-          href: "https://www.norelem.com/nl/nl/Home.html",
-          name: "norelem",
-          note: tx(
-            locale,
-            "Normdelen voor mallen en machines. CAD per artikel.",
-            "Standard parts for dies and machines. CAD per article.",
-          ),
-        },
-        {
-          href: "https://www.fabory.com/nl",
-          name: "Fabory",
-          note: tx(
-            locale,
-            "Bevestigers, DIN/ISO-kruistabel, technische bladen.",
-            "Fasteners, DIN/ISO cross table, technical sheets.",
-          ),
-        },
-      ],
-    },
-    {
-      title: tx(locale, "Plaatwerk", "Sheet metal"),
-      links: [
-        {
-          href: "https://247tailorsteel.com/nl/aanleverspecificaties/richtlijnen-voor-kanten",
-          name: "247TailorSteel",
-          note: tx(
-            locale,
-            "Kantlijnen, radii, materiaaldiktes. Rekenhulp op deze site onder Richtlijnen kanten; altijd hun pagina nalopen.",
-            "Bend lines, radii, material thicknesses. Calculator on this site under Bending guidelines; always check their page.",
-          ),
-        },
-      ],
-    },
-    {
-      title: tx(locale, "Naslag", "Reference"),
-      links: [
-        {
-          href: "https://www.iso.org/obp/ui/",
-          name: "ISO Online Browsing Platform",
-          note: tx(
-            locale,
-            "Normteksten inzien (vaak preview). Startpunt voor ISO 286, GPS, safety.",
-            "View standard texts (often preview). Starting point for ISO 286, GPS, safety.",
-          ),
-        },
-        {
-          href: "https://amesweb.info/fits-tolerances/preferred-tolerances-table.aspx",
-          name: tx(locale, "Amesweb — ISO-passingen", "Amesweb — ISO fits"),
-          note: tx(
-            locale,
-            "Rekenhulp voor H7/g6 en verwanten. Controleren tegen de norm.",
-            "Calculator for H7/g6 and related fits. Check against the standard.",
-          ),
-        },
-        {
-          href: "https://duursma.nl/kennis/Kennis/Lagerpassingen-en-toleranties",
-          name: tx(locale, "Duursma — Lagerpassingen", "Duursma — Bearing fits (NL)"),
-          note: tx(
-            locale,
-            "Rotatie, SKF-tabellen, huis en as. Ook op deze site onder Lagerpassingen.",
-            "Rotation, SKF tables, housing and shaft. Also on this site under Bearing fits.",
-          ),
-        },
-        {
-          href: "https://www.rotorclip.com/product/dsh-25/",
-          name: "Rotor Clip DSH-25",
-          note: tx(locale, "Fabrikantgegevens voor de asgroef van Ø25 mm.", "Manufacturer data for the retaining ring groove on a 25 mm shaft."),
-        },
-        {
-          href: "https://verspanenmuzo.wordpress.com/2015/02/24/seegerring-groef-tabbel/",
-          name: tx(locale, "verspanen-metaal — Seegerringgroef", "verspanen-metaal — Circlip groove (NL)"),
-          note: tx(
-            locale,
-            "Werkplaatstabel DIN 471/472. Ook op deze site onder Seegerringgroef.",
-            "Shop table DIN 471/472. Also on this site under Circlip groove.",
-          ),
-        },
-        {
-          href: "https://www.wurth.nl/nl/wuerth_nl/uw_branche/architecten_en_planners/din__en_normdelen/voorspan_en_aandraaimoment_3/voorspanaandraai.php",
-          name: tx(locale, "Würth — Aandraaimoment (VDI 2230)", "Würth — Tightening torque (VDI 2230, NL)"),
-          note: tx(
-            locale,
-            "Tabel A1, μ = 0,14. Ook op deze site onder Bevestigingsmateriaal.",
-            "Table A1, μ = 0.14. Also on this site under Fasteners.",
-          ),
-        },
-        {
-          href: "https://www.engineeringtoolbox.com/",
-          name: "Engineering Toolbox",
-          note: tx(
-            locale,
-            "Dichtheden, schroefdraad, eenheden. Snel, niet altijd de primaire bron.",
-            "Densities, thread, units. Fast, not always the primary source.",
-          ),
-        },
-      ],
-    },
-  ];
-}
+const types = {
+  library: ["CAD-bibliotheek", "CAD library"],
+  maker: ["Fabrikant", "Manufacturer"],
+  supplier: ["Leverancier", "Supplier"],
+  standard: ["Norminstantie", "Standards body"],
+  reference: ["Naslag", "Reference"],
+  blog: ["Blog", "Blog"],
+} as const;
+
+type Resource = {
+  name: string;
+  href: string;
+  type: keyof typeof types;
+  language: "NL" | "EN";
+  nl: string;
+  en: string;
+  packages?: string[];
+  formats?: string[];
+  unconfirmed?: boolean;
+};
+
+// Format examples from supplier catalogues, not a promise for every part.
+// MISUMI: https://uk.misumi-ec.com/en/services/faq-and-tutorials/details/which-cad-file-formats-are-available/
+// igus: https://blog.igus.nl/gratis-cad-bibliotheek/
+const sources: Resource[] = [
+  {
+    name: "TraceParts",
+    href: "https://www.traceparts.com/en",
+    type: "library",
+    language: "EN",
+    packages: ["SOLIDWORKS", "Inventor", "CATIA", "AutoCAD"],
+    formats: ["STEP", "STL"],
+    nl: "Fabrikantencatalogi met bouten, lagers en pneumatiek.",
+    en: "Manufacturer catalogues for bolts, bearings and pneumatics.",
+  },
+  {
+    name: "3Dfindit (CADENAS)",
+    href: "https://www.3dfindit.com/en",
+    type: "library",
+    language: "EN",
+    packages: ["SOLIDWORKS", "Inventor", "Creo"],
+    formats: ["STEP", "DWG"],
+    nl: "Zoek op merk of normnummer. PARTcommunity verwijst naar deze bibliotheek.",
+    en: "Search by brand or standard number. PARTcommunity redirects to this library.",
+  },
+  {
+    name: "3D ContentCentral",
+    href: "https://www.3dcontentcentral.com/",
+    type: "library",
+    language: "EN",
+    unconfirmed: true,
+    packages: ["SOLIDWORKS"],
+    nl: "Leveranciersmodellen en bijdragen van gebruikers.",
+    en: "Supplier models and user contributions.",
+  },
+  {
+    name: "GrabCAD Library",
+    href: "https://grabcad.com/library",
+    type: "library",
+    language: "EN",
+    unconfirmed: true,
+    nl: "Modellen van gebruikers. Controleer het bestandsformaat en de geometrie per upload.",
+    en: "Community models. Check the file format and geometry for each upload.",
+  },
+  {
+    name: "McMaster-Carr",
+    href: "https://www.mcmaster.com/cad-models/",
+    type: "supplier",
+    language: "EN",
+    packages: ["SOLIDWORKS"],
+    formats: ["STEP", "SLDPRT", "Parasolid"],
+    nl: "Standaardonderdelen. Let op het verschil tussen inch- en metrische maten.",
+    en: "Standard hardware. Distinguish inch and metric dimensions.",
+  },
+  {
+    name: "MISUMI",
+    href: "https://uk.misumi-ec.com/",
+    type: "supplier",
+    language: "EN",
+    packages: ["Inventor", "SOLIDWORKS", "CATIA", "Creo", "NX", "Solid Edge"],
+    formats: ["STEP", "IGES", "IPT", "SLDPRT"],
+    nl: "Configureerbare assen, geleidingen en platen.",
+    en: "Configurable shafts, guides and plates.",
+  },
+  {
+    name: "SKF",
+    href: "https://www.skf.com/nl",
+    type: "maker",
+    language: "NL",
+    unconfirmed: true,
+    nl: "Lagers en passingadvies. Controleer CAD-opties per product.",
+    en: "Bearings and fit guidance. Check CAD options for each product.",
+  },
+  {
+    name: "igus",
+    href: "https://www.igus.nl/",
+    type: "maker",
+    language: "NL",
+    formats: ["STEP", "IGES", "DWG"],
+    nl: "Kunststof glijlagers, energiekettingen en lineaire geleidingen.",
+    en: "Plastic plain bearings, energy chains and linear guides.",
+  },
+  {
+    name: "Elesa+Ganter",
+    href: "https://www.elesa-ganter.nl/machine-elementen",
+    type: "maker",
+    language: "NL",
+    unconfirmed: true,
+    nl: "Handgrepen, stelvoeten en indexeerbouten. Controleer het CAD-formaat per product.",
+    en: "Handles, levelling feet and indexing plungers. Check the CAD format for each item.",
+  },
+  {
+    name: "norelem",
+    href: "https://www.norelem.co.uk/en/cad",
+    type: "maker",
+    language: "EN",
+    packages: ["SOLIDWORKS", "Inventor", "Creo", "CATIA", "NX"],
+    nl: "CAD-bibliotheek voor normdelen en opspantechniek.",
+    en: "CAD library for standard parts and clamping systems.",
+  },
+  {
+    name: "Fabory",
+    href: "https://www.fabory.com/nl",
+    type: "supplier",
+    language: "NL",
+    nl: "Bevestigingsmateriaal, DIN- en ISO-aanduidingen en technische gegevens.",
+    en: "Fasteners, DIN and ISO designations and technical data.",
+  },
+  {
+    name: "247TailorSteel",
+    href: "https://247tailorsteel.com/nl/aanleverspecificaties/richtlijnen-voor-kanten",
+    type: "maker",
+    language: "NL",
+    nl: "Richtlijnen voor kanten van plaatwerk, buigradii en minimale beenlengtes.",
+    en: "Sheet metal bending guidelines, bend radii and minimum leg lengths.",
+  },
+  {
+    name: "Rotor Clip DSH-25",
+    href: "https://www.rotorclip.com/product/dsh-25/",
+    type: "maker",
+    language: "EN",
+    nl: "Seegerring en asgroef voor Ø25 mm. Controleer het model in gemonteerde toestand.",
+    en: "Circlip and groove on a 25 mm shaft. Check the model in its installed state.",
+  },
+  {
+    name: "Xometry",
+    href: "https://www.xometry.com/resources/",
+    type: "supplier",
+    language: "EN",
+    nl: "Ontwerprichtlijnen voor plaatwerk, CNC en 3D-printen.",
+    en: "Design guides for sheet metal, CNC and 3D printing.",
+  },
+  {
+    name: "Protolabs",
+    href: "https://www.protolabs.com/resources/",
+    type: "supplier",
+    language: "EN",
+    nl: "Ontwerprichtlijnen voor spuitgieten en CNC.",
+    en: "Design guides for injection moulding and CNC.",
+  },
+  {
+    name: "ISO Online Browsing Platform",
+    href: "https://www.iso.org/obp/ui/",
+    type: "standard",
+    language: "EN",
+    nl: "Zoek naar ISO 286, GPS en veiligheid. JavaScript vereist. Soms is alleen een voorbeeld beschikbaar.",
+    en: "Find ISO 286, GPS and safety standards. JavaScript required. Some standards only offer a preview.",
+  },
+  {
+    name: "MatWeb",
+    href: "https://www.matweb.com/",
+    type: "reference",
+    language: "EN",
+    unconfirmed: true,
+    nl: "Materiaaleigenschappen van metalen, kunststoffen en composieten.",
+    en: "Material properties for metals, plastics and composites.",
+  },
+  {
+    name: "AmesWeb",
+    href: "https://amesweb.info/fits-tolerances/preferred-tolerances-table.aspx",
+    type: "reference",
+    language: "EN",
+    nl: "Voorkeurspassingen zoals H7/g6. Controleer tegen de voorgeschreven norm.",
+    en: "Preferred fits such as H7/g6. Check against the specified standard.",
+  },
+  {
+    name: "Duursma",
+    href: "https://duursma.nl/kennis/Kennis/Lagerpassingen-en-toleranties",
+    type: "supplier",
+    language: "NL",
+    nl: "Lagerpassingen, belastingsrichting en toleranties voor huis en as.",
+    en: "Bearing fits, load direction and housing and shaft tolerances.",
+  },
+  {
+    name: "verspanen-metaal",
+    href: "https://verspanenmuzo.wordpress.com/2015/02/24/seegerring-groef-tabbel/",
+    type: "blog",
+    language: "NL",
+    nl: "Werkplaatstabel voor seegerringgroeven volgens DIN 471/472. Controleer de maat bij de fabrikant.",
+    en: "Workshop table for DIN 471/472 circlip grooves. Confirm dimensions with the manufacturer.",
+  },
+  {
+    name: "Würth",
+    href: "https://www.wurth.nl/nl/wuerth_nl/uw_branche/architecten_en_planners/din__en_normdelen/voorspan_en_aandraaimoment_3/voorspanaandraai.php",
+    type: "supplier",
+    language: "NL",
+    nl: "Voorspanning en aandraaimoment bij μ = 0,14. Raadpleeg de voorwaarden bij de VDI 2230-tabel.",
+    en: "Preload and tightening torque at μ = 0.14. Review the assumptions accompanying the VDI 2230 table.",
+  },
+  {
+    name: "Engineering ToolBox",
+    href: "https://www.engineeringtoolbox.com/",
+    type: "reference",
+    language: "EN",
+    unconfirmed: true,
+    nl: "Dichtheden, schroefdraad en eenheden. Controleer kritieke waarden bij de oorspronkelijke bron.",
+    en: "Densities, threads and units. Check critical values against the primary source.",
+  },
+];
+
+const packages = [...new Set(sources.flatMap((s) => s.packages ?? []))].sort();
+const formats = [...new Set(sources.flatMap((s) => s.formats ?? []))].sort();
 
 export function ReferenceResources() {
   const { locale } = useLocale();
-  const [query, setQuery] = useState("");
-  const results = groups(locale).map(group => ({
-    ...group,
-    links: group.links.filter(link => matchesCad(query, group.title, link.name, link.note)),
-  })).filter(group => group.links.length);
+  const tr = (nl: string, en: string) => tx(locale, nl, en);
+  const [params] = useSearchParams();
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  const [filters, setFilters] = useState(() => ({
+    q: params.get("q") ?? "",
+    pkg: params.get("pkg") ?? "",
+    format: params.get("format") ?? "",
+    source: params.get("source") ?? "",
+  }));
+  function update(change: Partial<typeof filters>) {
+    const values = { ...filters, ...change };
+    setFilters(values);
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(values)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    navigate({ search: next.toString(), hash }, { replace: true });
+  }
+  const { q, pkg, format, source } = filters;
+  const results = sources.filter(
+    (s) =>
+      (!pkg || s.packages?.includes(pkg)) &&
+      (!format || s.formats?.includes(format)) &&
+      (!source || s.type === source) &&
+      matchesCad(
+        q,
+        s.name,
+        s.nl,
+        s.en,
+        ...types[s.type],
+        ...(s.formats ?? []),
+        ...(s.packages ?? []),
+      ),
+  );
   return (
     <section className="source-resources">
-      <CadFilter value={query} onChange={setQuery} hint="STEP, SKF, DIN 471"
-        count={results.reduce((n, group) => n + group.links.length, 0)} />
-      {results.map((group) => (
-        <section key={group.title}>
-          <h2>{group.title}</h2>
-          <div>
-            {group.links.map((link) => (
-              <article key={link.href}>
-                <h3>
-                  <a href={link.href} target="_blank" rel="noreferrer">
-                    {link.name}
-                    <ArrowUpRight size={16} />
-                  </a>
-                </h3>
-                <p>{link.note}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-      ))}
+      <CadFilter
+        value={q}
+        onChange={(v) => update({ q: v })}
+        hint="STEP, SKF, DIN 471"
+        count={results.length}
+      />
+      <div className="grid gap-3 sm:grid-cols-3">
+        {(
+          [
+            ["pkg", tr("CAD-pakket", "CAD software"), packages],
+            ["format", tr("Bestandstype", "File type"), formats],
+            ["source", tr("Soort bron", "Source type"), Object.keys(types)],
+          ] as const
+        ).map(([field, label, choices]) => (
+          <label key={field} className="text-sm">
+            {label}
+            <select
+              className="mt-1 block w-full min-w-0 rounded-md border border-line-strong bg-paper p-3 text-base text-ink"
+              value={filters[field]}
+              onChange={(event) => update({ [field]: event.target.value })}
+            >
+              <option value="">{tr("Alle", "All")}</option>
+              {filters[field] && !choices.some((v) => v === filters[field]) && (
+                <option disabled value={filters[field]}>
+                  {tr("Onbekend", "Unknown")}
+                </option>
+              )}
+              {choices.map((option) => (
+                <option key={option} value={option}>
+                  {field === "source"
+                    ? types[option as keyof typeof types][locale === "nl" ? 0 : 1]
+                    : option}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </div>
+      <div className="my-4 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          className="rounded border border-line-strong px-3 py-2 text-sm"
+          onClick={() => update({ q: "", pkg: "", format: "", source: "" })}
+        >
+          {tr("Wis filters", "Clear filters")}
+        </button>
+        {!results.length && (
+          <p>
+            {tr(
+              "Geen bron gevonden. Probeer minder filters.",
+              "No matching sources. Try fewer filters.",
+            )}
+          </p>
+        )}
+      </div>
+      <div className="grid gap-x-6 md:grid-cols-2">
+        {results.map((s) => (
+          <article key={s.href} className="min-w-0">
+            <p className="mb-2 text-sm text-accent">
+              {types[s.type][locale === "nl" ? 0 : 1]} · {s.language}
+            </p>
+            <h2 className="text-xl font-semibold">
+              <a
+                href={s.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 hover:underline"
+              >
+                {s.name}
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </a>
+            </h2>
+            <p>{s[locale]}</p>
+            {(s.packages || s.formats) && (
+              <p className="mt-2 text-sm text-muted">
+                {[...(s.packages ?? []), ...(s.formats ?? [])].join(" · ")}
+              </p>
+            )}
+            {s.unconfirmed && (
+              <p className="mt-2 text-sm text-muted">
+                {tr("Bereikbaarheid niet bevestigd.", "Link availability unconfirmed.")}
+              </p>
+            )}
+          </article>
+        ))}
+      </div>
     </section>
   );
 }

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { matchesCad } from "@/lib/cad-search";
 import { CadFilter } from "./cad-filter";
 import { additionalMacros } from "@/lib/additional-macros";
@@ -64,8 +65,8 @@ function groups(locale: Locale) {
           name: tx(locale, "Sla alles op", "Save all"),
           note: tx(
             locale,
-            "Slaat elk geopend document met niet-opgeslagen wijzigingen op.",
-            "Saves every open document that has unsaved changes.",
+            "Slaat gewijzigde documenten met een bestandspad op. Dit wijzigt de originele bestanden.",
+            "Saves changed documents with a file path. This modifies the original files.",
           ),
         },
         {
@@ -104,8 +105,8 @@ function groups(locale: Locale) {
           name: tx(locale, "Sla alles op", "Save all"),
           note: tx(
             locale,
-            "Slaat elk geopend document met niet-opgeslagen wijzigingen op.",
-            "Saves every open document that has unsaved changes.",
+            "Slaat gewijzigde documenten met een bestandspad op. Dit wijzigt de originele bestanden.",
+            "Saves changed documents with a file path. This modifies the original files.",
           ),
         },
         {
@@ -145,7 +146,7 @@ function groups(locale: Locale) {
 
 function MacroChecksum({ hash }: { hash: string }) {
   return (
-    <p className="mono muted text-sm">
+    <p className="mono muted text-sm break-all">
       SHA-256: <code>{hash}</code>
     </p>
   );
@@ -163,7 +164,9 @@ function MacroValidation({ file, locale }: { file: string; locale: Locale }) {
       <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
         <div>
           <dt>{tx(locale, "Doelomgeving", "Target environment")}</dt>
-          <dd>{entry.software} {entry.targetVersion}</dd>
+          <dd>
+            {entry.software} {entry.targetVersion}
+          </dd>
         </div>
         <div>
           <dt>{tx(locale, "Bronreview", "Source review")}</dt>
@@ -190,42 +193,143 @@ function MacroValidation({ file, locale }: { file: string; locale: Locale }) {
 
 export function MacroDownloads() {
   const { locale } = useLocale();
-  const [query, setQuery] = useState("");
-  const results = groups(locale).map(group => ({
-    ...group,
-    macros: [
-        ...group.macros.map((m) => ({ ...m, source: null as string | null })),
+  const [search] = useSearchParams();
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  const [query, setQuery] = useState(search.get("q") ?? "");
+  const [host, setHost] = useState(search.get("cad") ?? "");
+  const [task, setTask] = useState(search.get("task") ?? "");
+  const [version, setVersion] = useState(search.get("version") ?? "");
+  const tr = (nl: string, en: string) => tx(locale, nl, en);
+  const versions = [...new Set(macroManifest.macros.map((m) => m.targetVersion))];
+  const tasks = {
+    step: tr("STEP exporteren", "Export STEP"),
+    pdf: tr("PDF in serie exporteren", "Batch export PDF"),
+    dxf: tr("DXF exporteren", "Export DXF"),
+    save: tr("Alles opslaan", "Save all"),
+    properties: tr("Eigenschappen lezen", "Read properties"),
+    report: tr("Rapport maken", "Create report"),
+  };
+  useEffect(() => {
+    const next = new URLSearchParams(search);
+    for (const [key, value] of Object.entries({ q: query, cad: host, task, version })) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    if (next.toString() !== search.toString())
+      navigate({ search: next.toString(), hash }, { replace: true });
+  }, [query, host, task, version, search, hash, navigate]);
+  const results = groups(locale)
+    .map((group) => ({
+      ...group,
+      macros: [
+        ...group.macros,
         ...additionalMacros
           .filter((m) => group.title.startsWith(m.software))
           .map((m) => ({ ...m, name: m.name[locale], note: m.note[locale] })),
-      ].filter(m => matchesCad(query, group.title, m.name, m.note, m.file)),
-  })).filter(group => group.macros.length);
+      ]
+        .map((m) => ({
+          ...m,
+          entry: macroManifest.macros.find((entry) => "/macros/" + entry.file === m.file)!,
+        }))
+        .filter(
+          ({ entry, ...m }) =>
+            (!host || entry.software === host) &&
+            (!version || entry.targetVersion === version) &&
+            (!task || task === entry.task) &&
+            matchesCad(query, entry.software, entry.targetVersion, m.name, m.note, m.file),
+        ),
+    }))
+    .filter((group) => group.macros.length);
+  function filter(
+    label: string,
+    value: string,
+    set: (val: string) => void,
+    options: Record<string, string>,
+  ) {
+    return (
+      <label className="grid gap-1 text-sm">
+        {label}
+        <select
+          className="w-full min-w-0 rounded-lg border border-line bg-panel p-3"
+          value={value}
+          onChange={(event) => set(event.target.value)}
+        >
+          <option value="">{tr("Alle", "All")}</option>
+          {value && !Object.hasOwn(options, value) && (
+            <option value={value} disabled>
+              {tr("Onbekend", "Unknown")} · {value}
+            </option>
+          )}
+          {Object.entries(options).map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
   return (
     <section className="source-resources">
       <p className="mono muted">
         {groups(locale).reduce((sum, g) => sum + g.macros.length, additionalMacros.length)}{" "}
         {tx(locale, "downloadbare VBA-macro’s", "downloadable VBA macros")}
       </p>
-      <p>
-        {tx(
-          locale,
-          "Importeer .bas-bestanden via File > Import File in de VBA-editor. Bij handmatig plakken laat je de eerste regel Attribute VB_Name weg; die regel hoort bij het importformaat.",
-          "Import .bas files through File > Import File in the VBA editor. When pasting manually, omit the first Attribute VB_Name line; it belongs to the import format.",
+      <p className="mt-2 text-sm">
+        {tr(
+          "De doelversie verwijst naar API-documentatie. Werking in die versie is niet bevestigd. Maak een back-up en test in een aparte map met uitsluitend kopieën geopend.",
+          "The target version refers to API documentation. Compatibility is unconfirmed. Back up your files and test in a separate folder with only copies open.",
         )}
       </p>
-      <div className="my-6 rounded-lg border border-line bg-panel p-4">
-        <strong>{tx(locale, "Wat ‘beoordeeld’ hier betekent", "What ‘reviewed’ means here")}</strong>
-        <p>{macroManifest.validationMethod[locale]}</p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        {filter(tr("CAD-pakket", "CAD software"), host, setHost, {
+          SolidWorks: "SolidWorks",
+          Inventor: "Inventor",
+        })}
+        {filter(tr("Taak", "Task"), task, setTask, tasks)}
+        {filter(
+          tr("API-doelversie", "API target version"),
+          version,
+          setVersion,
+          Object.fromEntries(versions.map((v) => [v, v])),
+        )}
+      </div>
+      <CadFilter
+        value={query}
+        onChange={setQuery}
+        hint="Inventor PDF, SolidWorks STEP"
+        count={results.reduce((n, group) => n + group.macros.length, 0)}
+      />
+      {(query || task || host || version) && (
+        <button
+          className="text-accent underline"
+          type="button"
+          onClick={() => {
+            setQuery("");
+            setTask("");
+            setHost("");
+            setVersion("");
+          }}
+        >
+          {tr("Wis filters", "Clear filters")}
+        </button>
+      )}
+      {!results.length && (
         <p>
-          {tx(
-            locale,
-            "Een doelversie noemt de gebruikte API-documentatie; het is geen bewijs dat de macro in die CAD-versie draait. Test elke macro eerst op een kopie in jouw eigen CAD-installatie.",
-            "A target version identifies the API documentation used; it is not proof that the macro runs in that CAD version. Test every macro on a copy in your own CAD installation first.",
+          {tr(
+            "Geen macro gevonden. Controleer de taak, het pakket en de doelversie.",
+            "No macro found. Check the task, software and target version.",
           )}
         </p>
-      </div>
-      <CadFilter value={query} onChange={setQuery} hint="Inventor PDF, SolidWorks STEP"
-        count={results.reduce((n, group) => n + group.macros.length, 0)} />
+      )}
+      <p className="mt-4 text-sm">{macroManifest.validationMethod[locale]}</p>
+      <p className="text-sm">
+        {tr(
+          "Importeer het .bas-bestand via File > Import File. Laat bij plakken de regel Attribute VB_Name weg. Het PDF-batchverslag per tekening staat in het VBA-venster Direct (Ctrl+G).",
+          "Import the .bas file via File > Import File. When pasting, omit the Attribute VB_Name line. See the VBA Immediate window (Ctrl+G) for the batch PDF report by drawing.",
+        )}
+      </p>
       {results.map((group) => (
         <section key={group.title}>
           <h2>{group.title}</h2>
@@ -245,9 +349,7 @@ export function MacroDownloads() {
                   <Download size={16} />
                   Download .bas
                 </a>
-                <MacroChecksum
-                  hash={macroManifest.macros.find((entry) => `/macros/${entry.file}` === m.file)!.sha256}
-                />
+                <MacroChecksum hash={m.entry.sha256} />
                 <CopyResult
                   text={m.code}
                   label={`${tx(locale, "Kopieer code voor", "Copy code for")} ${m.name}`}

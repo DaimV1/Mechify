@@ -29,8 +29,8 @@ Sub BatchExportTekeningenNaarPDF()
     End If
 
     Dim oDoc As Document
-    Dim exported As Integer
-    Dim skipped As Integer
+    Dim exported As Long
+    Dim skipped As Long
     Dim failures As String
     exported = 0
     skipped = 0
@@ -53,55 +53,9 @@ Sub BatchExportTekeningenNaarPDF()
     Next oDoc
 
     For Each oDoc In ThisApplication.Documents
-
         If oDoc.DocumentType = kDrawingDocumentObject Then
-
-            If oDoc.FullFileName = "" Or InStrRev(oDoc.FullFileName, ".") = 0 Then
-                skipped = skipped + 1
-            Else
-
-                Dim pdfPath As String
-                pdfPath = Left(oDoc.FullFileName, InStrRev(oDoc.FullFileName, ".")) & "pdf"
-
-                If targets(pdfPath) <> 1 Or fs.FileExists(pdfPath) Or fs.FolderExists(pdfPath) Then
-                    skipped = skipped + 1
-                    failures = failures & vbCrLf & oDoc.FullFileName & " - doel bestaat of is dubbel"
-                Else
-                    Dim oContext As TranslationContext
-                    Set oContext = ThisApplication.TransientObjects.CreateTranslationContext
-                    oContext.Type = kFileBrowseIOMechanism
-
-                    Dim oOptions As NameValueMap
-                    Set oOptions = ThisApplication.TransientObjects.CreateNameValueMap
-
-                    Dim oData As DataMedium
-                    Set oData = ThisApplication.TransientObjects.CreateDataMedium
-                    oData.FileName = pdfPath
-
-                    If oPDFAddIn.HasSaveCopyAsOptions(oDoc, oContext, oOptions) Then
-                        ' Standaardopties van de vertaler.
-                    End If
-
-                    On Error Resume Next
-                    Call oPDFAddIn.SaveCopyAs(oDoc, oContext, oOptions, oData)
-                    If Err.Number = 0 Then
-                        exported = exported + 1
-                        Debug.Print "PDF OK: " & pdfPath
-                    Else
-                        ' Bewaar WAAROM dit document faalde. Zonder dit wordt elke
-                        ' oorzaak — vergrendeld bestand, ontbrekende referentie,
-                        ' volle schijf — hetzelfde nietszeggende "overgeslagen".
-                        skipped = skipped + 1
-                        failures = failures & vbCrLf & "- " & oDoc.DisplayName & ": " & Err.Description
-                        Err.Clear
-                    End If
-                    On Error GoTo 0
-                End If
-
-            End If
-
+            ExportOne oDoc, oPDFAddIn, targets, fs, exported, skipped, failures
         End If
-
     Next oDoc
 
     Dim msg As String
@@ -111,7 +65,58 @@ Sub BatchExportTekeningenNaarPDF()
         msg = msg & vbCrLf & vbCrLf & "Meldingen:" & failures
     End If
     Debug.Print msg
+    msg = msg & vbCrLf & "Details per tekening in VBA (Ctrl+G)."
     If Len(msg) > 900 Then msg = Left(msg, 900) & vbCrLf & "Volledig verslag in VBA (Ctrl+G)."
     MsgBox msg, vbInformation
 
+End Sub
+
+Private Sub ExportOne(ByVal oDoc As Document, ByVal oPDFAddIn As TranslatorAddIn, _
+                      ByVal targets As Object, ByVal fs As Object, _
+                      ByRef exported As Long, ByRef skipped As Long, ByRef failures As String)
+    On Error GoTo ExportFailed
+    Dim sourceName As String, docPath As String, pdfPath As String, reason As String
+    sourceName = oDoc.DisplayName
+    docPath = oDoc.FullFileName
+    If InStrRev(docPath, ".") = 0 Then
+        reason = "geen opgeslagen bronpad"
+        GoTo ReportSkip
+    End If
+    sourceName = docPath
+    pdfPath = Left(docPath, InStrRev(docPath, ".")) & "pdf"
+    If targets(pdfPath) <> 1 Or fs.FileExists(pdfPath) Or fs.FolderExists(pdfPath) Then
+        reason = "conflict: doel bestaat of is dubbel - " & pdfPath
+        GoTo ReportSkip
+    End If
+
+    Dim oContext As TranslationContext, oOptions As NameValueMap, oData As DataMedium
+    Set oContext = ThisApplication.TransientObjects.CreateTranslationContext
+    oContext.Type = kFileBrowseIOMechanism
+    Set oOptions = ThisApplication.TransientObjects.CreateNameValueMap
+    Set oData = ThisApplication.TransientObjects.CreateDataMedium
+    oData.FileName = pdfPath
+    Dim hasOptions As Boolean
+    hasOptions = oPDFAddIn.HasSaveCopyAsOptions(oDoc, oContext, oOptions)
+    Call oPDFAddIn.SaveCopyAs(oDoc, oContext, oOptions, oData)
+
+    If Not fs.FileExists(pdfPath) Then
+        reason = "PDF ontbreekt na export"
+        GoTo ReportSkip
+    End If
+    If fs.GetFile(pdfPath).Size = 0 Then
+        reason = "lege PDF na export"
+        GoTo ReportSkip
+    End If
+    exported = exported + 1
+    Debug.Print "PDF geschreven: " & docPath & " -> " & pdfPath
+    Exit Sub
+
+ExportFailed:
+    reason = "VBA " & Err.Number & " - " & Err.Description
+    Resume ReportSkip
+
+ReportSkip:
+    skipped = skipped + 1
+    Debug.Print sourceName & " - " & reason
+    failures = failures & vbCrLf & sourceName & " - " & reason
 End Sub

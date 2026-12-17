@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useBendingSearchParams } from "@/lib/bending-search-params";
 import { tx, useLocale } from "@/lib/i18n/locale";
 import {
@@ -22,20 +23,21 @@ export function BendClearance({
 }) {
   const { locale } = useLocale();
   const [params, setParams] = useBendingSearchParams();
-  const values = {
+  const [values, setDraft] = useState(() => ({
     flange: params.get("flange") ?? "",
     hole: params.get("hole") ?? "6",
     edge: params.get("edge") ?? "",
     interruption: params.get("interruption") ?? "",
     bendLength: params.get("bendLength") ?? "",
-  };
+  }));
   const setValues = (update: (previous: typeof values) => typeof values) => {
     const updated = update(values);
+    setDraft(updated);
     setParams(
       (previous) => {
         const next = new URLSearchParams(previous);
         Object.entries(updated).forEach(([key, value]) =>
-          value ? next.set(key, value) : next.delete(key),
+          value || key === "hole" ? next.set(key, value) : next.delete(key),
         );
         return next;
       },
@@ -44,12 +46,32 @@ export function BendClearance({
   };
   const s = row?.s ?? null;
   const flange = parseBendDimension(values.flange);
-  const hole = checkBendHole(s, parseBendDimension(values.hole), parseBendDimension(values.edge));
+  const diameter = parseBendDimension(values.hole);
+  const edge = parseBendDimension(values.edge);
+  const hole = checkBendHole(s, diameter, edge);
+  // Decimal input can put a tangent hole one floating-point step below L (15.12 + 6).
+  const cutThrough =
+    flange != null &&
+    edge != null &&
+    diameter != null &&
+    diameter > 0 &&
+    flange - (edge + diameter) <= Number.EPSILON * flange;
+  const edgeWarning = cutThrough
+    ? tx(
+        locale,
+        "Het gat raakt of doorsnijdt de plaatrand. Voor een gesloten gat moet a + Ø kleiner zijn dan L.",
+        "The hole touches or crosses the sheet edge. A closed hole requires a + Ø less than L.",
+      )
+    : "";
   const percent = bendInterruptionPercent(
     parseBendDimension(values.interruption),
     parseBendDimension(values.bendLength),
   );
-  const mm = (v: number | null) => (v == null ? "—" : `${dashMm(Number(v.toFixed(3)))} mm`);
+  const mm = (v: number | null) => {
+    if (v == null) return "—";
+    const text = dashMm(Number(v.toPrecision(14)));
+    return (locale === "en" ? text.replace(",", ".") : text) + " mm";
+  };
   const status =
     hole?.status === "outside"
       ? tx(
@@ -79,8 +101,8 @@ export function BendClearance({
       <Note>
         {tx(
           locale,
-          "Meet s en a vanaf het buitenvlak van het opstaande been (het theoretische buitenhoekpunt) tot respectievelijk de plaatrand en de dichtstbijzijnde gatrand. Niet vanaf de buigraaklijn of het gatcentrum. De schets toont een 90°-zetting.",
-          "Measure s and a from the outside face of the upright leg (virtual outside corner) to the sheet edge and nearest hole edge respectively. Do not measure from the bend tangent or hole centre. The sketch shows a 90° bend.",
+          "Meet vanaf het theoretische buitenhoekpunt. L loopt tot de plaatrand, a tot de dichtstbijzijnde gatrand en c tot het gatcentrum. De gearceerde zone geeft de minimale beenlengte s aan. De Z-maat x speelt hier geen rol. Schets voor 90°, niet op schaal.",
+          "Measure from the virtual outside corner. L runs to the sheet edge, a to the nearest hole edge and c to the hole centre. The shaded zone represents minimum leg length s. Z-bend dimension x does not apply. Schematic for 90°, not to scale.",
         )}
       </Note>
       <svg
@@ -89,33 +111,37 @@ export function BendClearance({
         role="img"
         aria-label={tx(
           locale,
-          "90 graden doorsnede: a tot gatrand, c tot hart, s tot plaatrand, alle vanaf buitenvlak",
-          "90 degree section: a to hole edge, c to centre, s to sheet edge, all from outside face",
+          "90 graden doorsnede: a tot gatrand, c tot hart, L tot plaatrand, s minimale beenlengte, alle vanaf buitenvlak",
+          "90 degree section: a to hole edge, c to centre, L to sheet edge, s minimum leg length, all from outside face",
         )}
       >
+        <rect x="70" y="115" width="136" height="50" fill="currentColor" opacity=".12" />
         <g fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M70 35V145Q70 165 90 165H270M310 165H445V153H310M270 153H94Q82 153 82 141V35Z" />
           <path d="M270 153V165M310 153V165" />
           <path
-            d="M70 170V215M445 170V215M270 95V150M290 64V175"
+            d="M206 110V170M70 170V215M445 170V215M270 95V150M290 64V175"
             strokeDasharray="4 4"
             opacity=".5"
           />
-          <path d="M70 108H270M70 78H290M70 200H445" stroke="var(--accent)" />
+          <path d="M70 137H206M70 108H270M70 78H290M70 200H445" stroke="var(--accent)" />
           <path
-            d="M70 102V114M270 102V114M70 72V84M290 72V84M70 194V206M445 194V206"
+            d="M70 131V143M206 131V143M70 102V114M270 102V114M70 72V84M290 72V84M70 194V206M445 194V206"
             stroke="var(--accent)"
           />
         </g>
-        <g fill="currentColor" fontSize="13" fontFamily="monospace">
-          <text x="150" y="101">
-            a ≥ s
+        <g fill="currentColor" fontSize="17" fontFamily="monospace">
+          <text x="160" y="101">
+            a
+          </text>
+          <text x="134" y="132">
+            s
           </text>
           <text x="145" y="70">
-            c ≥ s + Ø/2
+            c = a + Ø/2
           </text>
           <text x="225" y="194">
-            s
+            L
           </text>
           <text x="273" y="145">
             Ø
@@ -125,7 +151,7 @@ export function BendClearance({
       <div className="mt-5 grid gap-4 sm:grid-cols-3">
         {(
           [
-            ["flange", tx(locale, "Werkelijke beenlengte (mm)", "Actual leg length (mm)")],
+            ["flange", tx(locale, "L · Werkelijke beenlengte (mm)", "L · Actual leg length (mm)")],
             ["hole", tx(locale, "Gatdiameter Ø (mm)", "Hole diameter Ø (mm)")],
             [
               "edge",
@@ -182,7 +208,12 @@ export function BendClearance({
                         "Leg length meets the table value.",
                       )}
             </p>
-            <p>{status}</p>
+            {s != null && <p>{status}</p>}
+            {cutThrough && (
+              <p role="alert" className="text-danger">
+                {edgeWarning}
+              </p>
+            )}
           </div>
         </>
       ) : (
@@ -249,9 +280,9 @@ export function BendClearance({
           "This check covers only the selected table and distances. Allow for tolerances, tooling and collisions. Consider machining critical fit holes after bending. Hemming and special relief cuts need separate assessment.",
         )}
       </Note>
-      {kindValid && materialValid && thicknessValid ? (
+      {kindValid && materialValid && thicknessValid && hole && edge != null ? (
         <CopyResult
-          text={`247TailorSteel; ${row?.material ?? "—"}; t=${mm(row?.t ?? null)}; ${row?.kind ?? "—"}; s=${mm(s)}; Ø=${values.hole}; a=${values.edge}; ${status}; interruption=${percent == null ? "—" : percent.toFixed(2) + "%"}`}
+          text={`247TailorSteel; ${row?.material ?? "—"}; t=${mm(row?.t ?? null)}; ${row?.kind ?? "—"}; s=${mm(s)}; L=${mm(flange)}; Ø=${mm(diameter)}; a=${mm(edge)}; c ≥ ${mm(hole.minCenter)}; ${status} ${edgeWarning}; interruption=${percent == null ? "—" : percent.toFixed(2) + "%"}`}
         />
       ) : null}
     </CalcPanel>

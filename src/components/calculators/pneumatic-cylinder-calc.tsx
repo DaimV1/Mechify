@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import {
   airConsumptionPerCycleL,
   airConsumptionPerMinuteL,
@@ -185,7 +185,11 @@ const T = {
 export function PneumaticCylinderCalc() {
   const { locale } = useLocale();
   const t = T[locale];
-  const [search, setSearch] = useSearchParams();
+  const [search] = useSearchParams();
+  const navigate = useNavigate();
+  const { hash } = useLocation();
+  const [returnForce, setReturnForce] = useState(search.get("fr") ?? "");
+  const [available, setAvailable] = useState(search.get("available") ?? search.get("p") ?? "6");
   const [force, setForce] = useState(search.get("f") ?? "1000");
   const [pressure, setPressure] = useState(search.get("p") ?? "6");
   const [stroke, setStroke] = useState(search.get("l") ?? "300");
@@ -214,7 +218,14 @@ export function PneumaticCylinderCalc() {
   const solvingPressure = mode === "pressure";
   const solvingForce = mode === "force";
   const retract = direction === "retract";
-  const directionLabel = retract ? t.retractForce : t.extendForce;
+  const both = direction === "both";
+  const directionLabel = both
+    ? nl
+      ? "Beide richtingen"
+      : "Both directions"
+    : retract
+      ? t.retractForce
+      : t.extendForce;
   useEffect(() => {
     const next = new URLSearchParams(search);
     const set = (k: string, v: string) => next.set(k, v);
@@ -223,16 +234,22 @@ export function PneumaticCylinderCalc() {
     set("D", diameter);
     set("d", shaft);
     set("f", force);
+    if (both || returnForce) set("fr", returnForce);
+    else next.delete("fr");
+    if (solvingPressure || available !== pressure) set("available", available);
+    else next.delete("available");
     set("p", pressure);
     set("l", stroke);
     next.set("end", endCondition);
     next.set("material", materialId);
     set("eta", efficiency);
     set("cpm", cyclesPerMin);
-    setSearch(next, { replace: true });
+    navigate({ search: next.toString(), hash }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     force,
+    returnForce,
+    available,
     pressure,
     stroke,
     endCondition,
@@ -251,11 +268,40 @@ export function PneumaticCylinderCalc() {
   const validGeometry =
     D != null && d != null && D > d && d > 0 && Number.isFinite(extendForce(D, 1));
   const F = solvingForce ? null : parseNum(force);
-  const p = solvingPressure
-    ? validGeometry && F != null && etaVal != null
+  const returnN = parseNum(returnForce);
+  const supply = parseNum(available);
+  const invalidReturn = both && !solvingForce && (returnN === null || returnN <= 0);
+  const required =
+    solvingPressure && validGeometry && F != null && etaVal != null
       ? cylinderPressure(F, D, d, etaVal, retract)
-      : null
+      : null;
+  const requiredReturn =
+    both && solvingPressure && validGeometry && returnN != null && etaVal != null
+      ? cylinderPressure(returnN, D, d, etaVal, true)
+      : null;
+  const p = solvingPressure
+    ? both
+      ? required !== null && requiredReturn !== null
+        ? Math.max(required, requiredReturn)
+        : null
+      : required
     : parseNum(pressure);
+  const pressureNote =
+    solvingPressure && p !== null
+      ? [
+          nl
+            ? "Rekenwaarde. Controleer de toelaatbare werkdruk bij de fabrikant."
+            : "Calculated value. Check the manufacturer’s pressure rating.",
+          supply !== null && supply > 0 && p - supply > 4 * Number.EPSILON * p
+            ? (nl ? "Onvoldoende beschikbare druk" : "Insufficient available pressure") +
+              " (" +
+              fmt(supply, 4) +
+              " bar)."
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" ")
+      : "";
   const L = parseNum(stroke);
   const pressureForCalculation =
     p != null && p > 0 && ALL_BORES.every((row) => Number.isFinite(extendForce(row.bore, p)))
@@ -264,10 +310,10 @@ export function PneumaticCylinderCalc() {
 
   const selection = useMemo(
     () =>
-      sizing && F != null && pressureForCalculation != null && etaVal != null
-        ? cylinderSelection(F, pressureForCalculation, etaVal, retract)
+      sizing && !invalidReturn && F != null && pressureForCalculation != null && etaVal != null
+        ? cylinderSelection(F, pressureForCalculation, etaVal, retract, both ? returnN! : undefined)
         : null,
-    [sizing, F, pressureForCalculation, etaVal, retract],
+    [sizing, F, pressureForCalculation, etaVal, retract, both, invalidReturn, returnN],
   );
   const recommended = useMemo(
     () =>
@@ -283,13 +329,11 @@ export function PneumaticCylinderCalc() {
   );
   const rod = recommended?.rod;
   const validMode =
-    (solvingForce || solvingPressure || sizing) && (retract || direction === "extend");
+    (solvingForce || solvingPressure || sizing) && (retract || both || direction === "extend");
   function changeMode(next: string) {
     if (recommended && p != null && etaVal != null && etaVal > 0 && etaVal <= 1) {
-      if (sizing) {
-        setDiameter(String(recommended.bore));
-        setShaft(String(recommended.rod));
-      }
+      if (solvingForce && both)
+        setReturnForce(String(retractForce(recommended.bore, recommended.rod, p) * etaVal));
       if (solvingPressure) setPressure(String(p));
       if (solvingForce)
         setForce(
@@ -402,7 +446,21 @@ export function PneumaticCylinderCalc() {
     const lines = [
       t.intro,
       directionLabel,
-      F != null ? t.copyLoad(fmt(F), fmt(p, 4)) : fmt(p, 4) + " bar",
+      ...(both && F != null
+        ? [
+            t.extendForce +
+              " " +
+              fmt(F) +
+              " N · " +
+              t.retractForce +
+              " " +
+              fmt(returnN!) +
+              " N · " +
+              fmt(p, 4) +
+              " bar",
+          ]
+        : [F != null ? t.copyLoad(fmt(F), fmt(p, 4)) : fmt(p, 4) + " bar"]),
+      ...(pressureNote ? [pressureNote] : []),
       sizing
         ? t.copyBore(recommended.bore, recommended.series)
         : "Ø" + fmt(recommended.bore) + " mm",
@@ -439,6 +497,9 @@ export function PneumaticCylinderCalc() {
     locale,
     directionLabel,
     sizing,
+    both,
+    pressureNote,
+    returnN,
   ]);
 
   return (
@@ -461,6 +522,7 @@ export function PneumaticCylinderCalc() {
             <SelectInput id="pneu-dir" value={direction} onChange={setDirection}>
               <option value="extend">{t.extendForce}</option>
               <option value="retract">{t.retractForce}</option>
+              <option value="both">{nl ? "Beide richtingen" : "Both directions"}</option>
             </SelectInput>
           </Field>
           {!sizing && (
@@ -483,12 +545,36 @@ export function PneumaticCylinderCalc() {
           )}
           {!solvingForce && (
             <ValidatedNumField
-              label={t.forceLabel}
+              label={both ? t.extendForce + " (N)" : t.forceLabel}
               id="pneu-force"
               validateInitially={search.has("f")}
               value={force}
               onChange={setForce}
               error={F == null || F <= 0 ? t.positiveNumber : undefined}
+            />
+          )}
+          {both && !solvingForce && (
+            <ValidatedNumField
+              label={t.retractForce + " (N)"}
+              id="pneu-return-force"
+              validateInitially={search.has("fr")}
+              value={returnForce}
+              onChange={setReturnForce}
+              error={invalidReturn ? t.positiveNumber : undefined}
+            />
+          )}
+          {solvingPressure && (
+            <ValidatedNumField
+              label={
+                nl ? "Beschikbare druk (bar, optioneel)" : "Available pressure (bar, optional)"
+              }
+              id="pneu-available"
+              validateInitially={search.has("available")}
+              value={available}
+              onChange={setAvailable}
+              error={
+                available.trim() && (supply === null || supply <= 0) ? t.positiveNumber : undefined
+              }
             />
           )}
           {!solvingPressure && (
@@ -497,7 +583,10 @@ export function PneumaticCylinderCalc() {
               id="pneu-pressure"
               validateInitially={search.has("p")}
               value={pressure}
-              onChange={setPressure}
+              onChange={(v) => {
+                setPressure(v);
+                setAvailable(v);
+              }}
               error={
                 p == null || p <= 0
                   ? t.positiveNumber
@@ -517,6 +606,7 @@ export function PneumaticCylinderCalc() {
           />
         </div>
         {!validMode ||
+        invalidReturn ||
         efficiencyError ||
         (!sizing && (!validGeometry || !recommended)) ||
         (!solvingForce && (F == null || F <= 0)) ||
@@ -526,8 +616,10 @@ export function PneumaticCylinderCalc() {
               ? nl
                 ? "Kies rekenwijze en richting"
                 : "Choose calculation and direction"
-              : (efficiencyError ??
-                (!sizing && !validGeometry ? "0 < d < D" : t.fillForcePressure))}
+              : invalidReturn
+                ? t.positiveNumber
+                : (efficiencyError ??
+                  (!sizing && !validGeometry ? "0 < d < D" : t.fillForcePressure))}
           </p>
         ) : !recommended ? (
           <p className="mt-5 text-sm text-muted" role="status">
@@ -539,38 +631,40 @@ export function PneumaticCylinderCalc() {
               {recommended.series} · Ø{fmt(recommended.bore)} mm · {t.rod} Ø{fmt(recommended.rod)}{" "}
               mm
             </p>
-            <div className="mt-4 flex items-center gap-4 text-sm">
-              <svg
-                role="img"
-                aria-label={directionLabel}
-                viewBox="0 0 90 90"
-                width="82"
-                height="82"
-                className="shrink-0"
-              >
-                <circle
-                  cx="45"
-                  cy="45"
-                  r="40"
-                  fill="#48e5d0"
-                  fillOpacity=".22"
-                  stroke="currentColor"
-                />
-                {retract && (
+            {(both ? [false, true] : [retract]).map((inside) => (
+              <div key={String(inside)} className="mt-4 flex items-center gap-4 text-sm">
+                <svg
+                  role="img"
+                  aria-label={inside ? t.retractForce : t.extendForce}
+                  viewBox="0 0 90 90"
+                  width="82"
+                  height="82"
+                  className="shrink-0"
+                >
                   <circle
                     cx="45"
                     cy="45"
-                    r={(40 * recommended.rod) / recommended.bore}
+                    r="40"
+                    fill="#48e5d0"
+                    fillOpacity=".22"
                     stroke="currentColor"
-                    fill="#101619"
                   />
-                )}
-              </svg>
-              <span>
-                {directionLabel}
-                <br />A = π × {retract ? "(D² − d²)" : "D²"} / 4
-              </span>
-            </div>
+                  {inside && (
+                    <circle
+                      cx="45"
+                      cy="45"
+                      r={(40 * recommended.rod) / recommended.bore}
+                      stroke="currentColor"
+                      fill="#101619"
+                    />
+                  )}
+                </svg>
+                <span>
+                  {inside ? t.retractForce : t.extendForce}
+                  <br />A = π × {inside ? "(D² − d²)" : "D²"} / 4
+                </span>
+              </div>
+            ))}
             <ResultGrid
               items={[
                 ...(selection
@@ -607,6 +701,25 @@ export function PneumaticCylinderCalc() {
                 },
               ]}
             />
+            {pressureNote && (
+              <p role="status" className="my-3 text-sm">
+                {pressureNote}
+              </p>
+            )}
+            {selection && (
+              <button
+                type="button"
+                className="my-3 rounded-md border border-accent px-3 py-2 text-sm text-accent"
+                onClick={() => {
+                  setDiameter(String(selection.bore));
+                  setShaft(String(selection.rod));
+                  changeMode("pressure");
+                }}
+              >
+                {nl ? "Bereken druk met adviesmaat" : "Use recommended size for pressure"} Ø
+                {selection.bore}/{selection.rod}
+              </button>
+            )}
             <div className="flex flex-wrap gap-2">
               <CopyResult text={copy} />
               <CopyLink />

@@ -1,4 +1,3 @@
-import { ReverseCheck } from "@/components/toolkit/reverse-check";
 import { BendClearance } from "./bend-clearance";
 import { useEffect, useMemo, useState } from "react";
 import { useSearch } from "@/lib/reference-router";
@@ -29,6 +28,7 @@ import {
   NumInput,
   ResultGrid,
   SelectInput,
+  ValidatedNumField,
 } from "./calc-ui";
 import { BendSection, SchemaPanel } from "./schema";
 
@@ -39,9 +39,21 @@ function parseK(raw: string): number | null {
 
 export function KantenCalc() {
   const { locale } = useLocale();
-  const dashMm = (n: number | null) => locale === "en" ? dashMmNl(n).replace(",", ".") : dashMmNl(n);
+  const dashMm = (n: number | null) =>
+    locale === "en" ? dashMmNl(n).replace(",", ".") : dashMmNl(n);
   const search = useSearch({ from: "/toolkit/kanten" });
-  const [, setParams] = useBendingSearchParams();
+  const [params, setParams] = useBendingSearchParams();
+  const [mode, setMode] = useState(
+    params.get("mode") ?? (params.has("rev0") ? "thickness" : "lookup"),
+  );
+  const [available, setAvailable] = useState(params.get("rev0") ?? "");
+  const lookup = mode === "lookup";
+  const finding = mode === "thickness";
+  const length = parseBendDimension(available);
+  const lengthError =
+    length == null || length <= 0
+      ? tx(locale, "Vul een positieve beenlengte in mm in.", "Enter a positive leg length in mm.")
+      : undefined;
   const [tRaw, setTRaw] = useState(search.t ?? "2");
   const [material, setMaterial] = useState(search.material ?? "staal");
   const [kind, setKind] = useState(search.kind ?? "haaks");
@@ -53,13 +65,17 @@ export function KantenCalc() {
     "Choose steel, aluminium, stainless steel or high-strength.",
   );
   const kindError = tx(locale, "Kies haaks of scherp.", "Choose right angle or sharp.");
-  const [kRaw, setKRaw] = useState(search.k ?? String(DEFAULT_K_FACTOR).replace(".", locale === "nl" ? "," : "."));
+  const [kRaw, setKRaw] = useState(
+    search.k ?? String(DEFAULT_K_FACTOR).replace(".", locale === "nl" ? "," : "."),
+  );
 
   useEffect(() => {
     setParams(
       (previous) => {
         const next = new URLSearchParams(previous);
         for (const [key, value] of Object.entries({
+          mode: lookup && !available ? undefined : mode,
+          rev0: available || undefined,
           t: tRaw,
           material,
           kind,
@@ -73,7 +89,7 @@ export function KantenCalc() {
       { replace: true },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tRaw, material, kind, kRaw]);
+  }, [tRaw, material, kind, kRaw, mode, available]);
   const t = Number(tRaw);
   const supportedThickness =
     /^\d{1,2}(\.\d{1,2})?$/.test(tRaw) && THICKNESSES.some((value) => value === t);
@@ -86,6 +102,13 @@ export function KantenCalc() {
     supportedThickness && supportedKind && supportedMaterial
       ? lookupKanten(t, supportedMaterial, supportedKind)
       : null;
+  const matches =
+    finding && supportedMaterial && supportedKind && length != null && length > 0
+      ? THICKNESSES.flatMap((d) => {
+          const r = lookupKanten(d, supportedMaterial, supportedKind);
+          return r && r.s != null && r.w != null && r.s <= length ? [r] : [];
+        })
+      : [];
   const kFactor = parseK(kRaw);
   const ri = row?.ri ?? null;
   const bendMath = useMemo(
@@ -100,9 +123,12 @@ export function KantenCalc() {
   const materialLabelEn = MATERIALS.find((m) => m.id === material)?.labelEn ?? "";
   const kindLabel = KINDS.find((k) => k.id === kind)?.label ?? "";
   const kindLabelEn = KINDS.find((k) => k.id === kind)?.labelEn ?? "";
-  const copy = !row ? "" : locale === "nl" ? copyLine(row, bendMath) :
-    `Ri=${dashMm(row.ri)} mm, s=${dashMm(row.s)} mm (min. flange), w=${dashMm(row.w)} mm (die opening), ${dashMm(row.t)} mm ${materialLabelEn} ${kindLabelEn}` +
-    (bendMath ? `, BA=${bendMath.ba.toFixed(2)} mm, BD=${bendMath.bd.toFixed(2)} mm` : "");
+  const copy = !row
+    ? ""
+    : locale === "nl"
+      ? copyLine(row, bendMath)
+      : `Ri=${dashMm(row.ri)} mm, s=${dashMm(row.s)} mm (min. flange), w=${dashMm(row.w)} mm (die opening), ${dashMm(row.t)} mm ${materialLabelEn} ${kindLabelEn}` +
+        (bendMath ? `, BA=${bendMath.ba.toFixed(2)} mm, BD=${bendMath.bd.toFixed(2)} mm` : "");
 
   return (
     <>
@@ -115,32 +141,82 @@ export function KantenCalc() {
             "Tooling guidelines · 247TailorSteel",
           )}
         </h2>
-        <div className="mt-6 grid gap-4 sm:grid-cols-3">
-          <Field label={tx(locale, "Dikte (mm)", "Thickness (mm)")}>
-            <SelectInput
-              id="kanten-thickness"
-              value={supportedThickness ? String(t) : ""}
-              onChange={setTRaw}
-              aria-invalid={!supportedThickness || undefined}
-              aria-describedby={!supportedThickness ? "kanten-thickness-error" : undefined}
+        <fieldset className="mt-4 flex flex-wrap gap-2">
+          <legend className="sr-only">
+            {tx(locale, "Wat wil je bepalen?", "What do you need?")}
+          </legend>
+          {[
+            ["lookup", tx(locale, "Beenlengte uit dikte", "Leg length from thickness")],
+            ["thickness", tx(locale, "Plaatdikte zoeken", "Find sheet thickness")],
+          ].map(([id, label]) => (
+            <label
+              key={id}
+              className="flex items-center gap-2 cursor-pointer rounded-md border border-line-strong px-3 py-2 text-sm has-checked:border-accent has-checked:text-accent focus-within:ring-2 focus-within:ring-accent"
             >
+              <input
+                type="radio"
+                name="tooling-mode"
+                value={id}
+                checked={mode === id}
+                onChange={() => setMode(id)}
+                className="accent-accent"
+              />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+        {finding && (
+          <Note>
+            {tx(
+              locale,
+              "Meet tot de plaatrand vanaf het theoretische buitenhoekpunt. Alleen combinaties met bekende groefwijdte w en voldoende beenlengte s worden getoond. Controleer gaten, Z-buigingen en maximale zetlengte apart.",
+              "Measure from the virtual outside corner to the sheet edge. Only combinations with a known die opening w and sufficient leg length s are shown. Check holes, Z-bends and maximum bend length separately.",
+            )}
+          </Note>
+        )}
+        <div className="mt-6 grid gap-4 sm:grid-cols-3">
+          {finding ? (
+            <ValidatedNumField
+              id="kanten-available"
+              label={tx(locale, "Beschikbare beenlengte (mm)", "Available leg length (mm)")}
+              value={available}
+              onChange={setAvailable}
+              error={lengthError}
+              validateInitially={params.has("rev0")}
+            />
+          ) : lookup ? (
+            <>
+              <Field label={tx(locale, "Dikte (mm)", "Thickness (mm)")}>
+                <SelectInput
+                  id="kanten-thickness"
+                  value={supportedThickness ? String(t) : ""}
+                  onChange={setTRaw}
+                  aria-invalid={!supportedThickness || undefined}
+                  aria-describedby={!supportedThickness ? "kanten-thickness-error" : undefined}
+                >
+                  {!supportedThickness ? (
+                    <option value="" disabled>
+                      {tx(locale, "Kies een dikte", "Choose a thickness")}
+                    </option>
+                  ) : null}
+                  {THICKNESSES.map((d) => (
+                    <option key={d} value={String(d)}>
+                      {dashMm(d)}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
               {!supportedThickness ? (
-                <option value="" disabled>
-                  {tx(locale, "Kies een dikte", "Choose a thickness")}
-                </option>
+                <p id="kanten-thickness-error" className="text-sm text-muted" role="status">
+                  {thicknessError}
+                </p>
               ) : null}
-              {THICKNESSES.map((d) => (
-                <option key={d} value={String(d)}>
-                  {dashMm(d)}
-                </option>
-              ))}
-            </SelectInput>
-          </Field>
-          {!supportedThickness ? (
-            <p id="kanten-thickness-error" className="text-sm text-muted" role="status">
-              {thicknessError}
+            </>
+          ) : (
+            <p role="alert">
+              {tx(locale, "Kies een rekenrichting.", "Select a calculation mode.")}
             </p>
-          ) : null}
+          )}
           <Field label={tx(locale, "Materiaal", "Material")}>
             <SelectInput
               id="kanten-material"
@@ -191,13 +267,50 @@ export function KantenCalc() {
               {kindError}
             </p>
           ) : null}
-          {kind === "haaks" ? (
+          {lookup && kind === "haaks" ? (
             <Field label={tx(locale, "K-factor (bend allowance)", "K-factor (bend allowance)")}>
               <NumInput id="kanten-k" value={kRaw} onChange={setKRaw} />
             </Field>
           ) : null}
         </div>
-        {row ? (
+        {finding && supportedMaterial && supportedKind && !lengthError && (
+          <div className="mt-4 space-y-3">
+            <p role="status" className="text-sm">
+              {matches.length
+                ? tx(locale, "Passende plaatdiktes", "Matching sheet thicknesses") +
+                  " · " +
+                  matches.length
+                : tx(
+                    locale,
+                    "Geen combinatie met bekende groefwijdte past binnen deze beenlengte.",
+                    "No combination with a known die opening fits this leg length.",
+                  )}
+            </p>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {matches.map((r) => (
+                <li key={r.t}>
+                  <button
+                    type="button"
+                    className="w-full rounded-md border border-line-strong p-3 text-left text-sm hover:border-accent focus-visible:ring-2 focus-visible:ring-accent"
+                    onClick={() => {
+                      setTRaw(String(r.t));
+                      setMode("lookup");
+                    }}
+                  >
+                    <span className="block font-semibold text-accent">
+                      {tx(locale, "Kies", "Select")} {dashMm(r.t)} mm
+                    </span>
+                    <span className="tabular-nums">
+                      s ≥ {dashMm(r.s)} mm · w = {dashMm(r.w)} mm
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <CopyLink />
+          </div>
+        )}
+        {lookup && row ? (
           <>
             <ResultGrid
               items={
@@ -279,7 +392,7 @@ export function KantenCalc() {
               <CopyLink />
             </div>
           </>
-        ) : supportedKind && supportedMaterial ? (
+        ) : lookup && supportedKind && supportedMaterial ? (
           <p className="mt-5 text-sm text-muted" role="status">
             {tx(
               locale,
@@ -302,48 +415,27 @@ export function KantenCalc() {
             "If the part contains a sharp bend, use the sharp tables for every bend. A table row does not confirm availability or bendability of every alloy/temper at that thickness.",
           )}
         </Note>
-        <ReverseCheck
-          title={
-            locale === "nl"
-              ? "Plaatdiktes op basis van alleen beenlengte"
-              : "Sheet thicknesses by flange length only"
-          }
-          labels={[locale === "nl" ? "Beschikbare beenlengte (mm)" : "Available flange (mm)"]}
-          evaluate={([length]) =>
-            THICKNESSES.flatMap((thickness) => {
-              if (!supportedKind || !supportedMaterial) return [];
-              const min = lookupKanten(thickness, supportedMaterial, supportedKind)?.s;
-              return min != null && min <= length
-                ? [
-                    "t = " +
-                      thickness.toLocaleString(locale) +
-                      " mm · s ≥ " +
-                      min.toLocaleString(locale) +
-                      " mm",
-                  ]
-                : [];
-            })
-          }
-        />
       </CalcPanel>
 
-      <details className="mt-8">
-        <summary className="cursor-pointer font-display text-xl font-semibold tracking-tight text-ink">
-          {tx(
-            locale,
-            "Extra controle: gat of sleuf nabij de zetting",
-            "Additional check: hole or slot near the bend",
-          )}
-        </summary>
-        <BendClearance
-          row={row}
-          kindValid={supportedKind != null}
-          materialValid={supportedMaterial != null}
-          thicknessValid={supportedThickness}
-        />
-      </details>
+      {lookup && (
+        <details className="mt-8">
+          <summary className="cursor-pointer font-display text-xl font-semibold tracking-tight text-ink">
+            {tx(
+              locale,
+              "Extra controle: gat of sleuf nabij de zetting",
+              "Additional check: hole or slot near the bend",
+            )}
+          </summary>
+          <BendClearance
+            row={row}
+            kindValid={supportedKind != null}
+            materialValid={supportedMaterial != null}
+            thicknessValid={supportedThickness}
+          />
+        </details>
+      )}
 
-      {supportedKind && supportedMaterial ? (
+      {lookup && supportedKind && supportedMaterial ? (
         <section className="mt-12">
           <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
             {tx(locale, "Naslagtabel", "Reference table")} —{" "}
@@ -396,7 +488,7 @@ export function KantenCalc() {
         </section>
       ) : null}
 
-      {supportedThickness && supportedKind && supportedMaterial ? (
+      {lookup && supportedThickness && supportedKind && supportedMaterial ? (
         <section className="mt-12">
           <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
             {tx(locale, "Doorsnede", "Section")}

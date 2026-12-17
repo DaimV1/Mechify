@@ -122,17 +122,32 @@ export function fmtAir(n: number, digits = 2): string {
   return n.toLocaleString("nl-NL", { maximumFractionDigits: digits });
 }
 
-export function cylinderSelection(load: number, pressure: number, eta: number, retract: boolean) {
+/** Optional return load adds an independent retract requirement to extension sizing. */
+export function cylinderSelection(
+  load: number,
+  pressure: number,
+  eta: number,
+  retract: boolean,
+  returnLoad?: number,
+) {
+  if (returnLoad !== undefined && (retract || !Number.isFinite(returnLoad) || returnLoad <= 0))
+    return null;
   if (![load, pressure, eta].every((x) => Number.isFinite(x) && x > 0) || eta > 1) return null;
   for (const row of ALL_BORES) {
     for (const rod of row.rods) {
       const capacity =
         (retract ? retractForce(row.bore, rod, pressure) : extendForce(row.bore, pressure)) * eta;
+      if (returnLoad !== undefined && !(retractForce(row.bore, rod, pressure) * eta >= returnLoad))
+        continue;
       if (Number.isFinite(capacity) && capacity >= load) {
         const lower = Math.sqrt(
           (40 / Math.PI) * (load / pressure / eta) + (retract ? rod ** 2 : 0),
         );
-        return { ...row, rod, lower };
+        const returnLower =
+          returnLoad === undefined
+            ? 0
+            : Math.sqrt((40 / Math.PI) * (returnLoad / pressure / eta) + rod ** 2);
+        return { ...row, rod, lower: Math.max(lower, returnLower) };
       }
     }
   }
