@@ -180,19 +180,33 @@ export function TopicArticle() {
               )}
               {a.slug === "spiebaan-toleranties-kiezen" && (
                 <dd>
-                  <a href="https://test-katalog.ganternorm.com/pdf/ganter/en/6885-1.pdf">
-                    Ganter DIN 6885-1
+                  <a href="https://www.ganternorm.com/fileadmin/user_upload/downloads/technischer%20anhang/technical_information/6885-1.pdf">
+                    Ganter DIN 6885-1 (PDF, EN)
                   </a>
                 </dd>
               )}
               {a.slug === "lagerpassing-kiezen" && (
                 <dd>
                   <a href="https://cdn.skfmediahub.skf.com/api/public/0947488ecec83348/pdf_preview_medium/0947488ecec83348_pdf_preview_medium.pdf">
-                    SKF: bearing fits and arrangements
+                    {tx(locale, "SKF-lagerpassingen", "SKF bearing fits")} (PDF, EN)
                   </a>
                 </dd>
               )}
             </div>
+            {a.standards && (
+              <div>
+                <dt>{tx(locale, "Normcatalogus", "Standards catalogue")}</dt>
+                {a.standards.map((standard) => (
+                  <dd key={standard.url}>
+                    <a className="text-accent underline underline-offset-2" href={standard.url}>
+                      {standard.label}
+                    </a>
+                    {" · "}
+                    {standard[locale]}
+                  </dd>
+                ))}
+              </div>
+            )}
           </dl>
         </header>
         <div className="article-layout">

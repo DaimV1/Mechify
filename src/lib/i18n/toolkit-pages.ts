@@ -211,23 +211,23 @@ const pages = {
       title: "Algemene toleranties.",
       accent: "toleranties.",
       crumb: "Algemene toleranties",
-      lede: "Titelblok-default als een maat geen vakje heeft. Geen passing (dat is ISO 286). ISO 2768-mK is de klassieke aanduiding (deel 1 nog geldig; deel 2 ingetrokken in 2021, opvolger ISO 22081) — bruikbaar om bestaande tekeningen te lezen; controleer voor een NIEUWE tekening zelf de actuele status van deel 1 en overweeg ISO 22081 voor de geometrische klasse.",
+      lede: "Lees de toleranties van een bestaande tekening of zoek een klasse op maximale lineaire afwijking. De tabellen volgen de ingetrokken edities ISO 2768-1:1989 en ISO 2768-2:1989. Voor nieuwe specificaties zijn ISO 2768:2026 en ISO 22081:2021 de opvolgers.",
       faq: [
         {
           q: "Wat betekent ISO 2768-mK?",
-          a: "m is de middelste lineaire klasse (2768-1), K de middelste vormklasse (2768-2, ingetrokken in 2021 — zie de volgende vraag). Voor het LEZEN van een bestaande tekening met mK in het titelblok: gebruik de tabellen hieronder. Voor een NIEUWE tekening: controleer eerst de actuele status van 2768-1 en overweeg ISO 22081 voor de geometrische klasse in plaats van klakkeloos mK over te nemen.",
+          a: "Op een tekening volgens de edities uit 1989 duidt m de middelste klasse voor lineaire en hoekmaten aan en K de middelste geometrische klasse. Controleer welke normen en edities de tekening voorschrijft.",
         },
         {
           q: "Wanneer zet ik de afwijking naast de maat?",
-          a: "Onder 0,5 mm heeft de norm geen rij. De afwijking moet dan naast de nominale maat staan. Hetzelfde als een cel in de tabel leeg is (—).",
+          a: "Onder 0,5 mm of bij een lege cel (—) geeft tabel 1 geen algemene afwijking. Specificeer dan de lineaire tolerantie bij de maat.",
         },
         {
           q: "Is dit een passing?",
-          a: "Nee. Passingen (H7/g6, speling, overmaat) staan onder ISO 286. ISO 2768 is de default als er geen vakje om de maat staat.",
+          a: "Nee. Passingen zoals H7/g6 vallen onder ISO 286. Algemene toleranties gelden alleen als ze zijn voorgeschreven en de maat geen eigen tolerantie heeft.",
         },
         {
           q: "2768-2 is ingetrokken. Waarom H/K/L?",
-          a: "Deel 2 is in 2021 ingetrokken; opvolger ISO 22081. De H/K/L-tabellen hier zijn nuttig om een BESTAANDE tekening met mK te interpreteren — dat is niet hetzelfde als zeggen dat de opvolgersnorm automatisch dezelfde H/K/L-indeling overneemt. Specificeer een NIEUWE tekening volgens ISO 22081 (en controleer zelf de actuele status van deel 1), niet door het oude schema te kopiëren. Geen vervanging van een getolereerde maat in een vakje.",
+          a: "De klassen H, K en L blijven relevant voor tekeningen die ISO 2768-2:1989 voorschrijven. Neem ze niet automatisch over in specificaties volgens ISO 22081:2021.",
         },
       ],
     },
@@ -235,23 +235,23 @@ const pages = {
       title: "General tolerances.",
       accent: "tolerances.",
       crumb: "General tolerances",
-      lede: "Title-block default when a dimension has no box. Not a fit (that is ISO 286). ISO 2768-mK is the classic designation (part 1 still current; part 2 withdrawn in 2021, successor ISO 22081) — useful for reading existing drawings; for a NEW drawing check the current status of part 1 yourself and consider ISO 22081 for the geometrical class.",
+      lede: "Read tolerances on an existing drawing or find a class by maximum linear deviation. The tables use the withdrawn editions ISO 2768-1:1989 and ISO 2768-2:1989. Their successors are ISO 2768:2026 and ISO 22081:2021.",
       faq: [
         {
           q: "What does ISO 2768-mK mean?",
-          a: "m is the medium linear class (2768-1), K the medium geometrical class (2768-2, withdrawn in 2021 — see the next question). For READING an existing drawing with mK in the title block: use the tables below. For a NEW drawing: check the current status of 2768-1 first and consider ISO 22081 for the geometrical class rather than copying mK by default.",
+          a: "On a drawing using the 1989 editions, m denotes the medium class for linear and angular dimensions and K the medium geometrical class. Check the standards and editions specified on the drawing.",
         },
         {
           q: "When do I put the deviation next to the dimension?",
-          a: "Below 0.5 mm the standard has no row. The deviation then sits next to the nominal size. Same if a table cell is empty (—).",
+          a: "Below 0.5 mm or for a blank cell (—), Table 1 gives no general deviation. Specify the linear tolerance at the dimension.",
         },
         {
           q: "Is this a fit?",
-          a: "No. Fits (H7/g6, clearance, interference) are ISO 286. ISO 2768 is the default when there is no box around the dimension.",
+          a: "No. Fits such as H7/g6 are covered by ISO 286. General tolerances apply only when specified and where the dimension has no individual tolerance.",
         },
         {
           q: "2768-2 is withdrawn. Why H/K/L?",
-          a: "Part 2 was withdrawn in 2021; successor ISO 22081. The H/K/L tables here are useful for interpreting an EXISTING drawing that specifies mK — that is not the same as the successor standard automatically carrying over the same H/K/L scheme. Specify a NEW drawing per ISO 22081 (and check the current status of part 1 yourself), not by copying the old scheme. It does not replace a boxed, individually tolerated dimension.",
+          a: "Classes H, K and L still apply to drawings specifying ISO 2768-2:1989. Do not automatically carry them over into specifications under ISO 22081:2021.",
         },
       ],
     },
@@ -261,7 +261,7 @@ const pages = {
       title: "Spiebaan-toleranties (DIN 6885).",
       accent: "(DIN 6885).",
       crumb: "Spiebaan-toleranties",
-      lede: "Parallelspieën en spiebanen volgens DIN 6885-1 (hoge vorm). Vul de as-Ø in; de tabel markeert de bijbehorende rij.",
+      lede: "Zoek de spiemaat en beide groefdieptes op via de asdiameter, of bepaal het asbereik bij een bekende spiemaat volgens DIN 6885-1 (hoge vorm).",
       faq: [
         {
           q: "Wat is t1 en t2 bij DIN 6885?",
@@ -277,7 +277,7 @@ const pages = {
         },
         {
           q: "Wat is het verschil tussen DIN 6885-1 en 6885-2?",
-          a: "DIN 6885-1 is de hoge vorm. DIN 6885-2 is de lage vorm, met een andere radiale positie van de spie.",
+          a: "DIN 6885-1 beschrijft de hoge vorm. DIN 6885-2 beschrijft de hoge vorm voor gereedschapsmachines. De lage vorm valt onder DIN 6885-3.",
         },
       ],
     },
@@ -285,7 +285,7 @@ const pages = {
       title: "Keyway tolerances (DIN 6885).",
       accent: "(DIN 6885).",
       crumb: "Keyway tolerances",
-      lede: "Parallel keys and keyways per DIN 6885-1 (high type). Enter shaft Ø; the table highlights the matching row.",
+      lede: "Find the key size and both groove depths from the shaft diameter, or look up the shaft range for a given key size under DIN 6885-1 (deep pattern).",
       faq: [
         {
           q: "What are t1 and t2 in DIN 6885?",
@@ -301,7 +301,7 @@ const pages = {
         },
         {
           q: "Difference between DIN 6885-1 and 6885-2?",
-          a: "DIN 6885-1 is the high type. DIN 6885-2 is the low type, with a different radial key position.",
+          a: "DIN 6885-1 covers the deep pattern. DIN 6885-2 covers the deep pattern for machine tools. DIN 6885-3 covers the shallow pattern.",
         },
       ],
     },

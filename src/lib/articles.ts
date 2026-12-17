@@ -18,6 +18,14 @@ export const CATEGORY_LABELS: Record<string, Record<"nl" | "en", string>> = {
   "CAD-workflows": { nl: "CAD-workflows", en: "CAD workflows" },
 };
 
+// Catalogue links identify editions and scope. They do not certify the calculator data.
+const holeAndShaftLimits = {
+  label: "ISO 286-2:2010",
+  url: "https://www.iso.org/standard/54915.html",
+  nl: "Grensafwijkingen voor gaten en assen",
+  en: "Limit deviations for holes and shafts",
+};
+
 export const articles = [
   {
     reviewedDate: ARTICLE_REVIEWED_DATE,
@@ -412,6 +420,15 @@ export const articles = [
     reviewedDate: { nl: "23 sept 2026", en: "23 Sept 2026" },
     reviewedDateIso: "2026-09-23",
     slug: "spiebaan-toleranties-kiezen",
+    standards: [
+      {
+        label: "DIN 6885-1:2021-11",
+        url: "https://www.dinmedia.de/en/standard/din-6885-1/346315269",
+        nl: "Hoge spieën en spiebanen",
+        en: "Deep-pattern parallel keys and keyways",
+      },
+      holeAndShaftLimits,
+    ],
     basis: {
       nl: "Spiebaanmaten uit DIN 6885-1 (b/h/t1/t2 per asdiameter) en breedtetoleranties uit ISO 286-2, norm. Alleen parallelle spiebanen tot Ø110 mm — geen sterkteberekening van de verbinding, geen spanningsconcentratie in de hoeken.",
       en: "Keyway dimensions from DIN 6885-1 (b/h/t1/t2 per shaft diameter) and width tolerances from ISO 286-2, standard. Parallel keyways only, up to Ø110 mm — no strength calculation of the joint, no stress concentration at the corners.",
@@ -469,6 +486,7 @@ export const articles = [
     reviewedDate: { nl: "23 sept 2026", en: "23 Sept 2026" },
     reviewedDateIso: "2026-09-23",
     slug: "lagerpassing-kiezen",
+    standards: [holeAndShaftLimits],
     basis: {
       nl: "Selectieprincipes voor lagerpassingen; de tool gebruikt voorlopige vuistregels, geen volledige fabrikantentabel. Kies de definitieve passing op ringbelasting, lagertype, temperatuur en de fabrikantdocumentatie.",
       en: "Bearing-fit selection principles; the tool uses preliminary heuristics, not a complete manufacturer table. Select the final fit using ring loading, bearing type, temperature and manufacturer documentation.",
@@ -583,6 +601,20 @@ export const articles = [
     reviewedDate: { nl: "23 sept 2026", en: "23 Sept 2026" },
     reviewedDateIso: "2026-09-23",
     slug: "lagerlevensduur-berekenen",
+    standards: [
+      {
+        label: "ISO 281:2007",
+        url: "https://www.iso.org/standard/38102.html",
+        nl: "Dynamisch draaggetal en levensduur",
+        en: "Dynamic load ratings and rating life",
+      },
+      {
+        label: "ISO 76:2006",
+        url: "https://www.iso.org/standard/38101.html",
+        nl: "Statisch draaggetal",
+        en: "Static load ratings",
+      },
+    ],
     basis: {
       nl: "ISO 281 — basis dynamische kentallevensduur L10/L10h en de a1-betrouwbaarheidsfactor, norm. Neemt draaggetal C en equivalente belasting P als gegeven aan; geen a_ISO-smerings-/verontreinigingsfactor en geen X/Y-belastingsomrekening.",
       en: "ISO 281 — basic dynamic rating life L10/L10h and the a1 reliability factor, standard. Takes the dynamic load rating C and equivalent load P as given; no a_ISO lubrication/contamination factor and no X/Y load conversion.",
@@ -752,6 +784,14 @@ export const articles = [
   },
   {
     slug: "o-ringgroef-ontwerpen",
+    standards: [
+      {
+        label: "ISO 3601-2:2025",
+        url: "https://www.iso.org/standard/85921.html",
+        nl: "Groefmaten voor algemene toepassingen",
+        en: "Housing dimensions for general applications",
+      },
+    ],
     reviewedDate: { nl: "23 sept 2026", en: "23 Sept 2026" },
     reviewedDateIso: "2026-09-23",
     basis: {
@@ -812,11 +852,37 @@ export const articles = [
   },
   {
     slug: "algemene-toleranties-iso-2768",
-    reviewedDate: { nl: "23 sept 2026", en: "23 Sept 2026" },
-    reviewedDateIso: "2026-09-23",
+    standards: [
+      {
+        label: "ISO 2768-1:1989",
+        url: "https://www.iso.org/standard/7748.html",
+        nl: "Lineaire en hoekmaten (ingetrokken)",
+        en: "Linear and angular dimensions (withdrawn)",
+      },
+      {
+        label: "ISO 2768-2:1989",
+        url: "https://www.iso.org/standard/7749.html",
+        nl: "Geometrische toleranties (ingetrokken)",
+        en: "Geometrical tolerances (withdrawn)",
+      },
+      {
+        label: "ISO 2768:2026",
+        url: "https://www.iso.org/standard/85741.html",
+        nl: "Lineaire en hoekmaten",
+        en: "Linear and angular sizes",
+      },
+      {
+        label: "ISO 22081:2021",
+        url: "https://www.iso.org/standard/72514.html",
+        nl: "Algemene geometrische specificaties en maatspecificaties",
+        en: "General geometrical and size specifications",
+      },
+    ],
+    reviewedDate: { nl: "17 dec 2026", en: "17 Dec 2026" },
+    reviewedDateIso: "2026-12-17",
     basis: {
-      nl: "ISO 2768-1 (lineaire/hoekmaten, klassen f/m/c/v) en ISO 2768-2:1989 (geometrische toleranties, klassen H/K/L; ingetrokken, alleen voor bestaande verwijzingen). ISO 22081:2021 biedt het huidige kader, geen directe tabelvervanging. Tabelwaarden getranscribeerd van veelgebruikte publieke samenvattingen — verifieer tegen de originele norm voor contractueel bindende tekeningen.",
-      en: "ISO 2768-1 (linear/angular dimensions, classes f/m/c/v) and ISO 2768-2:1989 (geometric tolerances, classes H/K/L; withdrawn, for legacy references only). ISO 22081:2021 provides the current framework, not a direct table replacement. Table values transcribed from widely used public summaries — verify against the original standard for contractually binding drawings.",
+      nl: "De voorbeelden en de tool gebruiken de ingetrokken edities ISO 2768-1:1989 en ISO 2768-2:1989. Controleer welke editie de tekening voorschrijft. De tabelwaarden zijn afkomstig uit openbare samenvattingen en zijn niet getoetst aan ISO 2768:2026.",
+      en: "The examples and tool use the withdrawn editions ISO 2768-1:1989 and ISO 2768-2:1989. Check which edition the drawing specifies. The table values come from public summaries and have not been verified against ISO 2768:2026.",
     },
     category: "Toleranties & assemblage",
     title: {
@@ -824,14 +890,14 @@ export const articles = [
       en: "One tolerance class instead of a hundred individual dimensions.",
     },
     intro: {
-      nl: "Een aangegeven ISO 2768-1-klasse geldt voor toepasselijke maten zonder individuele tolerantie. Ken je de klasse, dan ken je de afwijking — mits je de juiste tabel gebruikt.",
-      en: "A specified ISO 2768-1 class applies to applicable dimensions without individual tolerances. Know the class, and you know the deviation — as long as you use the right table.",
+      nl: "Hoe lees je ISO 2768-mK op een bestaande tekening? Bepaal eerst welke editie geldt en kies daarna de tabel voor het juiste type maat.",
+      en: "How do you read ISO 2768-mK on an existing drawing? Identify the applicable edition first, then choose the table for the type of dimension.",
     },
     time: "5 min",
     tool: "iso-2768",
     question: {
-      nl: "Een tekening specificeert klasse m (middel) volgens ISO 2768-1, zonder individuele toleranties. Welke afwijking geldt dan voor een maat van 42 mm?",
-      en: "A drawing specifies class m (medium) per ISO 2768-1, with no individual tolerances. What deviation then applies to a 42 mm dimension?",
+      nl: "Een tekening specificeert klasse m (middel) volgens ISO 2768-1:1989, zonder individuele toleranties. Welke afwijking geldt dan voor een maat van 42 mm?",
+      en: "A drawing specifies class m (medium) per ISO 2768-1:1989, with no individual tolerances. What deviation then applies to a 42 mm dimension?",
     },
     sections: [
       [
@@ -840,8 +906,8 @@ export const articles = [
           en: "The specified class applies within its scope",
         },
         {
-          nl: "ISO 2768-1 geeft vier klassen — f (fijn), m (middel), c (grof), v (zeer grof) — elk met een tabel van toegestane afwijking per maatbereik. In plaats van elke maat afzonderlijk te tolerantiëren, verwijst de tekening één keer naar de norm en de klasse; alleen toepasselijke maten zonder individuele tolerantie vallen daaronder, niet referentiematen of theoretisch exacte maten. De ingetrokken ISO 2768-2:1989 bevat legacy-tabellen voor vorm- en plaatstoleranties (rechtheid, vlakheid, loodrechtheid, symmetrie, rondloop) met klassen H, K en L.",
-          en: "ISO 2768-1 gives four classes — f (fine), m (medium), c (coarse), v (very coarse) — each with a table of allowed deviation per size range. Instead of tolerancing every dimension individually, the drawing references the standard and the class once; only applicable dimensions without individual tolerances fall under it, excluding reference and theoretically exact dimensions. Withdrawn ISO 2768-2:1989 contains legacy tables for form and position tolerances (straightness, flatness, perpendicularity, symmetry, run-out) with classes H, K and L.",
+          nl: "ISO 2768-1:1989 geeft vier klassen — f (fijn), m (middel), c (grof), v (zeer grof) — elk met een tabel van toegestane afwijking per maatbereik. In plaats van elke maat afzonderlijk te tolerantiëren, verwijst de tekening één keer naar de norm en de klasse; alleen toepasselijke maten zonder individuele tolerantie vallen daaronder, niet referentiematen of theoretisch exacte maten. De ingetrokken ISO 2768-2:1989 bevat legacy-tabellen voor vorm- en plaatstoleranties (rechtheid, vlakheid, loodrechtheid, symmetrie, rondloop) met klassen H, K en L.",
+          en: "ISO 2768-1:1989 gives four classes — f (fine), m (medium), c (coarse), v (very coarse) — each with a table of allowed deviation per size range. Instead of tolerancing every dimension individually, the drawing references the standard and the class once; only applicable dimensions without individual tolerances fall under it, excluding reference and theoretically exact dimensions. Withdrawn ISO 2768-2:1989 contains legacy tables for form and position tolerances (straightness, flatness, perpendicularity, symmetry, run-out) with classes H, K and L.",
         },
       ],
       [
@@ -861,15 +927,18 @@ export const articles = [
       [
         { nl: "Aannames en toepassingsgrenzen", en: "Assumptions and applicability limits" },
         {
-          nl: "De tabelwaarden zijn getranscribeerd van veelgebruikte, publiek gepubliceerde samenvattingen van ISO 2768-1/-2. Voor contractueel bindende tekeningen: verifieer tegen de aangegeven normeditie. ISO 2768-2:1989 is ingetrokken; gebruik deze tabellen alleen voor bestaande tekeningen die er expliciet naar verwijzen. ISO 22081:2021 geeft het huidige kader voor algemene geometrische specificaties en vereist bewuste specificatiekeuzes, geen automatische vervanging van H/K/L-tabellen. De lineaire tabellen beginnen pas bij 0,5 mm; kleinere maten vallen buiten de scope van deze klasse-indeling.",
-          en: "The table values are transcribed from widely used, publicly published summaries of ISO 2768-1/-2. For contractually binding drawings, verify against the specified standard edition. ISO 2768-2:1989 is withdrawn; use these tables only for legacy drawings explicitly referencing it. ISO 22081:2021 provides the current framework for general geometrical specifications and requires deliberate specification choices, not automatic replacement of H/K/L tables. The linear tables only start at 0.5 mm; smaller dimensions fall outside the scope of this class system.",
+          nl: "Gebruik deze tabellen alleen als de edities uit 1989 van toepassing zijn. De lineaire tabel begint bij 0,5 mm. ISO 2768:2026 vervangt ISO 2768-1:1989 voor lineaire en hoekmaten. ISO 22081:2021 biedt een kader voor algemene geometrische specificaties. Je kunt H, K en L daar niet rechtstreeks naar omzetten. Controleer de oorspronkelijke norm voordat je een maat vrijgeeft.",
+          en: "Use these tables only where the 1989 editions apply. The linear table starts at 0.5 mm. ISO 2768:2026 replaces ISO 2768-1:1989 for linear and angular sizes. ISO 22081:2021 provides a framework for general geometrical specifications. There is no direct conversion of H, K and L. Check the original standard before releasing a dimension.",
         },
       ],
     ],
   },
   {
     slug: "randen-en-flenzen-in-plaatwerk",
-    source: ["247TailorSteel (NL)", "https://247tailorsteel.com/nl/aanleverspecificaties/richtlijnen-voor-kanten"],
+    source: [
+      "247TailorSteel (NL)",
+      "https://247tailorsteel.com/nl/aanleverspecificaties/richtlijnen-voor-kanten",
+    ],
     reviewedDate: { nl: "24 sept 2026", en: "24 Sept 2026" },
     reviewedDateIso: "2026-09-24",
     basis: {
@@ -927,6 +996,14 @@ export const articles = [
   },
   {
     slug: "bevestigingsmateriaal-kiezen",
+    standards: [
+      {
+        label: "ISO 273:1979",
+        url: "https://www.iso.org/standard/4183.html",
+        nl: "Doorlaatgaten voor bouten en schroeven",
+        en: "Clearance holes for bolts and screws",
+      },
+    ],
     reviewedDate: { nl: "24 sept 2026", en: "24 Sept 2026" },
     reviewedDateIso: "2026-09-24",
     basis: {
@@ -1110,6 +1187,15 @@ export const articles = [
   },
   {
     slug: "h7g6-passing-verandert-met-de-diameter",
+    standards: [
+      {
+        label: "ISO 286-1:2010",
+        url: "https://www.iso.org/standard/45975.html",
+        nl: "Tolerantiestelsel en passingen",
+        en: "Tolerance system and fits",
+      },
+      holeAndShaftLimits,
+    ],
     reviewedDate: { nl: "24 sept 2026", en: "24 Sept 2026" },
     reviewedDateIso: "2026-09-24",
     basis: {

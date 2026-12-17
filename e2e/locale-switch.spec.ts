@@ -12,11 +12,18 @@ test.describe("Locale switch", () => {
 
   test("iso-2768: locale switch also translates the provenance badge", async ({ page }) => {
     await page.goto("/tools/iso-2768", { waitUntil: "networkidle" });
-    await expect(page.getByText("NORM IN HERZIENING")).toBeVisible();
+    const nl = page.getByText("VERVALLEN / VEROUDERDE NORM", { exact: true });
+    const en = page.getByText("LEGACY / WITHDRAWN STANDARD", { exact: true });
+    // Both dimensional and geometrical tables are the withdrawn 1989 editions.
+    await expect(nl).toHaveCount(2);
+    await expect(nl.first()).toBeVisible();
+    await expect(nl.last()).toBeVisible();
 
     await page.selectOption('select[aria-label="Taal rekenhulp"]', "en");
-    await expect(page.getByText("STANDARD UNDER REVISION")).toBeVisible();
-    await expect(page.getByText("NORM IN HERZIENING")).toHaveCount(0);
+    await expect(en).toHaveCount(2);
+    await expect(en.first()).toBeVisible();
+    await expect(en.last()).toBeVisible();
+    await expect(nl).toHaveCount(0);
   });
 
   test("English locale survives client-side navigation to the toolkit", async ({ page }) => {

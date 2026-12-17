@@ -1,5 +1,5 @@
 import { numberFor } from "@/lib/i18n/number";
-import { ReverseCheck } from "@/components/toolkit/reverse-check";
+import { parseQty } from "@/lib/toolkit/units";
 import { BearingFitChart, SchemaPanel } from "@/components/toolkit/schema";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -31,6 +31,7 @@ import {
   SelectInput,
   SourceBadge,
   WholeMmInput,
+  ValidatedNumField,
 } from "@/components/calculators/calc-ui";
 import { SourceMetaBadge } from "@/components/calculators/source-meta";
 import { metaCopyLine, type EngineeringSourceMeta } from "@/lib/engineering-meta";
@@ -42,8 +43,8 @@ const BEARING_META: EngineeringSourceMeta = {
   status: "vendor-current",
   checkedDate: "2026-09-17",
   validityRange: {
-    nl: "Groefkogellagers, cilindrische boring, Ø ≤ 50 mm",
-    en: "Deep-groove ball bearings, cylindrical bore, Ø ≤ 50 mm",
+    nl: "Groefkogellagers, cilindrische boring, 0 < d < D ≤ 50 mm",
+    en: "Deep-groove ball bearings, cylindrical bore, 0 < d < D ≤ 50 mm",
   },
   assumptions: {
     nl: "Roterende binnenring / stilstaande buitenring met puntbelasting. Houdt geen rekening met asmateriaal, warmteontwikkeling of een meeroterende buitenring — raadpleeg de volledige selectietabel van de lagerfabrikant voor die gevallen.",
@@ -55,10 +56,11 @@ const T = {
   nl: {
     heading: "Lagerpassing bij as-Ø en lager-buitendiameter",
     intro:
-      "Groefkogellagers, cilindrische boring, tot Ø50 mm. As-Ø en lager-buitendiameter D zijn twee verschillende maten — zoek D op in de lagercatalogus (bijv. 6204: d=20 mm, D=47 mm).",
+      "Groefkogellagers met cilindrische boring en vaste belastingsrichting. De binnenring draait, de buitenring staat stil. Vul de nominale catalogusmaten in hele mm in (0 < d < D ≤ 50 mm).",
     diameter: "As-Ø / lagerboring d (mm)",
     housingDiameter: "Lager-buitendiameter D (mm)",
-    housingDiameterHint: "Niet de as-Ø — de buitendiameter van het gekozen lager (lagercatalogus).",
+    housingDiameterHint:
+      "Bijvoorbeeld 6204 met d = 20 mm en D = 47 mm. Gebruik voor de belasting de verhouding van de equivalente dynamische belasting P tot het dynamische draaggetal C.",
     load: "Belasting",
     loadPlaceholder: "Kies een belastingsklasse",
     loadError: "Kies een belastingsklasse uit de lijst om de lagerpassingen te bepalen.",
@@ -68,9 +70,10 @@ const T = {
     fillDiameter: "Vul een as-Ø en lager-buitendiameter D in.",
     shaftEmpty: "Vul een as-Ø in hele mm in.",
     shaftInvalid: "Vul een geldige as-Ø in hele mm in.",
-    noData: (d: number) => `Geen gegevens voor Ø${d} mm — het bereik is 0 t/m 50 mm.`,
+    noData: (d: number) =>
+      `Geen gegevens voor Ø${d} mm — deze klasse is alleen beschikbaar boven 3 t/m 50 mm.`,
     noDataHousing: (D: number) =>
-      `Geen behuizingsgegevens voor D=${D} mm — het bereik is 0 t/m 50 mm. Vul de werkelijke lager-buitendiameter in.`,
+      `Geen behuizingsgegevens voor D=${D} mm — controleer de klasse en het bereik tot 50 mm. Vul de werkelijke lager-buitendiameter in.`,
     shaft: "As",
     housing: "Behuizing (D)",
     guideTitle: "Selectiegids (vereenvoudigd)",
@@ -95,7 +98,7 @@ const T = {
       housingAbs: string,
     ) =>
       [
-        `As Ø${d} mm, lager-buitendiameter D=${housingD} mm, ${load} belasting, ${side} zijde`,
+        `As Ø${d} mm, lager-buitendiameter D=${housingD} mm, ${load}, ${side}`,
         `As: ${shaftClass} → ${shaftRange} mm (absoluut: ${shaftAbs} mm)`,
         `Behuizing (D=${housingD} mm): ${housingClass} → ${housingRange} mm (absoluut: ${housingAbs} mm)`,
       ].join("\n"),
@@ -103,11 +106,11 @@ const T = {
   en: {
     heading: "Bearing fit at shaft Ø and bearing outside diameter",
     intro:
-      "Deep groove ball bearings, cylindrical bore, up to Ø50 mm. Shaft Ø and bearing outside diameter D are two different dimensions — look up D in the bearing catalog (e.g. 6204: d=20 mm, D=47 mm).",
+      "Deep-groove ball bearings with a cylindrical bore and fixed load direction. The inner ring rotates and the outer ring is stationary. Enter nominal catalogue dimensions in whole mm (0 < d < D ≤ 50 mm).",
     diameter: "Shaft Ø / bearing bore d (mm)",
     housingDiameter: "Bearing outside diameter D (mm)",
     housingDiameterHint:
-      "Not the shaft Ø — the outside diameter of the selected bearing (bearing catalog).",
+      "For example, a 6204 has d = 20 mm and D = 47 mm. Select the load class using the ratio of equivalent dynamic load P to dynamic load rating C.",
     load: "Load",
     loadPlaceholder: "Choose a load class",
     loadError: "Choose a load class from the list to determine the bearing fits.",
@@ -117,9 +120,10 @@ const T = {
     fillDiameter: "Enter a shaft Ø and a bearing outside diameter D.",
     shaftEmpty: "Enter a shaft Ø in whole mm.",
     shaftInvalid: "Enter a valid shaft Ø in whole mm.",
-    noData: (d: number) => `No data for Ø${d} mm — the range is 0 to 50 mm.`,
+    noData: (d: number) =>
+      `No data for Ø${d} mm — this class is available only above 3 mm and up to 50 mm.`,
     noDataHousing: (D: number) =>
-      `No housing data for D=${D} mm — the range is 0 to 50 mm. Enter the bearing's actual outside diameter.`,
+      `No housing data for D=${D} mm — check the class and the range up to 50 mm. Enter the bearing's actual outside diameter.`,
     shaft: "Shaft",
     housing: "Housing (D)",
     guideTitle: "Selection guide (simplified)",
@@ -144,7 +148,7 @@ const T = {
       housingAbs: string,
     ) =>
       [
-        `Shaft Ø${d} mm, bearing outside diameter D=${housingD} mm, ${load} load, ${side} side`,
+        `Shaft Ø${d} mm, bearing outside diameter D=${housingD} mm, ${load}, ${side}`,
         `Shaft: ${shaftClass} → ${shaftRange} mm (absolute: ${shaftAbs} mm)`,
         `Housing (D=${housingD} mm): ${housingClass} → ${housingRange} mm (absolute: ${housingAbs} mm)`,
       ].join("\n"),
@@ -164,6 +168,15 @@ export function BearingFitsCalc() {
   const [load, setLoad] = useState<LoadClass>((search.get("load") as LoadClass) ?? "normaal");
   const [side, setSide] = useState<BearingSide>((search.get("side") as BearingSide) ?? "vast");
 
+  const tr = (nl: string, en: string) => (locale === "nl" ? nl : en);
+  const [mode, setMode] = useState(
+    search.get("mode") ?? (search.has("rev0") || search.has("rev1") ? "check" : "select"),
+  );
+  const checking = mode === "check";
+  const [measured, setMeasured] = useState(() => [
+    search.get("rev0") ?? "",
+    search.get("rev1") ?? "",
+  ]);
   useEffect(() => {
     const next = new URLSearchParams(search);
     next.set("d", diameter);
@@ -171,9 +184,15 @@ export function BearingFitsCalc() {
     else next.delete("D");
     next.set("load", load);
     next.set("side", side);
+    if (mode === "select" && !measured.some(Boolean)) next.delete("mode");
+    else next.set("mode", mode);
+    measured.forEach((v, i) => {
+      if (v) next.set("rev" + i, v);
+      else next.delete("rev" + i);
+    });
     navigate({ search: `?${next}`, hash: location.hash }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [diameter, housingDiameter, load, side]);
+  }, [diameter, housingDiameter, load, side, mode, measured]);
 
   function onDia(v: string) {
     setDiameter(v);
@@ -194,7 +213,7 @@ export function BearingFitsCalc() {
   const housingClass =
     selectedLoad && selectedSide ? housingClassFor(selectedLoad, selectedSide) : null;
   const shaftFit = shaftClass && Number.isFinite(d) ? shaftFitAt(d, shaftClass) : null;
-  const housingFit = housingClass && Number.isFinite(D) ? housingFitAt(D, housingClass) : null;
+  const housingFit = housingClass && D > 0 && D <= 50 ? housingFitAt(D, housingClass) : null;
   const shaftError =
     parsed.status === "empty"
       ? diameter.trim() === ""
@@ -210,6 +229,55 @@ export function BearingFitsCalc() {
   const sideLabel = (s: { label: string; labelEn: string }) =>
     locale === "nl" ? s.label : s.labelEn;
 
+  const pairError =
+    D <= d
+      ? tr(
+          "De lager-buitendiameter D moet groter zijn dan de boring d. Losse tabelwaarden vormen geen geldig lagerpaar.",
+          "Bearing outside diameter D must exceed bore d. Individual table values do not form a valid bearing pair.",
+        )
+      : undefined;
+  const housingError =
+    parsedHousing.status === "empty"
+      ? housingDiameter
+        ? tr("Vul D in hele mm in.", "Enter D in whole mm.")
+        : t.fillDiameter
+      : housingClass && !housingFit
+        ? t.noDataHousing(D)
+        : pairError;
+  const validPair = (checking || mode === "select") && shaftFit && housingFit && !housingError;
+  const measurementLabels = [
+    tr("Gemeten as-Ø (mm)", "Measured shaft Ø (mm)"),
+    tr("Gemeten huisboring (mm)", "Measured housing bore (mm)"),
+  ];
+  const values = measured.map(parseQty);
+  const scope = tr(
+    "Alleen de gemeten diameters worden getoetst aan het gekozen advies. Controleer ook de lagercatalogus, meetonzekerheid, vorm en montagemethode.",
+    "Only measured diameters are checked against the selected guidance. Verify the bearing catalogue, measurement uncertainty, form and mounting method separately.",
+  );
+  const checks =
+    checking &&
+    validPair &&
+    shaftLimits &&
+    housingLimits &&
+    values.every((v): v is number => v !== null && v > 0)
+      ? [shaftLimits, housingLimits].map(({ min, max }, i) => {
+          const within = values[i] >= min && values[i] <= max;
+          const reading = String(values[i]);
+          return {
+            label: [t.shaft, t.housing][i] + " · " + [shaftClass, housingClass][i],
+            range:
+              numberFor(locale, fmtAbsolute, min) +
+              " … " +
+              numberFor(locale, fmtAbsolute, max) +
+              " mm",
+            measurement: (locale === "nl" ? reading.replace(".", ",") : reading) + " mm",
+            status: within
+              ? tr("Binnen grenzen", "Within limits")
+              : tr("Buiten grenzen", "Outside limits"),
+            within,
+          };
+        })
+      : null;
   const copy = useMemo(() => {
     if (!shaftClass || !housingClass || !shaftFit || !housingFit || !shaftLimits || !housingLimits)
       return "";
@@ -222,9 +290,9 @@ export function BearingFitsCalc() {
         loadObj ? loadLabel(loadObj) : load,
         sideObj ? sideLabel(sideObj) : side,
         shaftClass,
-        (locale === "en" ? shaftFit.range.replaceAll(",", ".") : shaftFit.range),
+        locale === "en" ? shaftFit.range.replaceAll(",", ".") : shaftFit.range,
         housingClass,
-        (locale === "en" ? housingFit.range.replaceAll(",", ".") : housingFit.range),
+        locale === "en" ? housingFit.range.replaceAll(",", ".") : housingFit.range,
         `${numberFor(locale, fmtAbsolute, shaftLimits.min)} / ${numberFor(locale, fmtAbsolute, shaftLimits.max)}`,
         `${numberFor(locale, fmtAbsolute, housingLimits.min)} / ${numberFor(locale, fmtAbsolute, housingLimits.max)}`,
       ),
@@ -252,6 +320,22 @@ export function BearingFitsCalc() {
         <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink">
           {t.heading}
         </h2>
+        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={tr("Taak", "Task")}>
+          {Object.entries({
+            select: tr("Passingen bepalen", "Select fits"),
+            check: tr("Zittingen controleren", "Check seats"),
+          }).map(([id, label]) => (
+            <button
+              type="button"
+              className="rounded-md border border-border-strong px-3 py-2 text-sm aria-pressed:border-accent aria-pressed:text-accent"
+              key={id}
+              aria-pressed={mode === id}
+              onClick={() => setMode(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <Note>{t.intro}</Note>
         <div className="mt-6 grid gap-4 sm:grid-cols-4">
           <Field label={t.diameter}>
@@ -268,6 +352,8 @@ export function BearingFitsCalc() {
               id="bearing-housing-diameter"
               value={housingDiameter}
               onChange={setHousingDiameter}
+              aria-invalid={Boolean(housingError && housingDiameter) || undefined}
+              aria-describedby={housingError ? "bearing-housing-error" : undefined}
             />
           </Field>
           <Field label={t.load}>
@@ -328,19 +414,68 @@ export function BearingFitsCalc() {
           </p>
         )}
 
-        {!validLoad || !validSide || shaftError ? null : parsedHousing.status === "empty" ? (
-          <p className="mt-5 text-sm text-muted" role="status">
-            {t.fillDiameter}
+        {housingError && (
+          <p id="bearing-housing-error" className="mt-5 text-sm text-muted" role="status">
+            {housingError}
           </p>
-        ) : !shaftFit ? (
-          <p className="mt-5 text-sm text-muted" role="status">
-            {t.noData(d)}
-          </p>
-        ) : !housingFit ? (
-          <p className="mt-5 text-sm text-muted" role="status">
-            {t.noDataHousing(D)}
-          </p>
-        ) : (
+        )}
+        {checking ? (
+          <>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {measured.map((v, i) => (
+                <ValidatedNumField
+                  key={i}
+                  id={i === 0 ? "bearing-shaft-reading" : "bearing-housing-reading"}
+                  label={measurementLabels[i]}
+                  value={v}
+                  onChange={(v) => setMeasured((prev) => prev.map((old, j) => (j === i ? v : old)))}
+                  validationVisible={v !== ""}
+                  error={
+                    (values[i] ?? 0) > 0
+                      ? undefined
+                      : tr("Vul een positieve diameter in.", "Enter a positive diameter.")
+                  }
+                />
+              ))}
+            </div>
+            <Note>{scope}</Note>
+            <div aria-live="polite">
+              {checks ? (
+                <dl className="mt-5 grid gap-3 sm:grid-cols-2">
+                  {checks.map((r) => (
+                    <div
+                      key={r.label}
+                      className="rounded-md border border-border bg-bg p-4 text-sm"
+                    >
+                      <dt className="font-semibold">{r.label}</dt>
+                      <dd className="mt-1 font-mono">{r.range}</dd>
+                      <dd className="mt-2 break-all font-mono">{r.measurement}</dd>
+                      <dd className={r.within ? "text-ink" : "text-danger"}>{r.status}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : validPair && measured.some((v) => !v) ? (
+                <Note>
+                  {tr("Vul beide gemeten diameters in.", "Enter both measured diameters.")}
+                </Note>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {checks && (
+                <CopyResult
+                  text={[
+                    copy,
+                    ...checks.map((r) => [r.label, r.measurement, r.status].join(" · ")),
+                    scope,
+                  ].join("\n")}
+                />
+              )}
+              <CopyLink />
+            </div>
+          </>
+        ) : mode !== "select" ? (
+          <p role="alert">{tr("Kies een taak.", "Choose a task.")}</p>
+        ) : shaftFit && housingFit ? (
           <>
             <ResultGrid
               items={[
@@ -350,12 +485,15 @@ export function BearingFitsCalc() {
                       {t.shaft} — <span className="normal-case">{shaftClass}</span>
                     </>
                   ),
-                  value: `${(locale === "en" ? shaftFit.range.replaceAll(",", ".") : shaftFit.range)} mm`,
+                  value: `${locale === "en" ? shaftFit.range.replaceAll(",", ".") : shaftFit.range} mm`,
                 },
-                { label: `${t.housing} — ${housingClass}`, value: `${(locale === "en" ? housingFit.range.replaceAll(",", ".") : housingFit.range)} mm` },
+                {
+                  label: `${t.housing} — ${housingClass}`,
+                  value: `${locale === "en" ? housingFit.range.replaceAll(",", ".") : housingFit.range} mm`,
+                },
               ]}
             />
-            {shaftLimits && housingLimits ? (
+            {validPair && shaftLimits && housingLimits ? (
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <CadCallout
                   designation={`Ø${d}${shaftClass}`}
@@ -370,38 +508,12 @@ export function BearingFitsCalc() {
               </div>
             ) : null}
             <div className="flex flex-wrap gap-2">
-              <CopyResult text={copy} />
+              {validPair && <CopyResult text={copy} />}
               <CopyLink />
             </div>
           </>
-        )}
+        ) : null}
         <SourceMetaBadge meta={BEARING_META} />
-        <ReverseCheck
-          title={
-            locale === "nl"
-              ? "Gemeten zittingen toetsen aan gekozen advies"
-              : "Check measured seats against selected recommendation"
-          }
-          labels={[
-            locale === "nl" ? "As (mm)" : "Shaft (mm)",
-            locale === "nl" ? "Huis (mm)" : "Housing (mm)",
-          ]}
-          evaluate={([a, b]) => {
-            if (!shaftLimits || !housingLimits || shaftError) return [];
-            const status = (pass: boolean) =>
-              pass
-                ? locale === "nl"
-                  ? "binnen grens"
-                  : "within limits"
-                : locale === "nl"
-                  ? "buiten grens"
-                  : "outside limits";
-            return [
-              shaftClass + " · " + status(a >= shaftLimits.min && a <= shaftLimits.max),
-              housingClass + " · " + status(b >= housingLimits.min && b <= housingLimits.max),
-            ];
-          }}
-        />
       </CalcPanel>
       <SchemaPanel
         caption={
@@ -412,8 +524,8 @@ export function BearingFitsCalc() {
       >
         <BearingFitChart
           bandIndex={0}
-          shaft={validSide ? (shaftClass ?? undefined) : undefined}
-          hole={housingClass ?? undefined}
+          shaft={validPair ? (shaftClass ?? undefined) : undefined}
+          hole={validPair ? (housingClass ?? undefined) : undefined}
         />
       </SchemaPanel>
 
@@ -437,7 +549,7 @@ export function BearingFitsCalc() {
                   <th scope="row" className="normal-case">
                     {loadLabel(l)}
                   </th>
-                  <td>{Number.isFinite(d) ? shaftClassFor(l.id, d) : shaftClassFor(l.id, 20)}</td>
+                  <td>{d > 3 && d <= 50 ? shaftClassFor(l.id, d) : "—"}</td>
                   <td>{housingClassFor(l.id, "vast")}</td>
                   <td>{housingClassFor(l.id, "los")}</td>
                 </tr>
@@ -463,7 +575,11 @@ export function BearingFitsCalc() {
                       <th scope="row" className="normal-case">
                         {c}
                       </th>
-                      <td>{fit ? `${(locale === "en" ? fit.range.replaceAll(",", ".") : fit.range)} mm` : "—"}</td>
+                      <td>
+                        {fit
+                          ? `${locale === "en" ? fit.range.replaceAll(",", ".") : fit.range} mm`
+                          : "—"}
+                      </td>
                     </tr>
                   );
                 })}
@@ -480,13 +596,17 @@ export function BearingFitsCalc() {
               </thead>
               <tbody>
                 {HOUSING_BEARING_CLASSES.map((c) => {
-                  const fit = Number.isFinite(D) ? housingFitAt(D, c) : null;
+                  const fit = D > 0 && D <= 50 ? housingFitAt(D, c) : null;
                   return (
                     <tr key={c} className={c === housingClass ? "is-active" : ""}>
                       <th scope="row" className="normal-case">
                         {c}
                       </th>
-                      <td>{fit ? `${(locale === "en" ? fit.range.replaceAll(",", ".") : fit.range)} mm` : "—"}</td>
+                      <td>
+                        {fit
+                          ? `${locale === "en" ? fit.range.replaceAll(",", ".") : fit.range} mm`
+                          : "—"}
+                      </td>
                     </tr>
                   );
                 })}

@@ -17,8 +17,8 @@ const STANDARD_GROUPS = [
   {
     standard: "ISO 2768",
     note: {
-      nl: "Algemene toleranties voor lineaire en hoekmaten.",
-      en: "General tolerances for linear and angular dimensions.",
+      nl: "Ingetrokken edities ISO 2768-1:1989 en -2:1989 voor bestaande tekeningen. ISO 2768:2026 valt buiten deze tool.",
+      en: "Withdrawn ISO 2768-1:1989 and -2:1989 editions for existing drawings. This tool does not cover ISO 2768:2026.",
     },
   },
   {

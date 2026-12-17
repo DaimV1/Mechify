@@ -49,8 +49,8 @@ const FIT_META: EngineeringSourceMeta = {
     en: "Nominal Ø >0-3150 mm; c11/k6/n6/p6/s6 limited to ≤50 mm (no closed formula)",
   },
   assumptions: {
-    nl: "Alleen maatpassing — omhullende/vorm en geometrische toleranties zijn aparte controles (zie ISO 2768/ISO 1101).",
-    en: "Size fit only — envelope/form and geometric tolerances are separate checks (see ISO 2768/ISO 1101).",
+    nl: "Alleen maatpassing — omhullende/vorm en geometrische toleranties zijn aparte controles (zie ISO 22081 / ISO 1101).",
+    en: "Size fit only — envelope/form and geometric tolerances are separate checks (see ISO 22081 / ISO 1101).",
   },
   sourceUrl: "https://committee.iso.org/standard/54915.html?browse=tc",
 };

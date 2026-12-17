@@ -1,7 +1,7 @@
 import { numberFor } from "@/lib/i18n/number";
-import { ReverseCheck } from "@/components/toolkit/reverse-check";
+import { parseQty, formatQty } from "@/lib/toolkit/units";
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ANGULAR_BANDS,
   fmtAngle,
@@ -42,28 +42,21 @@ import { SourceMetaBadge } from "@/components/calculators/source-meta";
 import { metaCopyLine, type EngineeringSourceMeta } from "@/lib/engineering-meta";
 import { normalizeIso2768LegacyParams } from "@/lib/legacy-routes";
 
-/**
- * M-01 (audit, 17 sept 2026): ISO 2768-1 (dimensional, Tables 1-3) and
- * ISO 2768-2 (geometric H/K/L, Tables 4-7) are two different standards with
- * two different statuses, not one "ISO 2768". -2:1989 is withdrawn (ISO
- * points to ISO 22081:2021); -1:1989 is still published but a second
- * edition is under publication. Each section below carries its own status
- * badge so neither can be mistaken for "current, unqualified" guidance.
- */
+// Both 1989 editions are legacy references. Do not apply their tables to ISO 2768:2026.
 const DIMENSIONAL_META: EngineeringSourceMeta = {
   basisType: "standard",
   reference: "ISO 2768-1:1989",
-  status: "under-publication",
-  checkedDate: "2026-09-17",
+  status: "withdrawn-legacy",
+  checkedDate: "2026-12-17",
   validityRange: {
     nl: "Tabellen 1-3, lineaire/hoekmaten zonder individuele toleranties",
     en: "Tables 1-3, linear/angular sizes without individual tolerances",
   },
   assumptions: {
-    nl: "Een tweede editie van ISO 2768-1 is bij ISO in publicatie en zal deze editie uit 1989 naar verwachting vervangen; onderstaande waarden zijn de 1989-tekst, op het moment van schrijven nog gepubliceerd.",
-    en: "A second edition of ISO 2768-1 is under publication at ISO and is expected to replace this 1989 edition; values below are the 1989 text, still published at the time of writing.",
+    nl: "ISO 2768-1:1989 is ingetrokken en vervangen door ISO 2768:2026. Gebruik deze tabellen alleen voor tekeningen die de editie uit 1989 voorschrijven.",
+    en: "ISO 2768-1:1989 was withdrawn and replaced by ISO 2768:2026. Use these tables only for drawings specifying the 1989 edition.",
   },
-  sourceUrl: "https://www.iso.org/standard/85741.html",
+  sourceUrl: "https://www.iso.org/standard/7748.html",
 };
 
 const GEOMETRIC_META: EngineeringSourceMeta = {
@@ -84,7 +77,7 @@ const GEOMETRIC_META: EngineeringSourceMeta = {
 
 const T = {
   nl: {
-    heading: "Lineaire en hoekmaten (ISO 2768-1)",
+    heading: "Lineaire en hoekmaten (ISO 2768-1:1989 — vervallen)",
     intro:
       "Titelblok-tolerantieklasse voor maten zonder individuele toleranties. Kies de klasse en vul een maat in.",
     toleranceClass: "Tolerantieklasse",
@@ -145,7 +138,7 @@ const T = {
       `Rondloop, klasse ${cls}: totale zone ${dev} mm (geen ±, onafh. van lengte)`,
   },
   en: {
-    heading: "Linear and angular dimensions (ISO 2768-1)",
+    heading: "Linear and angular dimensions (ISO 2768-1:1989 — withdrawn)",
     intro:
       "Title-block tolerance class for dimensions without individual tolerances. Choose the class and enter a dimension.",
     toleranceClass: "Tolerance class",
@@ -208,7 +201,16 @@ const T = {
 export function Iso2768Calc() {
   const { locale } = useLocale();
   const t = T[locale];
-  const [search, setSearch] = useSearchParams();
+  const [search] = useSearchParams();
+  const navigate = useNavigate();
+  const { hash } = useLocation();
+  const tr = (nl: string, en: string) => (locale === "nl" ? nl : en);
+  const [mode, setMode] = useState(
+    search.get("mode") ?? (search.has("rev0") ? "search" : "lookup"),
+  );
+  const searching = mode === "search";
+  const lookup = mode === "lookup";
+  const [deviation, setDeviation] = useState(search.get("rev0") ?? "");
   const normalizedSearch = normalizeIso2768LegacyParams(search);
   const [linearClass, setLinearClass] = useState(normalizedSearch.get("lc") ?? "m");
   const validLinearClass: LinearClass | undefined = LINEAR_CLASSES.find(
@@ -229,11 +231,15 @@ export function Iso2768Calc() {
     next.set("leg", legLength);
     next.set("gc", geoClass);
     next.set("gl", geoLength);
-    setSearch(next, { replace: true });
+    if (lookup && !deviation) next.delete("mode");
+    else next.set("mode", mode);
+    if (deviation) next.set("rev0", deviation);
+    else next.delete("rev0");
+    navigate({ search: next.toString(), hash }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linearClass, size, legLength, geoClass, geoLength]);
+  }, [linearClass, size, legLength, geoClass, geoLength, mode, deviation]);
 
-  const parsedSize = parseNum(size);
+  const parsedSize = parseQty(size);
   const sizeError =
     parsedSize == null || parsedSize <= 0
       ? t.positiveInput
@@ -242,6 +248,34 @@ export function Iso2768Calc() {
         : undefined;
   const d = sizeError ? null : parsedSize;
   const linearRow = d != null ? lookupLinear(d) : null;
+  const deviationValue = parseQty(deviation);
+  const deviationError =
+    deviationValue === null || deviationValue < 0
+      ? tr("Vul een afwijking van 0 mm of meer in.", "Enter a deviation of 0 mm or more.")
+      : undefined;
+  const searchSizeError =
+    sizeError ??
+    (!linearRow ? tr("Tabel 1 eindigt bij 4000 mm.", "Table 1 ends at 4000 mm.") : undefined);
+  const matches =
+    searching && d !== null && linearRow && deviationValue !== null
+      ? LINEAR_CLASSES.flatMap(({ id, label, labelEn }) => {
+          const dev = linearRow[id];
+          if (dev === null || dev > deviationValue) return [];
+          const limits = formatQty(d - dev, locale) + " … " + formatQty(d + dev, locale);
+          return [
+            {
+              id,
+              text:
+                tr(label, labelEn) +
+                " · " +
+                numberFor(locale, fmtIso2768, dev) +
+                " mm · " +
+                limits +
+                " mm",
+            },
+          ];
+        })
+      : [];
   const radiusRow = d != null ? lookupRadiusChamfer(d) : null;
   const linearDev = linearRow && validLinearClass ? linearRow[validLinearClass] : null;
   const radiusDev = radiusRow && validLinearClass ? radiusRow[validLinearClass] : null;
@@ -327,53 +361,134 @@ export function Iso2768Calc() {
         <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink">
           {t.heading}
         </h2>
-        <Note>{t.intro}</Note>
-        <div className="mt-6 grid gap-4 sm:grid-cols-3">
-          <div className="flex flex-col gap-2 text-sm text-muted">
-            <label htmlFor="iso2768-linear-class">{t.toleranceClass}</label>
-            <SelectInput
-              id="iso2768-linear-class"
-              value={validLinearClass ?? "invalid"}
-              onChange={setLinearClass}
-              aria-invalid={Boolean(classError)}
-              aria-describedby={classError ? "iso2768-linear-class-error" : undefined}
+        <div role="group" aria-label={tr("Taak", "Task")} className="mt-4 flex flex-wrap gap-2">
+          {Object.entries({
+            lookup: tr("Toleranties opzoeken", "Look up tolerances"),
+            search: tr("Klasse zoeken", "Find a class"),
+          }).map(([id, label]) => (
+            <button
+              type="button"
+              key={id}
+              aria-pressed={mode === id}
+              className="rounded-md border border-border-strong px-3 py-2 text-sm aria-pressed:border-accent aria-pressed:text-accent"
+              onClick={() => setMode(id)}
             >
-              {classError && (
-                <option value="invalid" disabled>
-                  {t.classError}
-                </option>
-              )}
-              {LINEAR_CLASSES.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {locale === "nl" ? c.label : c.labelEn}
-                </option>
-              ))}
-            </SelectInput>
-            {classError && (
-              <p id="iso2768-linear-class-error" role="alert" className="text-sm text-danger">
-                {classError}
-              </p>
+              {label}
+            </button>
+          ))}
+        </div>
+        {searching ? (
+          <Note>
+            {tr(
+              "Alleen lineaire maten uit tabel 1. Vul de maximale afwijking per zijde in. Controleer de overige maten apart voordat je een klasse voor de hele tekening kiest.",
+              "Linear dimensions in Table 1 only. Enter the maximum deviation on each side. Check other dimensions separately before choosing a class for the entire drawing.",
             )}
-          </div>
+          </Note>
+        ) : lookup ? (
+          <Note>{t.intro}</Note>
+        ) : (
+          <p role="alert">{tr("Kies een rekenrichting.", "Select a calculation mode.")}</p>
+        )}
+        <div
+          className={
+            searching ? "mt-6 grid gap-4 sm:grid-cols-2" : "mt-6 grid gap-4 sm:grid-cols-3"
+          }
+        >
+          {lookup && (
+            <div className="flex flex-col gap-2 text-sm text-muted">
+              <label htmlFor="iso2768-linear-class">{t.toleranceClass}</label>
+              <SelectInput
+                id="iso2768-linear-class"
+                value={validLinearClass ?? "invalid"}
+                onChange={setLinearClass}
+                aria-invalid={Boolean(classError)}
+                aria-describedby={classError ? "iso2768-linear-class-error" : undefined}
+              >
+                {classError && (
+                  <option value="invalid" disabled>
+                    {t.classError}
+                  </option>
+                )}
+                {LINEAR_CLASSES.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {locale === "nl" ? c.label : c.labelEn}
+                  </option>
+                ))}
+              </SelectInput>
+              {classError && (
+                <p id="iso2768-linear-class-error" role="alert" className="text-sm text-danger">
+                  {classError}
+                </p>
+              )}
+            </div>
+          )}
           <ValidatedNumField
             id="iso2768-size"
             label={t.nominalSize}
             value={size}
             onChange={setSize}
-            error={sizeError}
+            error={searching ? searchSizeError : sizeError}
             validateInitially={normalizedSearch.has("d")}
           />
-          <ValidatedNumField
-            id="iso2768-leg"
-            label={t.legLength}
-            value={legLength}
-            onChange={setLegLength}
-            error={legError}
-            validateInitially={normalizedSearch.has("leg")}
-          />
+          {searching ? (
+            <ValidatedNumField
+              id="iso2768-deviation"
+              label={tr("Maximale afwijking (± mm)", "Maximum deviation (± mm)")}
+              value={deviation}
+              error={deviationError}
+              onChange={setDeviation}
+              validateInitially={search.has("rev0")}
+            />
+          ) : (
+            lookup && (
+              <ValidatedNumField
+                id="iso2768-leg"
+                label={t.legLength}
+                value={legLength}
+                onChange={setLegLength}
+                error={legError}
+                validateInitially={normalizedSearch.has("leg")}
+              />
+            )
+          )}
         </div>
-
-        {validLinearClass && (
+        {searching && (
+          <div aria-live="polite" className="mt-4 text-sm tabular-nums">
+            {!searchSizeError &&
+              !deviationError &&
+              (matches.length ? (
+                <ul className="grid gap-3">
+                  {matches.map(({ id, text }) => (
+                    <li
+                      key={id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line-strong p-3"
+                    >
+                      <span>{text}</span>
+                      <button
+                        type="button"
+                        className="rounded-md border border-line-strong px-3 py-2 text-accent"
+                        onClick={() => {
+                          setLinearClass(id);
+                          setMode("lookup");
+                        }}
+                      >
+                        {tr("Bekijk klasse ", "View class ")}
+                        {id}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>
+                  {tr(
+                    "Geen klasse voldoet. Geef de tolerantie individueel aan.",
+                    "No class meets this limit. Specify an individual tolerance.",
+                  )}
+                </p>
+              ))}
+          </div>
+        )}
+        {lookup && validLinearClass && (
           <ResultGrid
             items={[
               {
@@ -389,7 +504,23 @@ export function Iso2768Calc() {
           />
         )}
         <div className="flex flex-wrap gap-2">
-          {copy ? <CopyResult text={copy} /> : null}
+          {lookup && copy ? <CopyResult text={copy} /> : null}
+          {matches.length > 0 && (
+            <CopyResult
+              text={[
+                tr("Lineaire maat", "Linear size") +
+                  " " +
+                  size +
+                  " mm · " +
+                  tr("maximale afwijking", "maximum deviation") +
+                  " ±" +
+                  deviation +
+                  " mm",
+                ...matches.map(({ text }) => text),
+                metaCopyLine(DIMENSIONAL_META, locale),
+              ].join("\n")}
+            />
+          )}
           <CopyLink />
         </div>
         <SourceMetaBadge meta={DIMENSIONAL_META} />
@@ -407,9 +538,12 @@ export function Iso2768Calc() {
             </thead>
             <tbody>
               {LINEAR_BANDS.map((b) => (
-                <tr key={b.label} className={b === linearRow ? "is-active" : ""}>
+                <tr
+                  key={tr(b.label, b.label.replace(",", "."))}
+                  className={b === linearRow ? "is-active" : ""}
+                >
                   <th scope="row" className="normal-case">
-                    {b.label}
+                    {tr(b.label, b.label.replace(",", "."))}
                   </th>
                   <td>{numberFor(locale, fmtIso2768, b.f)}</td>
                   <td>{numberFor(locale, fmtIso2768, b.m)}</td>
@@ -420,235 +554,250 @@ export function Iso2768Calc() {
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-xs text-subtle">{t.table1Note(validLinearClass ?? "—")}</p>
-
-        <div className="table-scroll mt-6" tabIndex={0}>
-          <table className="ref-table">
-            <thead>
-              <tr>
-                <th>{t.thRadiusChamfer}</th>
-                <th>f</th>
-                <th>m</th>
-                <th>c</th>
-                <th>v</th>
-              </tr>
-            </thead>
-            <tbody>
-              {RADIUS_CHAMFER_BANDS.map((b) => (
-                <tr key={b.label} className={b === radiusRow ? "is-active" : ""}>
-                  <th scope="row" className="normal-case">
-                    {b.label}
-                  </th>
-                  <td>{numberFor(locale, fmtIso2768, b.f)}</td>
-                  <td>{numberFor(locale, fmtIso2768, b.m)}</td>
-                  <td>{numberFor(locale, fmtIso2768, b.c)}</td>
-                  <td>{numberFor(locale, fmtIso2768, b.v)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-2 text-xs text-subtle">{t.table2Note}</p>
-
-        <div className="table-scroll mt-6" tabIndex={0}>
-          <table className="ref-table">
-            <thead>
-              <tr>
-                <th>{t.thLeg}</th>
-                <th>f</th>
-                <th>m</th>
-                <th>c</th>
-                <th>v</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ANGULAR_BANDS.map((b) => (
-                <tr key={b.label} className={b === angularRow ? "is-active" : ""}>
-                  <th scope="row" className="normal-case">
-                    {b.label}
-                  </th>
-                  <td>{fmtAngle(b.f)}</td>
-                  <td>{fmtAngle(b.m)}</td>
-                  <td>{fmtAngle(b.c)}</td>
-                  <td>{fmtAngle(b.v)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-2 text-xs text-subtle">{t.table3Note}</p>
-        <ReverseCheck
-          title={
-            locale === "nl"
-              ? "Lineaire klassen bij maximale afwijking"
-              : "Linear classes by maximum deviation"
-          }
-          labels={["± (mm)"]}
-          evaluate={([limit]) =>
-            LINEAR_CLASSES.flatMap(({ id }) => {
-              const dev = linearRow?.[id];
-              return dev != null && dev <= limit
-                ? [id + " · ±" + dev.toLocaleString(locale) + " mm"]
-                : [];
-            })
-          }
-        />
-      </CalcPanel>
-
-      <section className="mt-12">
-        <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
-          {t.geoHeading}
-        </h2>
-        <Note>{t.geoIntro}</Note>
-        <Note>{t.geoZoneNote}</Note>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-2 text-sm text-muted">
-            <label htmlFor="iso2768-geo-class">{t.classLabel}</label>
-            <SelectInput
-              id="iso2768-geo-class"
-              value={validGeoClass ?? "invalid"}
-              onChange={setGeoClass}
-              aria-invalid={Boolean(geoClassError)}
-              aria-describedby={geoClassError ? "iso2768-geo-class-error" : undefined}
-            >
-              {geoClassError && (
-                <option value="invalid" disabled>
-                  {t.geoClassError}
-                </option>
+        <p className="mt-2 text-xs text-subtle">
+          {lookup
+            ? t.table1Note(validLinearClass ?? "—")
+            : tr(
+                "ISO 2768-1:1989, tabel 1. Lineaire maten (mm).",
+                "ISO 2768-1:1989, Table 1. Linear dimensions (mm).",
               )}
-              {GEO_CLASSES.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </SelectInput>
-            {geoClassError && (
-              <p id="iso2768-geo-class-error" role="alert" className="text-sm text-danger">
-                {geoClassError}
-              </p>
-            )}
-          </div>
-          <ValidatedNumField
-            id="iso2768-geo-length"
-            label={t.nominalLength}
-            value={geoLength}
-            onChange={setGeoLength}
-            error={lengthError}
-            validateInitially={normalizedSearch.has("gl")}
-          />
-        </div>
-        {validGeoClass && (
-          <ResultGrid
-            items={[
-              {
-                label: t.straightnessFlatness,
-                value: straightRow
-                  ? `${numberFor(locale, fmtGeoZone, straightRow[validGeoClass])} mm`
-                  : "—",
-              },
-              {
-                label: t.perpendicularity,
-                value: perpRow
-                  ? `${numberFor(locale, fmtGeoZone, perpRow[validGeoClass])} mm`
-                  : "—",
-              },
-              {
-                label: t.symmetry,
-                value: symRow ? `${numberFor(locale, fmtGeoZone, symRow[validGeoClass])} mm` : "—",
-              },
-              {
-                label: t.runout,
-                value: `${numberFor(locale, fmtGeoZone, RUNOUT[validGeoClass])} mm`,
-              },
-            ]}
-          />
+        </p>
+
+        {lookup && (
+          <>
+            <div className="table-scroll mt-6" tabIndex={0}>
+              <table className="ref-table">
+                <thead>
+                  <tr>
+                    <th>{t.thRadiusChamfer}</th>
+                    <th>f</th>
+                    <th>m</th>
+                    <th>c</th>
+                    <th>v</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {RADIUS_CHAMFER_BANDS.map((b) => (
+                    <tr
+                      key={tr(b.label, b.label.replace(",", "."))}
+                      className={b === radiusRow ? "is-active" : ""}
+                    >
+                      <th scope="row" className="normal-case">
+                        {tr(b.label, b.label.replace(",", "."))}
+                      </th>
+                      <td>{numberFor(locale, fmtIso2768, b.f)}</td>
+                      <td>{numberFor(locale, fmtIso2768, b.m)}</td>
+                      <td>{numberFor(locale, fmtIso2768, b.c)}</td>
+                      <td>{numberFor(locale, fmtIso2768, b.v)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-2 text-xs text-subtle">{t.table2Note}</p>
+
+            <div className="table-scroll mt-6" tabIndex={0}>
+              <table className="ref-table">
+                <thead>
+                  <tr>
+                    <th>{t.thLeg}</th>
+                    <th>f</th>
+                    <th>m</th>
+                    <th>c</th>
+                    <th>v</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ANGULAR_BANDS.map((b) => (
+                    <tr
+                      key={tr(b.label, b.label.replace(",", "."))}
+                      className={b === angularRow ? "is-active" : ""}
+                    >
+                      <th scope="row" className="normal-case">
+                        {tr(b.label, b.label.replace(",", "."))}
+                      </th>
+                      <td>{fmtAngle(b.f)}</td>
+                      <td>{fmtAngle(b.m)}</td>
+                      <td>{fmtAngle(b.c)}</td>
+                      <td>{fmtAngle(b.v)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-2 text-xs text-subtle">{t.table3Note}</p>
+          </>
         )}
-        {copy ? (
-          <div className="flex flex-wrap gap-2">
-            <CopyResult text={copy} />
-            <CopyLink />
+      </CalcPanel>
+      {lookup ? (
+        <section className="mt-12">
+          <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
+            {t.geoHeading}
+          </h2>
+          <Note>{t.geoIntro}</Note>
+          <Note>{t.geoZoneNote}</Note>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-2 text-sm text-muted">
+              <label htmlFor="iso2768-geo-class">{t.classLabel}</label>
+              <SelectInput
+                id="iso2768-geo-class"
+                value={validGeoClass ?? "invalid"}
+                onChange={setGeoClass}
+                aria-invalid={Boolean(geoClassError)}
+                aria-describedby={geoClassError ? "iso2768-geo-class-error" : undefined}
+              >
+                {geoClassError && (
+                  <option value="invalid" disabled>
+                    {t.geoClassError}
+                  </option>
+                )}
+                {GEO_CLASSES.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </SelectInput>
+              {geoClassError && (
+                <p id="iso2768-geo-class-error" role="alert" className="text-sm text-danger">
+                  {geoClassError}
+                </p>
+              )}
+            </div>
+            <ValidatedNumField
+              id="iso2768-geo-length"
+              label={t.nominalLength}
+              value={geoLength}
+              onChange={setGeoLength}
+              error={lengthError}
+              validateInitially={normalizedSearch.has("gl")}
+            />
           </div>
-        ) : null}
+          {validGeoClass && (
+            <ResultGrid
+              items={[
+                {
+                  label: t.straightnessFlatness,
+                  value: straightRow
+                    ? `${numberFor(locale, fmtGeoZone, straightRow[validGeoClass])} mm`
+                    : "—",
+                },
+                {
+                  label: t.perpendicularity,
+                  value: perpRow
+                    ? `${numberFor(locale, fmtGeoZone, perpRow[validGeoClass])} mm`
+                    : "—",
+                },
+                {
+                  label: t.symmetry,
+                  value: symRow
+                    ? `${numberFor(locale, fmtGeoZone, symRow[validGeoClass])} mm`
+                    : "—",
+                },
+                {
+                  label: t.runout,
+                  value: `${numberFor(locale, fmtGeoZone, RUNOUT[validGeoClass])} mm`,
+                },
+              ]}
+            />
+          )}
+          {copy ? (
+            <div className="flex flex-wrap gap-2">
+              <CopyResult text={copy} />
+              <CopyLink />
+            </div>
+          ) : null}
+          <SourceMetaBadge meta={GEOMETRIC_META} />
+
+          <div className="table-scroll mt-6" tabIndex={0}>
+            <table className="ref-table">
+              <thead>
+                <tr>
+                  <th>{t.thStraightness}</th>
+                  <th>H</th>
+                  <th>K</th>
+                  <th>L</th>
+                </tr>
+              </thead>
+              <tbody>
+                {STRAIGHTNESS_FLATNESS_BANDS.map((b) => (
+                  <tr
+                    key={tr(b.label, b.label.replace(",", "."))}
+                    className={b === straightRow ? "is-active" : ""}
+                  >
+                    <th scope="row" className="normal-case">
+                      {tr(b.label, b.label.replace(",", "."))}
+                    </th>
+                    <td>{numberFor(locale, fmtGeoZone, b.H)}</td>
+                    <td>{numberFor(locale, fmtGeoZone, b.K)}</td>
+                    <td>{numberFor(locale, fmtGeoZone, b.L)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="table-scroll mt-6" tabIndex={0}>
+            <table className="ref-table">
+              <thead>
+                <tr>
+                  <th>{t.thPerpendicularity}</th>
+                  <th>H</th>
+                  <th>K</th>
+                  <th>L</th>
+                </tr>
+              </thead>
+              <tbody>
+                {PERPENDICULARITY_BANDS.map((b) => (
+                  <tr
+                    key={tr(b.label, b.label.replace(",", "."))}
+                    className={b === perpRow ? "is-active" : ""}
+                  >
+                    <th scope="row" className="normal-case">
+                      {tr(b.label, b.label.replace(",", "."))}
+                    </th>
+                    <td>{numberFor(locale, fmtGeoZone, b.H)}</td>
+                    <td>{numberFor(locale, fmtGeoZone, b.K)}</td>
+                    <td>{numberFor(locale, fmtGeoZone, b.L)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="table-scroll mt-6" tabIndex={0}>
+            <table className="ref-table">
+              <thead>
+                <tr>
+                  <th>{t.thSymmetry}</th>
+                  <th>H</th>
+                  <th>K</th>
+                  <th>L</th>
+                </tr>
+              </thead>
+              <tbody>
+                {SYMMETRY_BANDS.map((b) => (
+                  <tr
+                    key={tr(b.label, b.label.replace(",", "."))}
+                    className={b === symRow ? "is-active" : ""}
+                  >
+                    <th scope="row" className="normal-case">
+                      {tr(b.label, b.label.replace(",", "."))}
+                    </th>
+                    <td>{numberFor(locale, fmtGeoZone, b.H)}</td>
+                    <td>{numberFor(locale, fmtGeoZone, b.K)}</td>
+                    <td>{numberFor(locale, fmtGeoZone, b.L)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-xs text-subtle">{t.tables47Note}</p>
+
+          <SourceBadge>{t.sourceBadge}</SourceBadge>
+        </section>
+      ) : (
         <SourceMetaBadge meta={GEOMETRIC_META} />
-
-        <div className="table-scroll mt-6" tabIndex={0}>
-          <table className="ref-table">
-            <thead>
-              <tr>
-                <th>{t.thStraightness}</th>
-                <th>H</th>
-                <th>K</th>
-                <th>L</th>
-              </tr>
-            </thead>
-            <tbody>
-              {STRAIGHTNESS_FLATNESS_BANDS.map((b) => (
-                <tr key={b.label} className={b === straightRow ? "is-active" : ""}>
-                  <th scope="row" className="normal-case">
-                    {b.label}
-                  </th>
-                  <td>{numberFor(locale, fmtGeoZone, b.H)}</td>
-                  <td>{numberFor(locale, fmtGeoZone, b.K)}</td>
-                  <td>{numberFor(locale, fmtGeoZone, b.L)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="table-scroll mt-6" tabIndex={0}>
-          <table className="ref-table">
-            <thead>
-              <tr>
-                <th>{t.thPerpendicularity}</th>
-                <th>H</th>
-                <th>K</th>
-                <th>L</th>
-              </tr>
-            </thead>
-            <tbody>
-              {PERPENDICULARITY_BANDS.map((b) => (
-                <tr key={b.label} className={b === perpRow ? "is-active" : ""}>
-                  <th scope="row" className="normal-case">
-                    {b.label}
-                  </th>
-                  <td>{numberFor(locale, fmtGeoZone, b.H)}</td>
-                  <td>{numberFor(locale, fmtGeoZone, b.K)}</td>
-                  <td>{numberFor(locale, fmtGeoZone, b.L)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="table-scroll mt-6" tabIndex={0}>
-          <table className="ref-table">
-            <thead>
-              <tr>
-                <th>{t.thSymmetry}</th>
-                <th>H</th>
-                <th>K</th>
-                <th>L</th>
-              </tr>
-            </thead>
-            <tbody>
-              {SYMMETRY_BANDS.map((b) => (
-                <tr key={b.label} className={b === symRow ? "is-active" : ""}>
-                  <th scope="row" className="normal-case">
-                    {b.label}
-                  </th>
-                  <td>{numberFor(locale, fmtGeoZone, b.H)}</td>
-                  <td>{numberFor(locale, fmtGeoZone, b.K)}</td>
-                  <td>{numberFor(locale, fmtGeoZone, b.L)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-2 text-xs text-subtle">{t.tables47Note}</p>
-
-        <SourceBadge>{t.sourceBadge}</SourceBadge>
-      </section>
+      )}
     </>
   );
 }

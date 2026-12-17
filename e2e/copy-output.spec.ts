@@ -20,8 +20,8 @@ test.describe("Copy result", () => {
     const clipboardText = await page.evaluate(() => navigator.clipboard.readText());
     expect(clipboardText).toContain("Spiebaan as · diepte t₁: 3,5 +0,1/0 mm");
     expect(clipboardText).toContain("Bijpassende spie b × h (referentie): 6 × 6 mm");
-    expect(clipboardText).toContain("DIN 6885-1:2021");
-    expect(clipboardText).toContain("Gecontroleerd 2026-09-17");
+    expect(clipboardText).toContain("DIN 6885-1:2021-11");
+    expect(clipboardText).toContain("Gecontroleerd 2026-12-17");
   });
 
   test("copy-link puts the current URL (with query state) on the clipboard", async ({ page }) => {

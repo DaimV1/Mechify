@@ -22,8 +22,10 @@ test.describe("Print theme", () => {
     });
     expect(tileBg).toBe("rgb(255, 255, 255)");
 
-    const sourceBadgeVisible = await page.getByText("NORM IN HERZIENING").isVisible();
-    expect(sourceBadgeVisible).toBe(true);
+    const badges = page.getByText("VERVALLEN / VEROUDERDE NORM", { exact: true });
+    await expect(badges).toHaveCount(2);
+    await expect(badges.first()).toBeVisible();
+    await expect(badges.last()).toBeVisible();
   });
 
   test("screen-only chrome (nav, footer) is hidden under print media", async ({ page }) => {

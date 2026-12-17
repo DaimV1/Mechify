@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Search } from "lucide-react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/layout/page-shell";
 import { Eyebrow, ToolTile, readFavorites } from "@/components/brand-ui";
 import { matchTools } from "@/lib/tools";
@@ -15,9 +16,13 @@ export function Toolkit() {
       "The complete Mechify toolkit: tolerances, connections, drives, strength calculations and CAD.",
     ),
   );
-  const [search, setSearch] = useSearchParams();
+  const [search] = useSearchParams();
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  // Keep the active edit synchronous while React Router updates the shareable URL.
+  const [draft, setDraft] = useState<string | null>(null);
   const [, refresh] = useState(0);
-  const query = search.get("q") || "",
+  const query = draft ?? search.get("q") ?? "",
     category = search.get("categorie") || "Alle",
     favorites = search.get("favorieten") === "1";
   const categories: Record<string, string> = {
@@ -27,16 +32,12 @@ export function Toolkit() {
     cad: tx(locale, "CAD & naslag", "CAD & reference"),
   };
   function update(key: string, v: string) {
-    setSearch(
-      (p) => {
-        const next = new URLSearchParams(p);
-        if (v) next.set(key, v);
-        else next.delete(key);
-        return next;
-      },
-      { replace: true },
-    );
+    const next = new URLSearchParams(search);
+    if (v) next.set(key, v);
+    else next.delete(key);
+    navigate({ search: next.toString(), hash }, { replace: true });
   }
+  const favoriteLabel = tx(locale, "Mijn favorieten", "My favorites");
   const list = matchTools(query).filter(
     (t) =>
       (category === "Alle" || t.section === category) &&
@@ -57,31 +58,32 @@ export function Toolkit() {
           )}
         </p>
       </section>
-      <section className="wrap listing">
+      <section className="wrap listing toolkit-list">
         <div className="search-row">
           <label className="search">
-            <span aria-hidden>⌕</span>
+            <Search size={20} aria-hidden />
             <span className="sr-only">{tx(locale, "Zoek tools", "Search tools")}</span>
             <input
               type="search"
               value={query}
-              placeholder={tx(
-                locale,
-                "Zoek een tool, norm of grootheid…",
-                "Search a tool, standard or quantity…",
-              )}
-              onChange={(e) => update("q", e.target.value)}
+              placeholder={tx(locale, "Zoek tool of norm…", "Tool or standard…")}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                update("q", e.target.value);
+              }}
+              onBlur={() => setDraft(null)}
             />
           </label>
           <button
             className="filter-favorite"
+            title={favoriteLabel}
             aria-pressed={favorites}
             onClick={() => update("favorieten", favorites ? "" : "1")}
           >
-            ☆ {tx(locale, "Mijn favorieten", "My favorites")}
+            ☆ <span>{favoriteLabel}</span>
           </button>
         </div>
-        <div className="filters">
+        <div className="filters" role="group" aria-label={tx(locale, "Categorie", "Category")}>
           {Object.entries(categories).map(([id, label]) => (
             <button
               key={id}
@@ -96,7 +98,12 @@ export function Toolkit() {
           <span role="status">
             {list.length} {list.length === 1 ? "tool" : "tools"}
           </span>
-          <button onClick={() => setSearch({}, { replace: true })}>
+          <button
+            onClick={() => {
+              setDraft(null);
+              navigate({ search: "", hash }, { replace: true });
+            }}
+          >
             {tx(locale, "Wis filters", "Clear filters")} ↺
           </button>
         </div>

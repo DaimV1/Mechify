@@ -1,5 +1,5 @@
 import { numberFor } from "@/lib/i18n/number";
-import { ReverseCheck } from "@/components/toolkit/reverse-check";
+import { parseQty } from "@/lib/toolkit/units";
 import { KeywaySection, SchemaPanel } from "@/components/toolkit/schema";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -21,18 +21,20 @@ import {
   SourceLink,
   SelectInput,
   WholeMmInput,
+  ValidatedNumField,
 } from "@/components/calculators/calc-ui";
 import { SourceMetaBadge } from "@/components/calculators/source-meta";
 import { metaCopyLine, type EngineeringSourceMeta } from "@/lib/engineering-meta";
 
 const KEYWAY_META: EngineeringSourceMeta = {
   basisType: "standard",
-  reference: "DIN 6885-1:2021 (Elesa+Ganter transcription)",
+  reference: "DIN 6885-1:2021-11 (Elesa+Ganter, Rexnord Modulflex)",
   status: "current",
-  checkedDate: "2026-09-17",
+  checkedDate: "2026-12-17",
+  sourceUrl: "https://www.dinmedia.de/en/standard/din-6885-1/346315269",
   validityRange: {
-    nl: "As-Ø >6-110 mm, hoge vorm; DIN 6885-2 (lage vorm) niet gedekt",
-    en: "Shaft Ø >6-110 mm, tall (high) form; DIN 6885-2 (low form) not covered",
+    nl: "6 < d ≤ 110 mm, hoge vorm. Exclusief DIN 6885-2 (hoge vorm voor gereedschapsmachines) en DIN 6885-3 (lage vorm).",
+    en: "6 < d ≤ 110 mm, deep pattern. Excludes DIN 6885-2 (deep pattern for machine tools) and DIN 6885-3 (shallow pattern).",
   },
   assumptions: {
     nl: "Alleen geometrie — bepaalt geen overgebracht koppel, spielengte of contactdruk. H9/D10 glijd-label is een werkplaats-/UNI-conventie, niet de benoemde passing in de 2021-tekst.",
@@ -80,7 +82,7 @@ const T = {
     thT1: "t₁ as",
     thT2: "t₂ naaf",
     thTol: "Tol. diepte",
-    source: "Elesa+Ganter — DIN 6885 keyways",
+    source: "Elesa+Ganter · DIN 6885/1 · 6 < d ≤ 50 mm (PDF)",
     widthTolTitle: "Breedtetolerantie b",
     p9Title: "P9 / P9 — vast",
     p9Body: "Standaard. As en naaf beide P9. Spie zit strak; geschikt voor wisselende belasting.",
@@ -95,7 +97,7 @@ const T = {
       `Voor b = ${b} mm (Ø ${d} mm). Spleet = gatbasis, per ISO 286-2.`,
     fillForTable: "Vul een as-Ø in bovenaan de pagina voor de numerieke boven-/ondermaat van b.",
     footnote:
-      "(hoge vorm). DIN 6885-2 is de lage vorm. H9/D10 is werkplaats-/UNI-conventie, niet de benoemde glijdpassing in DIN 6885-1:2021. Controleer kritieke maten in de actuele norm.",
+      "DIN 6885-1 betreft de hoge vorm. H9/D10 is werkplaats-/UNI-conventie, niet de benoemde glijdpassing in DIN 6885-1:2021. Controleer kritieke maten in de actuele norm.",
   },
   en: {
     heading: "Keyways at shaft Ø",
@@ -126,7 +128,7 @@ const T = {
     thT1: "t₁ shaft",
     thT2: "t₂ hub",
     thTol: "Depth tol.",
-    source: "Elesa+Ganter — DIN 6885 keyways",
+    source: "Elesa+Ganter · DIN 6885/1 · 6 < d ≤ 50 mm (PDF)",
     widthTolTitle: "Width tolerance b",
     p9Title: "P9 / P9 — fixed",
     p9Body: "Standard. Shaft and hub both P9. Key sits tight; suitable for variable loads.",
@@ -141,17 +143,24 @@ const T = {
     fillForTable:
       "Enter a shaft Ø at the top of the page for the numeric upper/lower deviation of b.",
     footnote:
-      "(tall form). DIN 6885-2 is the low form. H9/D10 is a shop/UNI convention, not the named sliding fit in DIN 6885-1:2021. Check critical dimensions in the current standard.",
+      "DIN 6885-1 covers the deep pattern. H9/D10 is a shop/UNI convention, not the named sliding fit in DIN 6885-1:2021. Check critical dimensions in the current standard.",
   },
 };
 
 export function KeywaysCalc() {
   const { locale } = useLocale();
   const t = T[locale];
+  const tr = (nl: string, en: string) => (locale === "nl" ? nl : en);
   const rangeLabel = locale === "nl" ? rangeLabelNl : rangeLabelEn;
   const [search] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const [mode, setMode] = useState(
+    search.get("mode") ?? (search.has("rev0") || search.has("rev1") ? "key" : "shaft"),
+  );
+  const byKey = mode === "key";
+  const [width, setWidth] = useState(search.get("rev0") ?? "");
+  const [height, setHeight] = useState(search.get("rev1") ?? "");
   const [widthFit, setWidthFit] = useState<string | null>(search.get("widthFit"));
   const pair = WIDTH_PAIRS.find((item) => item.value === widthFit);
   const fitError = widthFit !== null && !pair ? t.fitError : undefined;
@@ -162,15 +171,31 @@ export function KeywaysCalc() {
   useEffect(() => {
     const next = new URLSearchParams(search);
     next.set("d", diameter);
+    if (mode === "shaft" && !width && !height) next.delete("mode");
+    else next.set("mode", mode);
+    if (width) next.set("rev0", width);
+    else next.delete("rev0");
+    if (height) next.set("rev1", height);
+    else next.delete("rev1");
     if (widthFit === null) next.delete("widthFit");
     else next.set("widthFit", widthFit);
     navigate({ search: `?${next}`, hash: location.hash }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [diameter, widthFit]);
+  }, [diameter, widthFit, mode, width, height]);
 
   const parsed = parseWholeMm(diameter);
   const d = parsed.status === "ok" ? parsed.mm : Number.NaN;
-  const row = parsed.status === "ok" ? lookupKeyway(d) : null;
+  const b = parseQty(width);
+  const h = parseQty(height);
+  const keyError = (v: number | null) =>
+    v == null || !Number.isInteger(v) || v <= 0
+      ? tr("Vul een positieve hele maat in mm in.", "Enter a positive whole number in mm.")
+      : undefined;
+  const row = byKey
+    ? (KEYWAYS.find((k) => k.b === b && k.h === h) ?? null)
+    : mode === "shaft" && parsed.status === "ok"
+      ? lookupKeyway(d)
+      : null;
   const diameterError =
     parsed.status === "empty"
       ? diameter.trim() === ""
@@ -179,6 +204,21 @@ export function KeywaysCalc() {
       : !row
         ? t.noRow(d)
         : undefined;
+  const lookupError = byKey
+    ? !keyError(b) && !keyError(h) && !row
+      ? tr(
+          "Geen combinatie in deze tabel. Controleer de nominale breedte en hoogte.",
+          "No match in this table. Check the nominal width and height.",
+        )
+      : undefined
+    : mode === "shaft"
+      ? diameterError
+      : tr("Kies een rekenrichting.", "Select a calculation mode.");
+  const shaftLabel = row
+    ? byKey
+      ? tr("Asbereik", "Shaft range") + ` · ${row.over} < d ≤ ${row.to} mm`
+      : t.shaftAt(d, rangeLabelDisplay(row.over, row.to))
+    : "";
   const activeLabel = row ? rangeLabel(row.over, row.to) : "";
 
   function onDia(v: string) {
@@ -221,7 +261,7 @@ export function KeywaysCalc() {
     : [];
   const copy = row
     ? [
-        t.shaftAt(d, rangeLabelDisplay(row.over, row.to)),
+        shaftLabel,
         ...featureLines,
         `${t.keyBH}: ${row.b} × ${row.h} mm`,
         metaCopyLine(KEYWAY_META, locale),
@@ -233,20 +273,70 @@ export function KeywaysCalc() {
       <CalcPanel>
         <CalcEyebrow />
         <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink">
-          {t.heading}
+          {byKey ? tr("Asbereik bij spiemaat", "Shaft range by key size") : t.heading}
         </h2>
-        <Note>{t.intro}</Note>
-        <div className="mt-6 max-w-xs">
-          <Field label={t.diameterLabel}>
-            <WholeMmInput
-              id="key-diameter"
-              value={diameter}
-              onChange={onDia}
-              aria-invalid={Boolean(diameterError)}
-              aria-describedby={diameterError ? "key-diameter-error" : undefined}
-            />
-          </Field>
+        <div
+          className="my-4 flex flex-wrap gap-2"
+          role="group"
+          aria-label={tr("Wat wil je bepalen?", "What do you need?")}
+        >
+          {[
+            ["shaft", tr("Spie bij asmaat", "Key from shaft")],
+            ["key", tr("Asbereik bij spie", "Shaft range from key")],
+          ].map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className="rounded-md border border-border-strong px-3 py-2 text-sm aria-pressed:border-accent aria-pressed:text-accent"
+              aria-pressed={mode === id}
+              onClick={() => setMode(id)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
+        <Note>
+          {byKey
+            ? tr(
+                "Gebruik de nominale breedte en hoogte van de spie. De ondergrens van het asbereik telt niet mee, de bovengrens wel.",
+                "Enter nominal key width and height. The shaft range excludes the lower limit and includes the upper limit.",
+              )
+            : t.intro}
+        </Note>
+        {byKey ? (
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            <ValidatedNumField
+              label={tr("Spiebreedte b (mm)", "Key width b (mm)")}
+              id="key-width"
+              value={width}
+              onChange={setWidth}
+              error={keyError(b)}
+              validateInitially={search.has("rev0")}
+            />
+            <ValidatedNumField
+              label={tr("Spiehoogte h (mm)", "Key height h (mm)")}
+              id="key-height"
+              value={height}
+              onChange={setHeight}
+              error={keyError(h)}
+              validateInitially={search.has("rev1")}
+            />
+          </div>
+        ) : (
+          mode === "shaft" && (
+            <div className="mt-6 max-w-xs">
+              <Field label={t.diameterLabel}>
+                <WholeMmInput
+                  id="key-diameter"
+                  value={diameter}
+                  onChange={onDia}
+                  aria-invalid={Boolean(diameterError)}
+                  aria-describedby={diameterError ? "key-diameter-error" : undefined}
+                />
+              </Field>
+            </div>
+          )
+        )}
         <div className="mt-4 flex max-w-sm flex-col gap-2 text-sm text-muted">
           <label htmlFor="key-width-fit">{t.fitLabel}</label>
           <SelectInput
@@ -274,14 +364,14 @@ export function KeywaysCalc() {
             </p>
           )}
         </div>
-        {diameterError ? (
+        {lookupError ? (
           <p id="key-diameter-error" className="mt-5 text-sm text-danger" role="alert">
-            {diameterError}
+            {lookupError}
           </p>
         ) : row ? (
           <>
-            <p className="mt-5 text-sm text-muted">
-              {t.shaftAt(d, rangeLabelDisplay(row.over, row.to))}
+            <p className="mt-5 text-sm text-muted" role="status">
+              {shaftLabel}
             </p>
             <ResultGrid
               items={[
@@ -305,15 +395,6 @@ export function KeywaysCalc() {
           </>
         ) : null}
         <SourceMetaBadge meta={KEYWAY_META} />
-        <ReverseCheck
-          title={locale === "nl" ? "Asbereik uit spiemaat" : "Shaft range from key size"}
-          labels={["b (mm)", "h (mm)"]}
-          evaluate={([b, h]) =>
-            KEYWAYS.filter((row) => row.b === b && row.h === h).map(
-              (row) => row.over + " < d ≤ " + row.to + " mm",
-            )
-          }
-        />
       </CalcPanel>
       <SchemaPanel
         caption={
@@ -361,6 +442,15 @@ export function KeywaysCalc() {
         <SourceLink href="https://www.elesa-ganter.com/static/technicaldata/files/DIN6885_Keyways_EN.pdf">
           {t.source}
         </SourceLink>
+        <SourceLink href="https://www.ramstromtransmission.se/storage/B3AB877184804F6A1859D113C81A3AC43264502CAE13BDFECD8BA38ADC77E221/f8fc3ed815744ff1b3c954639f2be08f/pdf/media/f4ca9ad49ca947808d1c9a3ac9498159/Katalog-Rexnord-Modulflex-BSD-001_catalog.pdf#page=24">
+          Rexnord Modulflex · 10 &lt; d ≤ 110 mm (PDF, p. 24)
+        </SourceLink>
+        <Note>
+          {tr(
+            "In deze tool is t₁ de asgroefdiepte. Elesa+Ganter noemt die maat t₄.",
+            "This tool labels shaft keyway depth t₁. Elesa+Ganter labels it t₄.",
+          )}
+        </Note>
       </section>
 
       <section className="mt-10">
@@ -415,11 +505,15 @@ export function KeywaysCalc() {
                 })}
               </tbody>
             </table>
-            <p className="mt-2 text-xs text-subtle">{t.forB(row.b, d)}</p>
+            <p className="mt-2 text-xs text-subtle">
+              {byKey ? `b = ${row.b} mm · ISO 286-2` : t.forB(row.b, d)}
+            </p>
           </div>
         ) : (
           <p className="mt-6 text-sm text-muted" role="status">
-            {t.fillForTable}
+            {byKey
+              ? tr("Kies een spiemaat uit de tabel.", "Use a key size from the table.")
+              : t.fillForTable}
           </p>
         )}
 

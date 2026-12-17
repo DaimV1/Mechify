@@ -127,8 +127,8 @@ export const TOOLS: Tool[] = [
     title: { nl: "Algemene toleranties", en: "General tolerances" },
     standard: "ISO 2768",
     blurb: {
-      nl: "Titelblok-default voor lineaire en hoektoleranties: f/m/c/v en H/K/L.",
-      en: "Title-block default for linear and angular tolerances: f/m/c/v and H/K/L.",
+      nl: "Tabellen uit 1989 voor maat- en geometrische toleranties op bestaande tekeningen.",
+      en: "1989 tables for dimensional and geometrical tolerances on existing drawings.",
     },
     tags: ["titelblok", "algemeen", "maat", "iso 2768", "mk", "title block", "general", "size"],
     status: "live",
