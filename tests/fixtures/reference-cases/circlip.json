@@ -1,5 +1,5 @@
 {
-  "source": "Rotor Clip DSH/DHO product specifications: per-part groove geometry checked 2026-09-27; nominal radial depth derived from nominal shaft/bore and groove diameters, not a depth tolerance or load rating; DSH-10/20/25/30 W minimum verified from Rotor Clip DSH catalogue printed page 82 on 2026-10-22, upper width limit unspecified",
+  "source": "Rotor Clip DSH/DHO product specifications: per-part groove geometry checked 2026-09-27 (DSH-21 and DHO-19 checked 2026-12-16); nominal radial depth derived from nominal shaft/bore and groove diameters, not a depth tolerance or load rating; DSH-10/20/25/30 W minimum verified from Rotor Clip DSH catalogue printed page 82 on 2026-10-22, upper width limit unspecified",
   "externalRing20": {
     "diameter": 20,
     "grooveDiameter": 19.0,
@@ -157,6 +157,30 @@
       "grooveWidth": 2.15,
       "grooveDiameter": 53,
       "grooveDepth": 1.5
+    },
+    {
+      "kind": "as",
+      "diameter": 21,
+      "part": "DSH-21",
+      "url": "https://www.rotorclip.com/product/dsh-21/",
+      "checkedDate": "2026-12-16",
+      "diameterMin": 19.87,
+      "diameterMax": 20,
+      "grooveWidth": 1.3,
+      "grooveDiameter": 20,
+      "grooveDepth": 0.5
+    },
+    {
+      "kind": "boring",
+      "diameter": 19,
+      "part": "DHO-19",
+      "url": "https://www.rotorclip.com/product/dho-19/",
+      "checkedDate": "2026-12-16",
+      "diameterMin": 20,
+      "diameterMax": 20.13,
+      "grooveWidth": 1.1,
+      "grooveDiameter": 20,
+      "grooveDepth": 0.5
     }
   ]
 }

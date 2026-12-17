@@ -383,6 +383,7 @@ export function CirclipSection({
   t,
   diameterLimits,
   widthMinimum = false,
+  activeDimension,
 }: {
   kind: SeegerKind;
   d1?: number;
@@ -391,27 +392,24 @@ export function CirclipSection({
   t?: number;
   diameterLimits?: string;
   widthMinimum?: boolean;
+  activeDimension?: "d1" | "d2" | "b";
 }) {
   const { locale } = useLocale();
   const uid = useId().replace(/:/g, "");
   const asShaft = kind === "as";
-  const d1l = d1 != null ? `d₁ ${d1}` : "d₁";
-  const d2l = diameterLimits ? "d₂" : d2 != null ? `d₂ ${numberFor(locale, fmtMm, d2)}` : "d₂";
-  const bl = b != null ? `W ${widthMinimum ? "≥" : ""}${numberFor(locale, fmtMm, b)}` : "b";
+  const d1l = d1 != null ? `d₁ Ø${d1}` : "d₁";
+  const bl = b != null ? `W ${widthMinimum ? "≥" : ""}${numberFor(locale, fmtCirclip, b)}` : "W";
   const tl = t != null ? `t ${numberFor(locale, fmtCirclip, t)} (ref.)` : "t";
-
-  const bodyY = 70;
-  const bodyH = 110;
-  const bodyX = 50;
-  const bodyW = 250;
-  const grooveX = 168;
-  const grooveW = 22;
-  const grooveD = 16;
+  const range = diameterLimits ?? (d2 != null ? numberFor(locale, fmtCirclip, d2) : "");
+  const top = asShaft ? 94 : 58;
+  const bottom = 250 - top;
+  const accent = (key: typeof activeDimension) =>
+    activeDimension === key ? "var(--color-accent)" : "currentColor";
 
   return (
     <svg
-      className="w-full max-w-xl text-ink"
-      viewBox="0 0 460 250"
+      className="mx-auto w-full max-w-xl text-ink"
+      viewBox="0 0 460 260"
       role="img"
       aria-label={
         asShaft
@@ -427,203 +425,51 @@ export function CirclipSection({
             )
       }
     >
-      {diameterLimits && (
+      <HatchDefs uid={uid} />
+      {/* Section through the machined part, before fitting the ring. */}
+      <path
+        d={
+          asShaft
+            ? "M90 76H177V94H207V76H310V174H207V156H177V174H90Z"
+            : "M90 44H310V76H207V58H177V76H90Z M90 206H310V174H207V192H177V174H90Z"
+        }
+        stroke="currentColor"
+        fill={`url(#${uid}-a)`}
+      />
+      <path d="M78 125H322" stroke="currentColor" strokeDasharray="15 4 2 4" opacity=".55" />
+      <g color={accent("d1")} fontWeight={activeDimension === "d1" ? 700 : 400}>
+        <path d="M65 76H90M65 174H90" stroke="currentColor" />
+        <DimV x={65} y1={76} y2={174} label={d1l} side="left" />
+        {activeDimension === "d1" && (
+          <path d="M90 76H177M90 174H177" stroke="currentColor" strokeWidth="3" />
+        )}
+      </g>
+      <g color={accent("d2")} fontWeight={activeDimension === "d2" ? 700 : 400}>
+        <path d={`M207 ${top}H340M207 ${bottom}H340`} stroke="currentColor" />
+        <DimV x={340} y1={top} y2={bottom} label="d₂" side="right" />
+        {activeDimension === "d2" && (
+          <path d={`M177 ${top}H207M177 ${bottom}H207`} stroke="currentColor" strokeWidth="3" />
+        )}
         <text
-          x={230}
-          y={235}
+          x="230"
+          y="238"
           textAnchor="middle"
           fill="currentColor"
-          fontSize="12"
+          fontSize="15"
           fontFamily={FONT}
         >
-          {tx(locale, "Groef", "Groove")} d₂ Ø{diameterLimits} mm
+          {tx(locale, "Groef", "Groove")} d₂{range && ` Ø${range} mm`}
         </text>
-      )}
-      <HatchDefs uid={uid} />
-      <line
-        x1={bodyX}
-        y1={bodyY + bodyH / 2}
-        x2={bodyX + bodyW}
-        y2={bodyY + bodyH / 2}
-        stroke="currentColor"
-        strokeDasharray="4 5"
-        strokeWidth="0.8"
-        opacity="0.4"
-      />
-
-      {asShaft ? (
-        <>
-          <rect
-            x={bodyX}
-            y={bodyY}
-            width={bodyW}
-            height={bodyH}
-            fill={`url(#${uid}-a)`}
-            stroke="currentColor"
-          />
-          {/* OD grooves: notches into the shaft */}
-          <rect x={grooveX} y={bodyY} width={grooveW} height={grooveD} fill="var(--color-paper)" />
-          <rect
-            x={grooveX}
-            y={bodyY + bodyH - grooveD}
-            width={grooveW}
-            height={grooveD}
-            fill="var(--color-paper)"
-          />
-          <rect
-            x={grooveX + 3}
-            y={bodyY + 2}
-            width={grooveW - 6}
-            height={grooveD - 2}
-            fill="var(--color-accent)"
-          />
-          <rect
-            x={grooveX + 3}
-            y={bodyY + bodyH - grooveD}
-            width={grooveW - 6}
-            height={grooveD - 2}
-            fill="var(--color-accent)"
-          />
-        </>
-      ) : (
-        <>
-          <rect
-            x={bodyX}
-            y={bodyY - 28}
-            width={bodyW}
-            height={bodyH + 56}
-            fill={`url(#${uid}-a)`}
-            stroke="currentColor"
-          />
-          <rect
-            x={bodyX}
-            y={bodyY}
-            width={bodyW}
-            height={bodyH}
-            fill="var(--color-paper)"
-            stroke="currentColor"
-          />
-          {/* ID grooves: notches into the housing wall */}
-          <rect
-            x={grooveX}
-            y={bodyY - grooveD}
-            width={grooveW}
-            height={grooveD}
-            fill="var(--color-paper)"
-            stroke="currentColor"
-          />
-          <rect
-            x={grooveX}
-            y={bodyY + bodyH}
-            width={grooveW}
-            height={grooveD}
-            fill="var(--color-paper)"
-            stroke="currentColor"
-          />
-          <rect
-            x={grooveX + 3}
-            y={bodyY - grooveD}
-            width={grooveW - 6}
-            height={grooveD}
-            fill="var(--color-accent)"
-          />
-          <rect
-            x={grooveX + 3}
-            y={bodyY + bodyH}
-            width={grooveW - 6}
-            height={grooveD}
-            fill="var(--color-accent)"
-          />
-        </>
-      )}
-
-      <text
-        x={bodyX + 8}
-        y={bodyY + bodyH / 2 + 4}
-        fill="currentColor"
-        fontSize="12"
-        fontFamily={FONT}
-      >
-        {asShaft ? tx(locale, "as", "shaft") : tx(locale, "boring", "bore")}
-      </text>
-      <text
-        x={grooveX + grooveW + 8}
-        y={asShaft ? bodyY + 12 : bodyY - grooveD - 8}
-        fill="var(--color-accent)"
-        fontSize="11"
-        fontFamily={FONT}
-      >
-        {tx(locale, "ring", "ring")}
-      </text>
-
-      <Ext x1={bodyX} y1={asShaft ? bodyY : bodyY} x2={36} y2={asShaft ? bodyY : bodyY} />
-      <Ext
-        x1={bodyX}
-        y1={asShaft ? bodyY + bodyH : bodyY + bodyH}
-        x2={36}
-        y2={asShaft ? bodyY + bodyH : bodyY + bodyH}
-      />
-      <DimV x={28} y1={bodyY} y2={bodyY + bodyH} label={d1l} side="left" />
-
-      {asShaft ? (
-        <>
-          <Ext x1={grooveX} y1={bodyY + grooveD} x2={328} y2={bodyY + grooveD} />
-          <Ext x1={grooveX} y1={bodyY + bodyH - grooveD} x2={328} y2={bodyY + bodyH - grooveD} />
-          <DimV
-            x={336}
-            y1={bodyY + grooveD}
-            y2={bodyY + bodyH - grooveD}
-            label={d2l}
-            side="right"
-          />
-        </>
-      ) : (
-        <>
-          <Ext x1={grooveX + grooveW} y1={bodyY - grooveD} x2={328} y2={bodyY - grooveD} />
-          <Ext
-            x1={grooveX + grooveW}
-            y1={bodyY + bodyH + grooveD}
-            x2={328}
-            y2={bodyY + bodyH + grooveD}
-          />
-          <DimV
-            x={336}
-            y1={bodyY - grooveD}
-            y2={bodyY + bodyH + grooveD}
-            label={d2l}
-            side="right"
-          />
-        </>
-      )}
-
-      <Ext x1={grooveX} y1={asShaft ? bodyY : bodyY - grooveD} x2={grooveX} y2={28} />
-      <Ext
-        x1={grooveX + grooveW}
-        y1={asShaft ? bodyY : bodyY - grooveD}
-        x2={grooveX + grooveW}
-        y2={28}
-      />
-      <DimH x1={grooveX} x2={grooveX + grooveW} y={20} label={bl} side="up" />
-
-      <Ext
-        x1={grooveX + grooveW}
-        y1={asShaft ? bodyY : bodyY - grooveD}
-        x2={328}
-        y2={asShaft ? bodyY : bodyY - grooveD}
-      />
-      <Ext
-        x1={grooveX + grooveW}
-        y1={asShaft ? bodyY + grooveD : bodyY}
-        x2={328}
-        y2={asShaft ? bodyY + grooveD : bodyY}
-      />
-      <DimV
-        x={336}
-        y1={asShaft ? bodyY : bodyY - grooveD}
-        y2={asShaft ? bodyY + grooveD : bodyY}
-        label={tl}
-        side="right"
-      />
+      </g>
+      <g color={accent("b")} fontWeight={activeDimension === "b" ? 700 : 400}>
+        <path d={`M177 29V${top}M207 29V${top}`} stroke="currentColor" />
+        <DimH x1={177} x2={207} y={29} label={bl} side="up" />
+        {activeDimension === "b" && (
+          <path d={`M177 76V${top}M207 76V${top}`} stroke="currentColor" strokeWidth="3" />
+        )}
+      </g>
+      <path d={`M310 76H350M340 ${top}H350`} stroke="currentColor" />
+      <DimV x={350} y1={76} y2={top} label={tl} side="right" />
     </svg>
   );
 }

@@ -82,3 +82,23 @@ export function computeGroove(kind: CirclipKind, d: number): CirclipResult | nul
 export function fmtCirclip(n: number, digits = 2): string {
   return n.toLocaleString("nl-NL", { maximumFractionDigits: digits });
 }
+
+export function checkGroove(kind: CirclipKind, measured: number, width?: number, nominal?: number) {
+  if (
+    !Number.isFinite(measured) ||
+    measured <= 0 ||
+    (width !== undefined && (!Number.isFinite(width) || width <= 0))
+  )
+    return [];
+  return SEEGER.flatMap(({ d1 }) => {
+    if (nominal !== undefined && d1 !== nominal) return [];
+    const groove = computeGroove(kind, d1);
+    const source = groove?.source;
+    if (!source || !groove) return [];
+    const diameterOK = source.diameterMin <= measured && measured <= source.diameterMax;
+    const tooNarrow =
+      width !== undefined && Boolean(source.widthMinimumSource) && width < source.width;
+    if (nominal === undefined && (!diameterOK || tooNarrow)) return [];
+    return [{ d1, groove, source, diameterOK, tooNarrow }];
+  });
+}

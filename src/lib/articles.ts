@@ -1168,13 +1168,13 @@ export const articles = [
   {
     slug: "borgveer-twee-groeven-niet-een",
     reviewedDate: {
-      nl: "27 sept 2026",
-      en: "27 Sept 2026",
+      nl: "16 dec 2026",
+      en: "16 Dec 2026",
     },
-    reviewedDateIso: "2026-09-27",
+    reviewedDateIso: "2026-12-16",
     basis: {
-      nl: "Rotor Clip DSH/DHO-productbladen, gecontroleerd op 27 september 2026: tien afzonderlijke ring/maten-combinaties met groefdiametergrenzen en catalogusbreedte W. Nominale radiale diepte uit geometrie; overige workshopwaarden zijn niet geverifieerd.",
-      en: "Rotor Clip DSH/DHO product specifications, checked 27 September 2026: ten individual ring/size combinations with groove diameter limits and catalogue width W. Nominal radial depth follows from geometry; other workshop values remain unverified.",
+      nl: "Rotor Clip DSH/DHO-productbladen, gecontroleerd op 27 september en 16 december 2026: twaalf afzonderlijke ring/maten-combinaties met groefdiametergrenzen en catalogusbreedte W. Nominale radiale diepte uit geometrie; overige workshopwaarden zijn niet geverifieerd.",
+      en: "Rotor Clip DSH/DHO product specifications, checked 27 September and 16 December 2026: twelve individual ring/size combinations with groove diameter limits and catalogue width W. Nominal radial depth follows from geometry; other workshop values remain unverified.",
     },
     category: "Toleranties & assemblage",
     title: {
@@ -1228,8 +1228,8 @@ export const articles = [
           en: "Verification by ring and size",
         },
         {
-          nl: "De tien gecontroleerde onderdelen zijn DSH-10, DSH-20, DSH-25, DSH-30, DSH-40 en DHO-20, DHO-25, DHO-30, DHO-40, DHO-50. Elk heeft in de tool een eigen Rotor Clip-bronlink en controledatum. Verificatie geldt uitsluitend voor de groefgeometrie van die ring/maten-combinatie, niet automatisch voor de andere ring bij dezelfde diameter. Overige workshopwaarden zijn niet geverifieerd. Controleer vóór productie ook draagvermogen, materiaal, montage en de volledige tekening van de gekozen fabrikant.",
-          en: "The ten checked parts are DSH-10, DSH-20, DSH-25, DSH-30, DSH-40 and DHO-20, DHO-25, DHO-30, DHO-40, DHO-50. Each has its own Rotor Clip source link and check date in the tool. Verification covers only the groove geometry of that ring/size combination, not automatically the other ring at the same diameter. Other workshop values remain unverified. Before production, also check load capacity, material, installation and the selected manufacturer’s complete drawing.",
+          nl: "De twaalf gecontroleerde onderdelen zijn DSH-10, DSH-20, DSH-21, DSH-25, DSH-30, DSH-40 en DHO-19, DHO-20, DHO-25, DHO-30, DHO-40, DHO-50. Elk heeft in de tool een eigen Rotor Clip-bronlink en controledatum. Verificatie geldt uitsluitend voor de groefgeometrie van die ring/maten-combinatie, niet automatisch voor de andere ring bij dezelfde diameter. Overige workshopwaarden zijn niet geverifieerd. Controleer vóór productie ook draagvermogen, materiaal, montage en de volledige tekening van de gekozen fabrikant.",
+          en: "The twelve checked parts are DSH-10, DSH-20, DSH-21, DSH-25, DSH-30, DSH-40 and DHO-19, DHO-20, DHO-25, DHO-30, DHO-40, DHO-50. Each has its own Rotor Clip source link and check date in the tool. Verification covers only the groove geometry of that ring/size combination, not automatically the other ring at the same diameter. Other workshop values remain unverified. Before production, also check load capacity, material, installation and the selected manufacturer’s complete drawing.",
         },
       ],
     ],

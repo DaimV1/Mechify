@@ -1,5 +1,5 @@
 import { numberFor } from "@/lib/i18n/number";
-import { ReverseCheck } from "@/components/toolkit/reverse-check";
+import { parseQty } from "@/lib/toolkit/units";
 import { SEEGER } from "@/lib/toolkit/seeger";
 import { CirclipSection, SchemaPanel } from "@/components/toolkit/schema";
 import { useEffect, useMemo, useState } from "react";
@@ -7,6 +7,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   CIRCLIP_KINDS,
   computeGroove,
+  checkGroove,
   fmtCirclip,
   nearestStandardSizes,
   type CirclipKind,
@@ -33,7 +34,7 @@ const SEEGER_META: EngineeringSourceMeta = {
   basisType: "catalogue",
   reference: "DIN 471 (shaft) / DIN 472 (bore) workshop table",
   status: "vendor-current",
-  checkedDate: "2026-09-27",
+  checkedDate: "2026-12-16",
   validityRange: { nl: "Ø 3-100 mm, vaste nominale maten", en: "Ø 3-100 mm, fixed nominal sizes" },
   assumptions: {
     nl: "Verificatie geldt per ringtype en maat (zie bron en controledatum hieronder). Breedte is de cataloguswaarde W zonder afgeleide tolerantieklasse; diepte is nominaal. Alleen groefgeometrie — bepaalt geen axiale borgcapaciteit, groefspanning of randafstand-geschiktheid.",
@@ -128,13 +129,29 @@ export function SeegerGroovesCalc() {
     () => search.get("d") ?? readStoredDiameter({ min: 3, max: 100 }),
   );
 
+  const tr = (nl: string, en: string) => (locale === "nl" ? nl : en);
+  const [mode, setMode] = useState(search.get("mode") ?? (search.has("rev0") ? "find" : "design"));
+  const [raw, setRaw] = useState(search.get("dg") ?? search.get("rev0") ?? "");
+  const [width, setWidth] = useState(search.get("w") ?? "");
+  const [active, setActive] = useState<"d1" | "d2" | "b">();
+  const find = mode === "find";
+  const design = mode === "design";
+  const validMode = design || find || mode === "check";
+
   useEffect(() => {
     const next = new URLSearchParams(search);
+    next.delete("rev0");
+    if (design) next.delete("mode");
+    else next.set("mode", mode);
+    if (raw) next.set("dg", raw);
+    else next.delete("dg");
+    if (width) next.set("w", width);
+    else next.delete("w");
     next.set("kind", kind);
     next.set("d", diameter);
     navigate({ search: `?${next}`, hash: location.hash }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, diameter]);
+  }, [kind, diameter, mode, raw, width]);
 
   function onDia(v: string) {
     setDiameter(v);
@@ -163,6 +180,41 @@ export function SeegerGroovesCalc() {
         : validKind && !result
           ? t.noRing(d, nearest?.lower ?? null, nearest?.upper ?? null)
           : undefined;
+
+  const dg = parseQty(raw) ?? NaN;
+  const w = find && !width.trim() ? undefined : (parseQty(width) ?? NaN);
+  const validDg = dg > 0;
+  const validW = w === undefined || w > 0;
+  const matches =
+    validMode && !design && validKind && validDg && validW
+      ? checkGroove(kind, dg, w, find ? undefined : d)
+      : [];
+  const diagram = design ? result : matches.length === 1 ? matches[0].groove : null;
+  const covered = validKind
+    ? SEEGER.filter(({ d1 }) => computeGroove(kind, d1)?.source)
+        .map((r) => r.d1)
+        .join(", ")
+    : "";
+  const measureLabel = tr("Gemeten groefdiameter Dg (mm)", "Measured groove diameter Dg (mm)");
+  const widthLabel = tr("Gemeten groefbreedte W (mm)", "Measured groove width W (mm)");
+  const measureHint = tr(
+    "Meet op de bodem van de groef. Bij een as van Ø20 mm is Dg bijvoorbeeld 18,87–19,00 mm.",
+    "Measure at the groove root. For a Ø20 mm shaft, Dg is 18.87–19.00 mm.",
+  );
+  const boreHint = tr(
+    "Meet op de bodem van de groef. Bij een boring van Ø20 mm is Dg bijvoorbeeld 21,00–21,13 mm.",
+    "Measure at the groove root. For a Ø20 mm bore, Dg is 21.00–21.13 mm.",
+  );
+  const measurementError = tr(
+    "Vul een positieve maat in mm in.",
+    "Enter a positive dimension in mm.",
+  );
+  const measuredText =
+    tr("Gemeten", "Measured") +
+    " Dg = " +
+    raw +
+    " mm" +
+    (w === undefined ? "" : ", W = " + width + " mm");
 
   const copy = useMemo(() => {
     if (!result) return "";
@@ -193,7 +245,35 @@ export function SeegerGroovesCalc() {
         <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink">
           {t.heading}
         </h2>
-        <Note>{t.intro}</Note>
+        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={tr("Taak", "Task")}>
+          {Object.entries({
+            design: tr("Groef dimensioneren", "Size groove"),
+            find: tr("Seegerring bepalen", "Identify circlip"),
+            check: tr("Groef controleren", "Check groove"),
+          }).map(([id, label]) => (
+            <button
+              type="button"
+              className="rounded-md border border-border-strong px-3 py-2 text-sm aria-pressed:border-accent aria-pressed:text-accent"
+              key={id}
+              aria-pressed={mode === id}
+              onClick={() => {
+                setActive(undefined);
+                setMode(id);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <Note>
+          {design
+            ? t.intro
+            : validMode
+              ? kind === "as"
+                ? measureHint
+                : boreHint
+              : tr("Kies een taak.", "Select a task.")}
+        </Note>
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           <Field label={t.type}>
             <SelectInput
@@ -215,20 +295,67 @@ export function SeegerGroovesCalc() {
               ))}
             </SelectInput>
           </Field>
-          <Field
-            label={!validKind ? "Diameter (mm)" : kind === "as" ? t.diameterShaft : t.diameterBore}
-          >
-            <WholeMmInput
-              id="circlip-diameter"
-              value={diameter}
-              onChange={onDia}
-              aria-invalid={Boolean(diameterError)}
-              aria-describedby={diameterError ? "circlip-diameter-error" : undefined}
-            />
-          </Field>
+          {!find && (
+            <div onFocus={() => setActive("d1")}>
+              <Field
+                label={
+                  !validKind ? "Diameter (mm)" : kind === "as" ? t.diameterShaft : t.diameterBore
+                }
+              >
+                <WholeMmInput
+                  id="circlip-diameter"
+                  value={diameter}
+                  onChange={onDia}
+                  aria-invalid={Boolean(diameterError)}
+                  aria-describedby={diameterError ? "circlip-diameter-error" : undefined}
+                />
+              </Field>
+            </div>
+          )}
+          {validMode &&
+            !design &&
+            [
+              [measureLabel, raw, setRaw, "d2", validDg],
+              [
+                widthLabel + (find ? tr(" (optioneel)", " (optional)") : ""),
+                width,
+                setWidth,
+                "b",
+                validW,
+              ],
+            ].map((item) => {
+              const [label, value, update, dim, valid] = item as [
+                string,
+                string,
+                (v: string) => void,
+                "d2" | "b",
+                boolean,
+              ];
+              return (
+                <div key={dim}>
+                  <Field label={label}>
+                    <input
+                      id={"circlip-" + dim}
+                      inputMode="decimal"
+                      className="h-12 w-full rounded-md border border-border-strong bg-bg px-3 font-mono text-base text-ink focus:border-accent"
+                      value={value}
+                      onFocus={() => setActive(dim)}
+                      onChange={(e) => update(e.target.value)}
+                      aria-invalid={!valid}
+                      aria-describedby={!valid ? "error-" + dim : undefined}
+                    />
+                  </Field>
+                  {!valid && (
+                    <p id={"error-" + dim} className="text-sm text-danger">
+                      {measurementError}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
         </div>
 
-        {diameterError && (
+        {!find && diameterError && (
           <p id="circlip-diameter-error" className="mt-5 text-sm text-danger" role="alert">
             {diameterError}
           </p>
@@ -237,6 +364,94 @@ export function SeegerGroovesCalc() {
           <p id="circlip-kind-error" className="mt-5 text-sm text-muted" role="status">
             {kindError}
           </p>
+        ) : !design ? (
+          validMode && (
+            <>
+              <Note>
+                {tr("Gecontroleerde nominale maten", "Verified nominal sizes")} ({standard}) ·{" "}
+                {covered} mm
+              </Note>
+              <div aria-live="polite">
+                {validDg && validW && (find || !diameterError) && !matches.length && (
+                  <Note>
+                    {find
+                      ? tr(
+                          "Geen kandidaat binnen de gecontroleerde maten. Gebruik voor de nominale diameter ‘Groef dimensioneren’.",
+                          "No candidate among verified sizes. For a nominal diameter, choose ‘Size groove’.",
+                        )
+                      : tr(
+                          "Geen gecontroleerde grensmaten voor deze nominale maat. Raadpleeg de fabrikant.",
+                          "No verified limits for this nominal size. Consult the manufacturer.",
+                        )}
+                  </Note>
+                )}
+                {matches.map(({ d1, groove, source, diameterOK, tooNarrow }) => {
+                  const title =
+                    (find ? tr("Mogelijke ring", "Candidate") : tr("Referentie", "Reference")) +
+                    " · " +
+                    source.part +
+                    " · " +
+                    t.copyKind[kind] +
+                    " Ø" +
+                    d1 +
+                    " mm (" +
+                    standard +
+                    ")";
+                  const diameterReport =
+                    (diameterOK
+                      ? tr("Binnen bereik", "Within range")
+                      : tr("Buiten bereik", "Outside range")) +
+                    " · " +
+                    diameterText(locale, groove) +
+                    " mm";
+                  const widthReport =
+                    (w === undefined
+                      ? tr("Niet gemeten", "Not measured")
+                      : tooNarrow
+                        ? tr("Te smal", "Too narrow")
+                        : source.widthMinimumSource
+                          ? tr("Minimum gehaald", "Minimum met")
+                          : tr("Geen tolerantie bekend", "Tolerance unknown")) +
+                    " · " +
+                    widthText(locale, groove) +
+                    " mm";
+                  const limit = source.widthMinimumSource
+                    ? t.widthLimit
+                    : tr(
+                        "W is een referentiemaat. De breedte is niet getoetst.",
+                        "W is a reference value. Width has not been checked.",
+                      );
+                  return (
+                    <div key={source.part} className="mt-4">
+                      <a className="font-semibold underline" href={source.url}>
+                        {title}
+                      </a>
+                      <ResultGrid
+                        items={[
+                          { label: t.grooveDiameter, value: diameterReport },
+                          { label: t.grooveWidth, value: widthReport },
+                        ]}
+                      />
+                      <Note>{limit}</Note>
+                      <CopyResult
+                        text={[
+                          title,
+                          measuredText,
+                          "Dg: " + diameterReport,
+                          "W: " + widthReport,
+                          limit,
+                          source.url,
+                          source.checkedDate,
+                          metaCopyLine(SEEGER_META, locale),
+                        ].join("\n")}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              <CopyLink />
+            </>
+          )
         ) : result ? (
           <>
             <p
@@ -284,23 +499,6 @@ export function SeegerGroovesCalc() {
           </>
         ) : null}
         <SourceMetaBadge meta={SEEGER_META} />
-        <ReverseCheck
-          title={
-            locale === "nl"
-              ? "Geverifieerde kandidaten bij gemeten groefdiameter"
-              : "Verified candidates by measured groove diameter"
-          }
-          labels={["Ø (mm)"]}
-          evaluate={([measured]) =>
-            SEEGER.flatMap(({ d1 }) => {
-              if (!CIRCLIP_KINDS.some((k) => k.id === kind)) return [];
-              const src = computeGroove(kind, d1)?.source;
-              return src && src.diameterMin <= measured && measured <= src.diameterMax
-                ? [src.part + " · Ø" + d1 + " mm"]
-                : [];
-            })
-          }
-        />
       </CalcPanel>
       {validKind && (
         <SchemaPanel
@@ -312,12 +510,13 @@ export function SeegerGroovesCalc() {
         >
           <CirclipSection
             kind={kind}
-            d1={result ? d : undefined}
-            d2={result?.grooveDiameter}
-            b={result?.grooveWidth}
-            t={result?.grooveDepth}
-            diameterLimits={result?.source ? diameterText(locale, result) : undefined}
-            widthMinimum={Boolean(result?.source?.widthMinimumSource)}
+            activeDimension={active}
+            d1={diagram ? (design ? d : matches[0].d1) : undefined}
+            d2={diagram?.grooveDiameter}
+            b={diagram?.grooveWidth}
+            t={diagram?.grooveDepth}
+            diameterLimits={diagram?.source ? diameterText(locale, diagram) : undefined}
+            widthMinimum={Boolean(diagram?.source?.widthMinimumSource)}
           />
         </SchemaPanel>
       )}
@@ -339,36 +538,39 @@ export function SeegerGroovesCalc() {
                 </tr>
               </thead>
               <tbody>
-                {[8, 10, 12, 15, 16, 18, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100].map(
-                  (dia) => {
-                    const r = computeGroove(kind, dia);
-                    return (
-                      <tr key={dia} className={dia === d ? "is-active" : ""}>
-                        <th scope="row" className="normal-case">
-                          {dia}
-                        </th>
-                        <td>{r ? `Ø${diameterText(locale, r)}` : "—"}</td>
-                        <td>{r ? `${widthText(locale, r)} W` : "—"}</td>
-                        <td>{r ? numberFor(locale, fmtCirclip, r.grooveDepth) : "—"}</td>
-                        <td>
-                          {r ? (
-                            r.source ? (
-                              <a className="underline" href={r.source.url}>
-                                {r.source.part} · {r.source.checkedDate}
-                              </a>
-                            ) : locale === "nl" ? (
-                              "niet geverifieerd"
-                            ) : (
-                              "not verified"
-                            )
+                {[
+                  8, 10, 12, 15, 16, 18, 19, 20, 21, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100,
+                ].map((dia) => {
+                  const r = computeGroove(kind, dia);
+                  return (
+                    <tr
+                      key={dia}
+                      className={dia === (find ? matches[0]?.d1 : d) ? "is-active" : ""}
+                    >
+                      <th scope="row" className="normal-case">
+                        {dia}
+                      </th>
+                      <td>{r ? `Ø${diameterText(locale, r)}` : "—"}</td>
+                      <td>{r ? `${widthText(locale, r)} W` : "—"}</td>
+                      <td>{r ? numberFor(locale, fmtCirclip, r.grooveDepth) : "—"}</td>
+                      <td>
+                        {r ? (
+                          r.source ? (
+                            <a className="underline" href={r.source.url}>
+                              {r.source.part} · {r.source.checkedDate}
+                            </a>
+                          ) : locale === "nl" ? (
+                            "niet geverifieerd"
                           ) : (
-                            "—"
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  },
-                )}
+                            "not verified"
+                          )
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

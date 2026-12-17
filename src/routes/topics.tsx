@@ -172,6 +172,10 @@ export function TopicArticle() {
                   <a href="https://www.rotorclip.com/product/dsh-20/">Rotor Clip DSH-20</a>
                   {" · "}
                   <a href="https://www.rotorclip.com/product/dho-20/">Rotor Clip DHO-20</a>
+                  {" · "}
+                  <a href="https://www.rotorclip.com/product/dsh-21/">Rotor Clip DSH-21</a>
+                  {" · "}
+                  <a href="https://www.rotorclip.com/product/dho-19/">Rotor Clip DHO-19</a>
                 </dd>
               )}
               {a.slug === "spiebaan-toleranties-kiezen" && (

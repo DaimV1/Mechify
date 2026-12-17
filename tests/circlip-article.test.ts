@@ -6,7 +6,7 @@ import { SEEGER_SOURCES } from "../src/lib/toolkit/seeger.ts";
 it("circlip article describes current per-part evidence without unsupported tolerance classes", () => {
   const article = articles.find((a) => a.slug === "borgveer-twee-groeven-niet-een");
   assert.ok(article);
-  assert.equal(article.reviewedDateIso, "2026-09-27");
+  assert.equal(article.reviewedDateIso, "2026-12-16");
   for (const locale of ["nl", "en"] as const) {
     const text = [
       article.basis[locale],

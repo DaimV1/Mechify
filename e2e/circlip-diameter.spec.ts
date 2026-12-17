@@ -34,7 +34,7 @@ for (const locale of ["nl", "en"] as const) {
           const diagram = page
             .locator('svg[role="img"]')
             .filter({ has: page.locator("text", { hasText: "d₁" }) });
-          for (const label of ["d₁", "d₂", "b", "t"]) {
+          for (const label of ["d₁", "d₂", "W", "t"]) {
             await expect(
               diagram.locator("text", { hasText: new RegExp(`^${label}$`) }),
             ).toHaveCount(1);
