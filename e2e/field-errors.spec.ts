@@ -116,10 +116,10 @@ for (const locale of ["nl", "en"] as const) {
     },
     {
       route: "pneumatic-cylinder",
+      // Sizing now uses efficiency directly. Invalid η must suppress the result.
       input: "pneu-efficiency",
       key: "eta",
       value: "1.1",
-      optional: true,
       eta: true,
     },
     {
@@ -165,6 +165,14 @@ for (const locale of ["nl", "en"] as const) {
       await input.fill(example.eta ? "0.85" : "40");
       await expect(input).not.toHaveAttribute("aria-invalid");
       await expect(page.locator(`#${example.input}-error`)).toHaveCount(0);
+      if (example.input === "pneu-efficiency") {
+        await expect(
+          page.getByRole("button", {
+            name: locale === "en" ? "Copy result" : "Kopieer resultaat",
+            exact: true,
+          }),
+        ).toBeVisible();
+      }
     });
   }
 

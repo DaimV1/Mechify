@@ -22,6 +22,8 @@ for (const locale of ["nl", "en"] as const) {
     page,
   }) => {
     const prefix = locale === "en" ? "/en" : "";
+    // A shared link can differ from the user’s explicitly saved homepage language.
+    const preference = locale === "en" ? "nl" : "en";
     for (const tool of diameterTools) {
       await page.goto(`${prefix}/tools/${tool.slug}?d=35&${tool.query}`, {
         waitUntil: "networkidle",
@@ -30,10 +32,11 @@ for (const locale of ["nl", "en"] as const) {
       await expect
         .poll(() => page.evaluate(() => sessionStorage.getItem("mechify-diameter")))
         .toBe("40");
-      await page.evaluate(() => {
+      await page.evaluate((saved) => {
+        localStorage.setItem("mechify-locale", saved);
         sessionStorage.setItem("unrelated-preference", "keep");
         localStorage.setItem("unrelated-preference", "keep");
-      });
+      }, preference);
       await page
         .getByRole("button", {
           name: locale === "en" ? "↺ Reset input" : "↺ Reset invoer",
@@ -52,7 +55,7 @@ for (const locale of ["nl", "en"] as const) {
           local: localStorage.getItem("unrelated-preference"),
           locale: localStorage.getItem("mechify-locale"),
         })),
-      ).toEqual({ diameter: null, session: "keep", local: "keep", locale });
+      ).toEqual({ diameter: null, session: "keep", local: "keep", locale: preference });
       await page.reload({ waitUntil: "networkidle" });
       await expect(page.locator(tool.input)).toHaveValue("20");
       const other = tool.slug === "fit-tolerances" ? diameterTools[1] : diameterTools[0];

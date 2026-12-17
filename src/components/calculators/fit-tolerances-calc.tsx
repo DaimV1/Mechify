@@ -1,12 +1,11 @@
 import { numberFor } from "@/lib/i18n/number";
-import { ReverseCheck } from "@/components/toolkit/reverse-check";
+import { parseQty } from "@/lib/toolkit/units";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   absoluteLimits,
   BANDS,
   DISPUTED_P6_FIRST_BAND,
-  fmtAbsolute,
   FITS,
   HOLE_FIELDS,
   SHAFT_FIELDS,
@@ -17,7 +16,6 @@ import {
   holeDeviationAt,
   holeExtendable,
   isExtendedBand,
-  pairRange,
   shaftDeviationAt,
   shaftExtendable,
 } from "@/lib/calculators/iso286";
@@ -33,7 +31,6 @@ import {
   Field,
   KindDot,
   Note,
-  parseNum,
   ResultGrid,
   SelectInput,
   SourceLink,
@@ -191,6 +188,12 @@ export function FitTolerancesCalc() {
     () => search.get("d") ?? readStoredDiameter({ min: 4, max: 3150 }),
   );
   const [fitId, setFitId] = useState(() => search.get("fit") ?? "H7/h6");
+  const [mode, setMode] = useState(
+    () => search.get("mode") ?? (search.has("rev0") || search.has("rev1") ? "clearance" : "fit"),
+  );
+  const [bounds, setBounds] = useState(() => [search.get("rev0") ?? "", search.get("rev1") ?? ""]);
+  const byClearance = mode === "clearance";
+  const tr = (nl: string, en: string) => (locale === "nl" ? nl : en);
   const validFit = FITS.some((f) => f.id === fitId);
   const fitError = validFit
     ? undefined
@@ -202,13 +205,18 @@ export function FitTolerancesCalc() {
     const next = new URLSearchParams(search);
     next.set("d", diameter);
     next.set("fit", fitId);
+    if (mode !== "fit" || search.has("mode") || bounds.some(Boolean)) next.set("mode", mode);
+    bounds.forEach((value, i) => {
+      if (value) next.set("rev" + i, value);
+      else next.delete("rev" + i);
+    });
     navigate({ search: `?${next}`, hash: location.hash }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [diameter, fitId]);
+  }, [diameter, fitId, mode, bounds]);
 
   function onDia(v: string) {
     setDiameter(v);
-    const n = parseNum(v);
+    const n = parseQty(v);
     if (n != null && Number.isInteger(n)) storeDiameter(String(n));
   }
 
@@ -216,12 +224,14 @@ export function FitTolerancesCalc() {
     const range = clearanceRangeNl(min, max);
     return locale === "en" ? range.replaceAll(",", ".") : range;
   };
+  const pairRange = (upper: number, lower: number) =>
+    `${numberFor(locale, mmFromUm, upper)} / ${numberFor(locale, mmFromUm, lower)}`;
   const bandLabel = (band: (typeof BANDS)[number]) => (locale === "nl" ? band.label : band.labelEn);
   const fitUse = (f: (typeof FITS)[number]) => (locale === "nl" ? f.use : f.useEn);
   const kindText = (kind: { text: string; textEn: string }) =>
     locale === "nl" ? kind.text : kind.textEn;
 
-  const dRaw = parseNum(diameter);
+  const dRaw = parseQty(diameter);
   const isEmpty = diameter.trim() === "";
   const diameterError =
     dRaw == null || dRaw <= 0 ? t.fillPositive : dRaw > 3150 ? t.fillRange : undefined;
@@ -239,12 +249,35 @@ export function FitTolerancesCalc() {
     !fitExtendable(fitId);
   const disputedP6 = DISPUTED_P6_FIRST_BAND && activeBand === 0 && result?.fit.shaft === "p6";
 
+  const [lower, upper] = bounds.map(parseQty);
+  const reversed = lower !== null && upper !== null && lower > upper;
+  const matches =
+    byClearance && !diameterError && lower !== null && upper !== null && !reversed
+      ? FITS.flatMap((f) => {
+          if (DISPUTED_P6_FIRST_BAND && activeBand === 0 && f.shaft === "p6") return [];
+          const r = computeFit(d, f.id);
+          if (!r || r.minC < lower || r.maxC > upper) return [];
+          const hole = absoluteLimits(d, r.ES, r.EI);
+          const shaft = absoluteLimits(d, r.es, r.ei);
+          if (shaft.min <= 0) return [];
+          return [{ ...r, hole, shaft }];
+        })
+      : [];
+  function limitsText({ min, max }: { min: number; max: number }, separator = " … ") {
+    const format = new Intl.NumberFormat(locale, {
+      minimumFractionDigits: 3,
+      maximumFractionDigits: 9,
+      useGrouping: false,
+    });
+    return `${format.format(min)}${separator}${format.format(max)} mm`;
+  }
+
   const copy = useMemo(() => {
     if (!result || !holeLimits || !shaftLimits) return "";
     return [
       t.copyLine(d, result.fit.id, bandLabel(result.band)),
-      `${t.hole} ${result.fit.hole}  ${numberFor(locale, mmFromUm, result.ES)} / ${numberFor(locale, mmFromUm, result.EI)} mm  (${t.absoluteLimits}: ${numberFor(locale, fmtAbsolute, holeLimits.min)} / ${numberFor(locale, fmtAbsolute, holeLimits.max)} mm)`,
-      `${t.shaft} ${result.fit.shaft}  ${numberFor(locale, mmFromUm, result.es)} / ${numberFor(locale, mmFromUm, result.ei)} mm  (${t.absoluteLimits}: ${numberFor(locale, fmtAbsolute, shaftLimits.min)} / ${numberFor(locale, fmtAbsolute, shaftLimits.max)} mm)`,
+      `${t.hole} ${result.fit.hole}  ${numberFor(locale, mmFromUm, result.ES)} / ${numberFor(locale, mmFromUm, result.EI)} mm  (${t.absoluteLimits}: ${limitsText(holeLimits, " / ")})`,
+      `${t.shaft} ${result.fit.shaft}  ${numberFor(locale, mmFromUm, result.es)} / ${numberFor(locale, mmFromUm, result.ei)} mm  (${t.absoluteLimits}: ${limitsText(shaftLimits, " / ")})`,
       `${t.clearanceMinMax}  ${numberFor(locale, mmFromUm, result.minC)} … ${numberFor(locale, mmFromUm, result.maxC)} mm`,
       metaCopyLine(FIT_META, locale),
     ].join("\n");
@@ -258,8 +291,39 @@ export function FitTolerancesCalc() {
         <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink">
           {t.heading}
         </h2>
-        <Note>{t.intro}</Note>
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <div
+          className="my-4 flex flex-wrap gap-2"
+          role="group"
+          aria-label={tr("Wat wil je bepalen?", "What do you need?")}
+        >
+          {[
+            ["fit", tr("Speling berekenen", "Calculate clearance")],
+            ["clearance", tr("Passing zoeken", "Find a fit")],
+          ].map(([id, label]) => (
+            <button
+              type="button"
+              className="rounded-md border border-border-strong px-3 py-2 text-sm aria-pressed:border-accent aria-pressed:text-accent"
+              key={id}
+              aria-pressed={mode === id}
+              onClick={() => setMode(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <Note>
+          {byClearance
+            ? tr(
+                "Vul de toegestane speling in µm in. Het hele bereik van een voorkeurpassing moet binnen je grenzen vallen. Negatieve speling betekent overmaat.",
+                "Enter the permitted clearance in µm. The full range of a preferred fit must lie within your limits. Negative clearance means interference.",
+              )
+            : t.intro}
+        </Note>
+        <div
+          className={
+            byClearance ? "mt-6 grid gap-4 sm:grid-cols-3" : "mt-6 grid gap-4 sm:grid-cols-2"
+          }
+        >
           <ValidatedNumField
             label={t.diameterLabel}
             id="fit-diameter"
@@ -268,32 +332,59 @@ export function FitTolerancesCalc() {
             onChange={onDia}
             error={diameterError}
           />
-          <Field label={t.fitLabel}>
-            <SelectInput
-              id="fit-select"
-              value={validFit ? fitId : ""}
-              onChange={setFitId}
-              aria-invalid={Boolean(fitError)}
-              aria-describedby={fitError ? "fit-selection-error" : undefined}
-            >
-              {!validFit && (
-                <option value="" disabled>
-                  {locale === "nl" ? "Kies passing" : "Choose fit"}
-                </option>
+          {byClearance
+            ? bounds.map((value, i) => {
+                const error =
+                  (i === 0 ? lower : upper) === null
+                    ? tr("Vul een geldig getal in.", "Enter a valid number.")
+                    : i === 1 && reversed
+                      ? tr(
+                          "Het maximum mag niet lager zijn dan het minimum.",
+                          "Maximum cannot be below minimum.",
+                        )
+                      : undefined;
+                return (
+                  <ValidatedNumField
+                    key={i}
+                    id={i === 0 ? "fit-min" : "fit-max"}
+                    label={i === 0 ? "Minimum (µm)" : "Maximum (µm)"}
+                    value={value}
+                    onChange={(v) =>
+                      setBounds((prev) => prev.map((entry, j) => (i === j ? v : entry)))
+                    }
+                    validationVisible={reversed || value.trim() !== ""}
+                    error={error}
+                  />
+                );
+              })
+            : mode === "fit" && (
+                <Field label={t.fitLabel}>
+                  <SelectInput
+                    id="fit-select"
+                    value={validFit ? fitId : ""}
+                    onChange={setFitId}
+                    aria-invalid={Boolean(fitError)}
+                    aria-describedby={fitError ? "fit-selection-error" : undefined}
+                  >
+                    {!validFit && (
+                      <option value="" disabled>
+                        {locale === "nl" ? "Kies passing" : "Choose fit"}
+                      </option>
+                    )}
+                    {FITS.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.id}
+                        {fitExtendable(f.id) ? "" : t.upTo50}
+                      </option>
+                    ))}
+                  </SelectInput>
+                  {fitError && (
+                    <p id="fit-selection-error" role="alert" className="text-sm text-danger">
+                      {fitError}
+                    </p>
+                  )}
+                </Field>
               )}
-              {FITS.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.id}
-                  {fitExtendable(f.id) ? "" : t.upTo50}
-                </option>
-              ))}
-            </SelectInput>
-            {fitError && (
-              <p id="fit-selection-error" role="alert" className="text-sm text-danger">
-                {fitError}
-              </p>
-            )}
-          </Field>
         </div>
 
         {isEmpty ? (
@@ -304,6 +395,67 @@ export function FitTolerancesCalc() {
           <p className="mt-5 text-sm text-muted" role="status">
             {diameterError}
           </p>
+        ) : byClearance ? (
+          <div className="mt-5 text-sm" aria-live="polite">
+            {activeBand === 0 && (
+              <Note>
+                {tr(
+                  "Tot en met Ø3 mm is alleen H7/h6 beschikbaar. De betwiste p6-waarde is uitgesloten.",
+                  "Up to and including Ø3 mm only H7/h6 is available. The disputed p6 value is excluded.",
+                )}
+              </Note>
+            )}
+            {activeBandExtended && (
+              <Note>
+                {t.extendedNote} {t.onlyTo50}
+              </Note>
+            )}
+            {lower === null || upper === null ? (
+              <Note>{tr("Vul beide spelingsgrenzen in.", "Enter both clearance limits.")}</Note>
+            ) : reversed ? null : !matches.length ? (
+              <Note>
+                {tr(
+                  "Geen beschikbare voorkeurpassing voldoet. Controleer de grenzen en de nominale diameter.",
+                  "No available preferred fit meets these limits. Check the limits and nominal diameter.",
+                )}
+              </Note>
+            ) : (
+              <>
+                <p className="text-muted">
+                  {tr("Passende combinaties", "Matching fits")} · {matches.length} · {t.band}{" "}
+                  {bandLabel(BANDS[activeBand])} mm
+                </p>
+                <ul className="my-3 grid gap-3 tabular-nums">
+                  {matches.map(({ fit, minC, maxC, hole, shaft }) => (
+                    <li key={fit.id} className="rounded-md border border-border-strong p-3">
+                      <p className="font-semibold text-accent">
+                        {fit.id} · {minC} … {maxC} µm
+                      </p>
+                      <p>
+                        {t.hole} {fit.hole} · {limitsText(hole)}
+                      </p>
+                      <p>
+                        {t.shaft} {fit.shaft} · {limitsText(shaft)}
+                      </p>
+                      <button
+                        type="button"
+                        className="mt-2 text-accent hover:underline"
+                        onClick={() => {
+                          setMode("fit");
+                          setFitId(fit.id);
+                        }}
+                      >
+                        {tr("Bekijk passing", "View fit")} {fit.id} →
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <CopyLink />
+              </>
+            )}
+          </div>
+        ) : mode !== "fit" ? (
+          <p role="alert">{tr("Kies een rekenrichting.", "Select a calculation mode.")}</p>
         ) : fitError ? null : fitOutOfBandRange ? (
           <p className="mt-5 text-sm text-muted" role="status">
             {t.noFormula(fitId, d, BANDS[activeBand] ? bandLabel(BANDS[activeBand]) : "")}
@@ -342,13 +494,13 @@ export function FitTolerancesCalc() {
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <CadCallout
                   designation={`Ø${d}${result.fit.hole}`}
-                  limits={`${numberFor(locale, fmtAbsolute, holeLimits.min)} / ${numberFor(locale, fmtAbsolute, holeLimits.max)} mm`}
-                  copyText={`Ø${d}${result.fit.hole} → ${numberFor(locale, fmtAbsolute, holeLimits.min)} / ${numberFor(locale, fmtAbsolute, holeLimits.max)} mm`}
+                  limits={`${limitsText(holeLimits, " / ")}`}
+                  copyText={`Ø${d}${result.fit.hole} → ${limitsText(holeLimits, " / ")}`}
                 />
                 <CadCallout
                   designation={`Ø${d}${result.fit.shaft}`}
-                  limits={`${numberFor(locale, fmtAbsolute, shaftLimits.min)} / ${numberFor(locale, fmtAbsolute, shaftLimits.max)} mm`}
-                  copyText={`Ø${d}${result.fit.shaft} → ${numberFor(locale, fmtAbsolute, shaftLimits.min)} / ${numberFor(locale, fmtAbsolute, shaftLimits.max)} mm`}
+                  limits={`${limitsText(shaftLimits, " / ")}`}
+                  copyText={`Ø${d}${result.fit.shaft} → ${limitsText(shaftLimits, " / ")}`}
                 />
               </div>
             ) : null}
@@ -367,24 +519,6 @@ export function FitTolerancesCalc() {
           </>
         )}
         <SourceMetaBadge meta={FIT_META} />
-        <ReverseCheck
-          title={
-            locale === "nl"
-              ? "Passingen bij gewenste speling (negatief = overmaat)"
-              : "Fits by clearance (negative = interference)"
-          }
-          labels={["Min (µm)", "Max (µm)"]}
-          evaluate={([lo, hi]) =>
-            FITS.flatMap((f) => {
-              if (diameterError || (DISPUTED_P6_FIRST_BAND && d <= 3 && f.shaft === "p6"))
-                return [];
-              const r = computeFit(d, f.id);
-              return r && r.minC >= lo && r.maxC <= hi
-                ? [f.id + " · " + r.minC + " … " + r.maxC + " µm"]
-                : [];
-            })
-          }
-        />
       </CalcPanel>
 
       <section className="mt-12">

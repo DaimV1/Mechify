@@ -1,5 +1,5 @@
 import { numberFor } from "@/lib/i18n/number";
-import { ReverseCheck } from "@/components/toolkit/reverse-check";
+import { parseQty, formatQty } from "@/lib/toolkit/units";
 import { OringGroove, SchemaPanel } from "@/components/toolkit/schema";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -149,6 +149,14 @@ export function OringGroovesCalc() {
   const [search] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const tr = (nl: string, en: string) => (locale === "nl" ? nl : en);
+  const [mode, setMode] = useState(
+    search.get("mode") ?? (search.has("rev0") || search.has("rev1") ? "check" : "design"),
+  );
+  const checking = mode === "check";
+  const design = mode === "design";
+  const [depth, setDepth] = useState(search.get("rev0") ?? "");
+  const [width, setWidth] = useState(search.get("rev1") ?? "");
   const [cord, setCord] = useState(search.get("cord") ?? "3.55");
   const [direction, setDirection] = useState(search.get("dir") ?? "radiaal");
   const directionValid = direction === "radiaal" || direction === "axiaal";
@@ -173,6 +181,12 @@ export function OringGroovesCalc() {
 
   useEffect(() => {
     const next = new URLSearchParams(search);
+    if (design && !depth && !width) next.delete("mode");
+    else next.set("mode", mode);
+    if (depth) next.set("rev0", depth);
+    else next.delete("rev0");
+    if (width) next.set("rev1", width);
+    else next.delete("rev1");
     next.set("cord", cord);
     next.set("dir", direction);
     next.set("seal", sealType);
@@ -180,7 +194,7 @@ export function OringGroovesCalc() {
     next.set("wf", widthFactor);
     navigate({ search: `?${next}`, hash: location.hash }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cord, direction, sealType, squeeze, widthFactor]);
+  }, [cord, direction, sealType, squeeze, widthFactor, mode, depth, width]);
 
   function onSealType(id: SealType) {
     setSealType(id);
@@ -188,7 +202,7 @@ export function OringGroovesCalc() {
     if (s) setSqueeze(String(s.default));
   }
 
-  const cordVal = parseNum(cord);
+  const cordVal = parseQty(cord);
   const cordValid = cordVal != null && STANDARD_CORDS.includes(cordVal);
   const cordError = cordValid
     ? undefined
@@ -218,6 +232,92 @@ export function OringGroovesCalc() {
     squeezeVal != null &&
     (squeezeVal < seal.squeezeMin || squeezeVal > seal.squeezeMax);
 
+  const measuredDepth = parseQty(depth);
+  const measuredWidth = parseQty(width);
+  const sizeError = (v: number | null) =>
+    v == null || v <= 0
+      ? tr("Vul een positieve maat in mm in.", "Enter a positive dimension in mm.")
+      : v < 1e-12 || v > 1e12
+        ? tr("Maat buiten het rekenbereik.", "Dimension outside calculation range.")
+        : undefined;
+  function checkResult() {
+    if (
+      !cordValid ||
+      !seal ||
+      !directionValid ||
+      !measuredDepth ||
+      !measuredWidth ||
+      sizeError(measuredDepth) ||
+      sizeError(measuredWidth)
+    )
+      return null;
+    const compression = 100 * (1 - measuredDepth / cordVal);
+    const fill = (100 * ((Math.PI * cordVal ** 2) / 4)) / (measuredDepth * measuredWidth);
+    // Allow only floating point noise at the inclusive squeeze limits.
+    const outside = compression < seal.squeezeMin - 1e-12 || compression > seal.squeezeMax + 1e-12;
+    const warnings = [
+      fill > 100 &&
+        tr(
+          "Overvuld (>100%). De ringdoorsnede is groter dan de groefdoorsnede.",
+          "Overfilled (>100%). Ring area exceeds groove area.",
+        ),
+      fill === 100 && tr("Geen ruimte voor zwelling.", "No room for swelling."),
+      compression <= 0
+        ? tr("Geen compressie.", "No compression.")
+        : outside && tr("Compressie buiten de richtwaarde.", "Squeeze outside the guideline."),
+    ].filter(Boolean);
+    const guide = t.squeeze(seal.squeezeMin, seal.squeezeMax);
+    const note = tr(
+      "Rechthoekige doorsnede zonder rek, zwelling of toleranties. Controleer de toepassing bij de fabrikant.",
+      "Rectangular section without stretch, swelling or tolerances. Verify the application with the manufacturer.",
+    );
+    const percent = (n: number) =>
+      n.toLocaleString(locale, {
+        maximumSignificantDigits: 6,
+        useGrouping: false,
+        notation: Math.abs(n) > 1e7 || (n !== 0 && Math.abs(n) < 1e-5) ? "scientific" : "standard",
+      });
+    const fillText =
+      percent(fill) === "100" && fill !== 100 ? (fill > 100 ? ">100" : "<100") : percent(fill);
+    const depthLabel = direction === "radiaal" ? t.depthRadial : t.depthAxial;
+    const summary = [
+      tr("Bestaande groef", "Existing groove"),
+      t.copy(
+        formatQty(cordVal, locale),
+        sealLabel(seal),
+        percent(compression),
+        depthLabel,
+        formatQty(measuredDepth, locale),
+        formatQty(measuredWidth, locale),
+        fillText,
+      ),
+      guide,
+      ...warnings,
+      note,
+    ].join("\n");
+    return (
+      <>
+        <ResultGrid
+          items={[
+            { label: tr("Compressie", "Squeeze"), value: percent(compression) + " %" },
+            { label: t.fillPercent, value: fillText + " %" },
+          ]}
+        />
+        <p className="mt-4 text-sm text-muted">{guide}</p>
+        {warnings.length > 0 && (
+          <p role="alert" className="mt-3 text-sm text-danger">
+            {warnings.join(" ")}
+          </p>
+        )}
+        <Note>{note}</Note>
+        <div className="flex flex-wrap gap-2">
+          {fill < 100 && compression > 0 && <CopyResult text={summary} />}
+          <CopyLink />
+        </div>
+      </>
+    );
+  }
+
   const copy = useMemo(() => {
     if (!result || result.overfilled || !seal) return "";
     const depthLabel = direction === "radiaal" ? t.depthRadial : t.depthAxial;
@@ -245,9 +345,34 @@ export function OringGroovesCalc() {
       <CalcPanel>
         <CalcEyebrow />
         <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink">
-          {t.heading}
+          {design ? t.heading : tr("O-ringgroef", "O-ring groove")}
         </h2>
-        <Note>{t.intro}</Note>
+        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={tr("Taak", "Task")}>
+          {Object.entries({
+            design: tr("Groef dimensioneren", "Size groove"),
+            check: tr("Groef controleren", "Check groove"),
+          }).map(([id, label]) => (
+            <button
+              type="button"
+              className="rounded-md border border-border-strong px-3 py-2 text-sm aria-pressed:border-accent aria-pressed:text-accent"
+              key={id}
+              aria-pressed={mode === id}
+              onClick={() => setMode(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <Note>
+          {design
+            ? t.intro
+            : checking
+              ? tr(
+                  "Meet de effectieve hoogte van de gesloten groef in de compressierichting en de breedte loodrecht daarop. Neem bij radiale afdichting de spleet mee.",
+                  "Measure the closed gland height in the squeeze direction and the width across it. Include clearance for radial seals.",
+                )
+              : tr("Kies een taak.", "Choose a task.")}
+        </Note>
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           <div className="flex min-w-0 flex-1 flex-col gap-2 text-sm text-muted">
             <label htmlFor="oring-cord">{t.cordDiameter}</label>
@@ -322,20 +447,46 @@ export function OringGroovesCalc() {
               </p>
             )}
           </Field>
-          <Field label={seal ? t.squeeze(seal.squeezeMin, seal.squeezeMax) : "Squeeze %"}>
-            <NumInput id="oring-squeeze" value={squeeze} onChange={setSqueeze} />
-          </Field>
-          <ValidatedNumField
-            label={t.widthFactor}
-            id="oring-width"
-            value={widthFactor}
-            onChange={setWidthFactor}
-            error={widthError}
-            validateInitially={search.has("wf")}
-          />
+          {checking && (
+            <>
+              <ValidatedNumField
+                label={tr("Effectieve groefdiepte (mm)", "Effective groove depth (mm)")}
+                id="oring-depth-check"
+                value={depth}
+                onChange={setDepth}
+                error={sizeError(measuredDepth)}
+                validationVisible={depth !== "" ? true : undefined}
+              />
+              <ValidatedNumField
+                label={t.grooveWidth + " (mm)"}
+                id="oring-width-check"
+                value={width}
+                onChange={setWidth}
+                error={sizeError(measuredWidth)}
+                validationVisible={width !== "" ? true : undefined}
+              />
+            </>
+          )}
+          {design && (
+            <>
+              <Field label={seal ? t.squeeze(seal.squeezeMin, seal.squeezeMax) : "Squeeze %"}>
+                <NumInput id="oring-squeeze" value={squeeze} onChange={setSqueeze} />
+              </Field>
+              <ValidatedNumField
+                label={t.widthFactor}
+                id="oring-width"
+                value={widthFactor}
+                onChange={setWidthFactor}
+                error={widthError}
+                validateInitially={search.has("wf")}
+              />
+            </>
+          )}
         </div>
 
-        {cordError || widthError || !seal || !directionValid ? null : !result ? (
+        {checking ? (
+          checkResult()
+        ) : !design || cordError || widthError || !seal || !directionValid ? null : !result ? (
           <p className="mt-5 text-sm text-muted" role="status">
             {t.fillValid}
           </p>
@@ -373,32 +524,8 @@ export function OringGroovesCalc() {
           </>
         )}
         <SourceMetaBadge meta={ORING_META} />
-        <ReverseCheck
-          title={
-            locale === "nl"
-              ? "Bestaande groef toetsen met gekozen koord"
-              : "Check existing groove with selected cord"
-          }
-          labels={[
-            locale === "nl" ? "Diepte (mm)" : "Depth (mm)",
-            locale === "nl" ? "Breedte (mm)" : "Width (mm)",
-          ]}
-          evaluate={([depth, width]) => {
-            if (!cordVal || !cordValid || depth <= 0 || width <= 0) return [];
-            const squeezePct = 100 * (1 - depth / cordVal);
-            const fill = (25 * Math.PI * cordVal ** 2) / (depth * width);
-            const fmt = (n: number) =>
-              n.toLocaleString(locale, { maximumFractionDigits: 3 }) + " %";
-            return [
-              (locale === "nl" ? "Compressie " : "Squeeze ") + fmt(squeezePct),
-              (locale === "nl" ? "Vulgraad " : "Fill ") + fmt(fill),
-              ...(fill > 100 ? [locale === "nl" ? "Overvuld (>100%)" : "Overfilled (>100%)"] : []),
-              ...(squeezePct <= 0 ? [locale === "nl" ? "Geen compressie" : "No compression"] : []),
-            ];
-          }}
-        />
       </CalcPanel>
-      {directionValid && (
+      {design && directionValid && (
         <SchemaPanel
           caption={
             locale === "en"
@@ -414,49 +541,51 @@ export function OringGroovesCalc() {
         </SchemaPanel>
       )}
 
-      <section className="mt-12">
-        <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
-          {t.standardCords}
-        </h2>
-        <div className="table-scroll mt-4" tabIndex={0}>
-          <table className="ref-table">
-            <thead>
-              <tr>
-                <th>{t.thCord}</th>
-                <th>
-                  {seal
-                    ? t.thDepthAt(seal.default)
-                    : locale === "nl"
-                      ? "Groefdiepte"
-                      : "Groove depth"}
-                </th>
-                <th>{t.grooveWidth}</th>
-                <th>{t.fillPercent}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {STANDARD_CORDS.map((c) => {
-                const r = seal ? computeOringGroove(c, seal.default, widthFactorVal) : null;
-                return (
-                  <tr key={c} className={cordVal === c ? "is-active" : ""}>
-                    <th scope="row" className="normal-case">
-                      {c.toFixed(2)}
-                    </th>
-                    <td>{r ? `${numberFor(locale, fmtOring, r.depth)} mm` : "—"}</td>
-                    <td>{r ? `${numberFor(locale, fmtOring, r.width)} mm` : "—"}</td>
-                    <td className={r?.overfilled ? "text-danger" : undefined}>
-                      {r
-                        ? `${numberFor(locale, fmtOring, r.fillPercent, 2)} %${r.overfilled ? " ⚠" : ""}`
-                        : "—"}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <SourceBadge>{t.sourceBadge}</SourceBadge>
-      </section>
+      {design && (
+        <section className="mt-12">
+          <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
+            {t.standardCords}
+          </h2>
+          <div className="table-scroll mt-4" tabIndex={0}>
+            <table className="ref-table">
+              <thead>
+                <tr>
+                  <th>{t.thCord}</th>
+                  <th>
+                    {seal
+                      ? t.thDepthAt(seal.default)
+                      : locale === "nl"
+                        ? "Groefdiepte"
+                        : "Groove depth"}
+                  </th>
+                  <th>{t.grooveWidth}</th>
+                  <th>{t.fillPercent}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {STANDARD_CORDS.map((c) => {
+                  const r = seal ? computeOringGroove(c, seal.default, widthFactorVal) : null;
+                  return (
+                    <tr key={c} className={cordVal === c ? "is-active" : ""}>
+                      <th scope="row" className="normal-case">
+                        {c.toFixed(2)}
+                      </th>
+                      <td>{r ? `${numberFor(locale, fmtOring, r.depth)} mm` : "—"}</td>
+                      <td>{r ? `${numberFor(locale, fmtOring, r.width)} mm` : "—"}</td>
+                      <td className={r?.overfilled ? "text-danger" : undefined}>
+                        {r
+                          ? `${numberFor(locale, fmtOring, r.fillPercent, 2)} %${r.overfilled ? " ⚠" : ""}`
+                          : "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <SourceBadge>{t.sourceBadge}</SourceBadge>
+        </section>
+      )}
     </>
   );
 }

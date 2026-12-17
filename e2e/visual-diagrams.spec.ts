@@ -1,4 +1,18 @@
+import type { Page } from "@playwright/test";
 import { test, expect } from "./support/fixtures.ts";
+
+// Fractional offsets inherited from text above the figure can change the
+// screenshot crop by one row. Snap only its position, never its dimensions.
+async function checkDiagram(page: Page, filename: string) {
+  const figure = page.locator("figure").first();
+  await figure.evaluate(async (node) => {
+    await document.fonts.ready;
+    const { top } = node.getBoundingClientRect();
+    node.style.position = "relative";
+    node.style.top = `${Math.round(top) - top}px`;
+  });
+  await expect(figure).toHaveScreenshot(filename);
+}
 
 /**
  * QA-002: screenshot baselines for the reactive SVG technical diagrams
@@ -16,39 +30,39 @@ test.describe("Technical diagram snapshots", () => {
   test("seeger-grooves: shaft groove at Ø20", async ({ page }) => {
     await page.goto("/tools/seeger-grooves", { waitUntil: "networkidle" });
     await page.fill("#circlip-diameter", "20");
-    await expect(page.locator("figure").first()).toHaveScreenshot("seeger-shaft-20.png");
+    await checkDiagram(page, "seeger-shaft-20.png");
   });
 
   test("o-ring-grooves: radial groove at cord 3.55", async ({ page }) => {
     await page.goto("/tools/o-ring-grooves", { waitUntil: "networkidle" });
-    await expect(page.locator("figure").first()).toHaveScreenshot("oring-radial-355.png");
+    await checkDiagram(page, "oring-radial-355.png");
   });
 
   test("keyways: key section at shaft Ø20", async ({ page }) => {
     await page.goto("/tools/keyways", { waitUntil: "networkidle" });
     await page.fill("#key-diameter", "20");
-    await expect(page.locator("figure").first()).toHaveScreenshot("keyway-20.png");
+    await checkDiagram(page, "keyway-20.png");
   });
 
   test("bearing-fits: cross-section at d=20, D=47", async ({ page }) => {
     await page.goto("/tools/bearing-fits", { waitUntil: "networkidle" });
     await page.fill("#bearing-diameter", "20");
     await page.fill("#bearing-housing-diameter", "47");
-    await expect(page.locator("figure").first()).toHaveScreenshot("bearing-fit-20-47.png");
+    await checkDiagram(page, "bearing-fit-20-47.png");
   });
 
   test("fasteners: joint section at M8", async ({ page }) => {
     await page.goto("/tools/fasteners", { waitUntil: "networkidle" });
-    await expect(page.locator("figure").first()).toHaveScreenshot("fastener-m8.png");
+    await checkDiagram(page, "fastener-m8.png");
   });
 
   test("buckling: pinned-pinned round section", async ({ page }) => {
     await page.goto("/calculators/buckling", { waitUntil: "networkidle" });
-    await expect(page.locator("figure").first()).toHaveScreenshot("buckling-default.png");
+    await checkDiagram(page, "buckling-default.png");
   });
 
   test("beam-deflection: simply supported, centred load", async ({ page }) => {
     await page.goto("/calculators/beam-deflection", { waitUntil: "networkidle" });
-    await expect(page.locator("figure").first()).toHaveScreenshot("beam-deflection-default.png");
+    await checkDiagram(page, "beam-deflection-default.png");
   });
 });
