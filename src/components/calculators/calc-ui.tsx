@@ -1,6 +1,6 @@
 import { NumericField, type NumericFieldProps } from "@/components/numeric-field";
 import { Check, Copy, Info, Link2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { COMMON } from "@/lib/i18n/common";
 import { useLocale } from "@/lib/i18n/locale-context";
@@ -64,6 +64,17 @@ export function parseNum(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+// A prerendered control can be visible while its lazy calculator is still loading.
+// Keep it disabled until React can receive edits, even during selective hydration.
+const subscribe = () => () => {};
+function useHydrated() {
+  return useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
+}
+
 export function NumInput({
   value,
   onChange,
@@ -79,6 +90,7 @@ export function NumInput({
 }) {
   return (
     <input
+      disabled={!useHydrated()}
       id={id}
       aria-invalid={invalid}
       aria-describedby={describedBy}
@@ -114,6 +126,7 @@ export function WholeMmInput({
 }) {
   return (
     <input
+      disabled={!useHydrated()}
       id={id}
       aria-invalid={invalid}
       aria-describedby={describedBy}
@@ -152,7 +165,7 @@ export function SelectInput({
       aria-invalid={ariaInvalid}
       aria-describedby={ariaDescribedBy}
       value={value}
-      disabled={disabled}
+      disabled={!useHydrated() || disabled}
       onChange={(e) => onChange(e.target.value)}
       className={cn(controlClass, "disabled:opacity-50")}
     >

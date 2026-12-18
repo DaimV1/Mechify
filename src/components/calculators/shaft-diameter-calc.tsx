@@ -1,3 +1,4 @@
+import { ShaftDrawing } from "./direct-drawings";
 import { SolveFor } from "@/components/calculators/solve-for";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -285,6 +286,14 @@ function Forward() {
           }
         />
       </div>
+      {dMin != null && Number.isFinite(dMin) && dMin > 0 &&
+        (dCheck.trim() === "" || (checkSF != null && Number.isFinite(checkSF))) && (
+          <ShaftDrawing
+            diameter={dCheckVal ?? dMin}
+            selected={dCheckVal != null}
+            minimum={dMin}
+          />
+        )}
       {checkStress != null && checkSF != null ? (
         <>
           <ResultGrid
@@ -362,6 +371,9 @@ function Forward() {
                 { label: t.resultSF, value: fmt(hollowReserve) },
               ]}
             />
+            {outerVal != null && innerVal != null && (
+              <ShaftDrawing diameter={outerVal} inner={innerVal} />
+            )}
             <Note>{t.reserveHelp}</Note>
             <p
               role="status"

@@ -146,6 +146,8 @@ function ForwardDrive({ compact = false, kind = "drive" }: { compact?: boolean; 
       operatingPoint = null;
     }
   }
+  const canCheckCombined =
+    operatingPoint && operatingPoint.torqueNm >= 1e-12 && operatingPoint.torqueNm <= 1e12;
   const formula =
     kind === "drive"
       ? "P = T · 2πn / 60000"
@@ -239,6 +241,22 @@ function ForwardDrive({ compact = false, kind = "drive" }: { compact?: boolean; 
             >
               {tx(locale, "Controleer asdiameter", "Check shaft diameter")} →
             </Link>
+            {canCheckCombined && (
+              <Link
+                className="inline-flex min-h-11 items-center rounded-md border border-border-strong px-3 text-sm font-medium text-ink hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                to={
+                  "/calculators/combined-shaft?" +
+                  new URLSearchParams({
+                    mode: "stress",
+                    torque: String(operatingPoint.torqueNm),
+                    bending: "",
+                    diameter: "",
+                  })
+                }
+              >
+                {tx(locale, "Buiging en torsie controleren", "Check bending and torsion")} →
+              </Link>
+            )}
             <Link
               className="inline-flex min-h-11 items-center rounded-md border border-border-strong px-3 text-sm font-medium text-ink hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               to="/calculators/motor-specification"
@@ -246,6 +264,15 @@ function ForwardDrive({ compact = false, kind = "drive" }: { compact?: boolean; 
               {tx(locale, "Dimensioneer vanuit toepassing", "Size from application")} →
             </Link>
           </div>
+          {canCheckCombined && (
+            <p className="mt-2 text-xs leading-relaxed text-muted">
+              {tx(
+                locale,
+                "Bij buiging en torsie gaat alleen het stationaire koppel mee. Controleer het piekkoppel en vul buigmoment en diameter in voor dezelfde doorsnede.",
+                "Only steady torque carries over to the combined check. Verify peak torque and enter bending moment and diameter at the same section.",
+              )}
+            </p>
+          )}
           <p className="mt-2 text-xs leading-relaxed text-muted">
             {tx(
               locale,

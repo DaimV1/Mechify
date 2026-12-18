@@ -1,3 +1,4 @@
+import { BearingDrawing } from "./direct-drawings";
 import { numberFor } from "@/lib/i18n/number";
 import { SolveFor } from "@/components/calculators/solve-for";
 import { useEffect, useMemo, useState } from "react";
@@ -380,6 +381,9 @@ function Forward() {
                 ].filter(Boolean) as { label: string; value: string }[]
               }
             />
+            {Cval != null && Pval != null && l10hAdj != null && l10Adj != null && (
+              <BearingDrawing type={bearingType} rating={Cval} load={Pval} />
+            )}
             {highSpeedWarning ? (
               <p className="mt-3 text-sm leading-relaxed text-muted" role="status">
                 {t.speedWarning}

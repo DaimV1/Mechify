@@ -1,3 +1,4 @@
+import { BoltDrawing } from "./direct-drawings";
 import { numberFor } from "@/lib/i18n/number";
 import { SolveFor } from "@/components/calculators/solve-for";
 import { useEffect, useMemo, useState } from "react";
@@ -401,6 +402,9 @@ function Forward() {
           </p>
         ) : (
           <>
+            {fkreqVal != null && (
+              <BoltDrawing size={size} result={result} required={fkreqVal} />
+            )}
             <ResultGrid
               items={[
                 {

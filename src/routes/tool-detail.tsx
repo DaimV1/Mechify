@@ -3,6 +3,7 @@ import { tx } from "@/lib/i18n/locale";
 import { Suspense } from "react";
 import { Link, useParams } from "react-router-dom";
 import { PageShell } from "@/components/layout/page-shell";
+import { NextSteps } from "@/components/next-steps";
 import { FeedbackLink } from "@/components/feedback-link";
 import { Eyebrow } from "@/components/brand-ui";
 import { CALCULATOR_REGISTRY } from "@/lib/calculator-registry";
@@ -105,11 +106,7 @@ export function ToolDetail({ section }: { section: ToolSection }) {
             <span className="mono muted">
               {tool.id === "macros"
                 ? tx(locale, "VBA · ALLEEN STATISCH BEOORDEELD", "VBA · STATIC REVIEW ONLY")
-                : tx(
-                    locale,
-                    "DIRECT BEREKEND · FORMULE & AANNAMES IN BEELD",
-                    "CALCULATED LIVE · FORMULA & ASSUMPTIONS IN VIEW",
-                  )}
+                : tx(locale, "CAD-BRONNEN · EXTERNE LINKS", "CAD RESOURCES · EXTERNAL LINKS")}
             </span>
             {resetButton}
           </div>
@@ -131,10 +128,11 @@ export function ToolDetail({ section }: { section: ToolSection }) {
             {calculatorWorkbench}
           </Suspense>
         )}
+        {tool.id === "cad-resources" ? <ReferenceResources /> : null}
+        <NextSteps id={tool.id} />
         <p className="my-4">
           <FeedbackLink toolId={tool.id} />
         </p>
-        {tool.id === "cad-resources" ? <ReferenceResources /> : null}
         {copy?.faq ? <Faq items={copy.faq} /> : null}
       </section>
     </PageShell>

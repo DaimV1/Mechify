@@ -38,6 +38,11 @@ import {
 import { SourceMetaBadge } from "@/components/calculators/source-meta";
 import { metaCopyLine, type EngineeringSourceMeta } from "@/lib/engineering-meta";
 
+// The flow calculator accepts decimal strings (no exponent) from 10⁻⁹ to 10¹².
+function flowDecimal(value: number) {
+  return value.toLocaleString("en-GB", { useGrouping: false, maximumSignificantDigits: 17 });
+}
+
 const CYLINDER_META: EngineeringSourceMeta = {
   basisType: "standard",
   reference: "ISO 15552 / ISO 6432 bore-rod combinations · F = p*A theoretical force model",
@@ -397,6 +402,21 @@ export function PneumaticCylinderCalc() {
       (qCycleCandidate != null && !Number.isFinite(qCycleCandidate)));
   const strokeError =
     L == null || L <= 0 ? t.positiveNumber : strokeOverflows ? t.smallerNumber : undefined;
+  const flowInputs =
+    recommended &&
+    L != null &&
+    !strokeError &&
+    pressureForCalculation != null &&
+    [recommended.bore, recommended.rod, L, pressureForCalculation].every(
+      (n) => n >= 1e-9 && n <= 1e12,
+    )
+      ? {
+          bore: flowDecimal(recommended.bore),
+          rod: flowDecimal(recommended.rod),
+          stroke: flowDecimal(L),
+          pressure: flowDecimal(pressureForCalculation),
+        }
+      : null;
   const efficiencyError =
     etaVal == null || etaVal <= 0 || etaVal > 1 ? t.efficiencyNumber : undefined;
   const qMinCandidate =
@@ -725,6 +745,48 @@ export function PneumaticCylinderCalc() {
               <CopyLink />
             </div>
 
+            {flowInputs && (
+              <section className="mt-5 rounded-md border border-border-strong bg-bg p-4">
+                <h3 className="font-display text-base font-semibold text-ink">
+                  {nl ? "Benodigd luchtdebiet" : "Required air flow"}
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-muted">
+                  {nl
+                    ? `Boring en stang gaan mee. Controleer de slag (${fmt(Number(flowInputs.stroke))} mm) en de kamerdruk (${fmt(pressureForCalculation, 4)} bar overdruk). Vul de gewenste snelheid in.`
+                    : `Bore and rod carry over. Check the stroke (${fmt(Number(flowInputs.stroke))} mm) and chamber pressure (${fmt(pressureForCalculation, 4)} bar gauge). Enter the desired speed.`}
+                  {solvingPressure &&
+                    (nl
+                      ? " De berekende druk is geen bevestiging van de beschikbare druk."
+                      : " The calculated pressure does not establish available pressure.")}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-x-6">
+                  {(both ? ["extend", "retract"] : [direction]).map((dir) => (
+                    <Link
+                      key={dir}
+                      className="inline-flex min-h-11 items-center text-sm font-medium text-accent underline underline-offset-4"
+                      to={
+                        "/calculators/pneumatic-flow?" +
+                        new URLSearchParams({
+                          ...flowInputs,
+                          direction: dir,
+                          solve: "flow",
+                          speed: "",
+                        })
+                      }
+                    >
+                      {dir === "extend"
+                        ? nl
+                          ? "Debiet bij uitschuiven"
+                          : "Flow on extension"
+                        : nl
+                          ? "Debiet bij inschuiven"
+                          : "Flow on retraction"}{" "}
+                      →
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
             <button
               type="button"
               onClick={() => setShowBuckling((s) => !s)}

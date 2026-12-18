@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { targets, inputsFor, solve } from "@/lib/calculators/inverse";
+import { InverseDrawing } from "./inverse-drawing";
 import { CalcPanel, Field, CopyLink, CopyResult } from "./calc-ui";
 
 const descriptions: Record<string, [string, string, string, string]> = {
@@ -136,46 +137,65 @@ export function SolveFor({ tool, children }: { tool: string; children: ReactNode
               : "Omgekeerd rekenen gebruikt eigen invoer. Controleer de voorbeeldwaarden voor gebruik."}
           </p>
           <p className="my-3 text-sm text-muted">{description[2 + lang]}</p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {fields.map(({ key, field }, i) => (
-              <Field key={key} label={field[lang] + (field[2] ? " (" + field[2] + ")" : "")}>
-                <input
-                  className="h-12 w-full rounded-md border border-border-strong bg-bg px-3 font-mono text-ink focus:border-accent"
-                  inputMode="decimal"
-                  value={values[i]}
-                  onChange={(event) => update("inv_" + key, event.target.value)}
-                />
-              </Field>
-            ))}
-          </div>
-          <p className="my-4">{mode[4]}</p>
-          <div aria-live="polite" className="mb-4 break-words">
-            {answer === null ? (
-              <p>
-                {lang
-                  ? "Check positive values, percentages and model limits."
-                  : "Controleer positieve waarden, percentages en modelgrenzen."}
-                {tool === "bolt" &&
-                  (lang
-                    ? " Check allowable bolt load and Φ (0–1)."
-                    : " Controleer toelaatbare boutkracht en Φ (0–1).")}
-              </p>
-            ) : (
-              <strong className="text-2xl text-accent">{result}</strong>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-3">
+          <div className="inverse-layout">
+            <div className="min-w-0">
+              <div className="grid gap-4 sm:grid-cols-2">
+                {fields.map(({ key, field }, i) => (
+                  <Field key={key} label={field[lang] + (field[2] ? " (" + field[2] + ")" : "")}>
+                    <input
+                      className="h-12 w-full rounded-md border border-border-strong bg-bg px-3 font-mono text-ink focus:border-accent"
+                      inputMode="decimal"
+                      value={values[i]}
+                      onChange={(event) => update("inv_" + key, event.target.value)}
+                    />
+                  </Field>
+                ))}
+              </div>
+              <p className="my-4 [overflow-wrap:anywhere]">{mode[4]}</p>
+              <div aria-live="polite" className="mb-4 break-words">
+                {answer === null ? (
+                  <p role="alert">
+                    {lang
+                      ? "Check positive values, percentages and model limits."
+                      : "Controleer positieve waarden, percentages en modelgrenzen."}
+                    {tool === "bolt" &&
+                      (lang
+                        ? " Check allowable bolt load and Φ (0–1)."
+                        : " Controleer toelaatbare boutkracht en Φ (0–1).")}
+                  </p>
+                ) : (
+                  <strong className="text-2xl text-accent">{result}</strong>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-3">
+                {answer !== null && (
+                  <CopyResult
+                    text={[
+                      mode[lang] + " = " + result,
+                      description[2 + lang],
+                      mode[4],
+                      ...fields.map(
+                        ({ field }, i) => field[lang] + " = " + values[i] + " " + field[2],
+                      ),
+                    ].join("\n")}
+                  />
+                )}
+                <CopyLink />
+              </div>
+            </div>
             {answer !== null && (
-              <CopyResult
-                text={[
-                  mode[lang] + " = " + result,
-                  description[2 + lang],
-                  mode[4],
-                  ...fields.map(({ field }, i) => field[lang] + " = " + values[i] + " " + field[2]),
-                ].join("\n")}
+              <InverseDrawing
+                tool={tool}
+                index={index}
+                title={mode[lang] + " = " + result}
+                inputs={fields.map(({ key, field }, i) => ({
+                  key,
+                  value: values[i],
+                  unit: field[2],
+                  name: field[lang],
+                }))}
               />
             )}
-            <CopyLink />
           </div>
         </CalcPanel>
       )}

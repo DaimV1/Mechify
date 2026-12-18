@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { DesignDrawing } from "./design-drawing";
+import { useState, type ReactNode, type ComponentProps } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useLocale } from "@/lib/i18n/locale-context";
 import {
@@ -52,7 +53,7 @@ export function DesignTool({ id }: { id: string }) {
     note: string,
     warning = "",
     source: Option | undefined;
-  let sketch: ReactNode;
+  let geometry: ComponentProps<typeof DesignDrawing>["geometry"] | undefined;
   function choice(key: string, label: string, options: Option[], fallback = options[0][0]) {
     const raw = values.get(key) ?? fallback;
     const item = options.find(([v]) => v === raw);
@@ -124,9 +125,6 @@ export function DesignTool({ id }: { id: string }) {
     if (!Number.isFinite(n)) failed = true;
     results.push({ label, value: fmt(n) + (unit ? " " + unit : "") });
   }
-  const bar = (w: number, h: number) => (
-    <rect x={150 - w / 2} y={52 - h / 2} width={w} height={h} />
-  );
   if (id === "tolerance-stack") {
     const reverse =
       choice("solve", calculate, [
@@ -168,14 +166,7 @@ export function DesignTool({ id }: { id: string }) {
       add(t("Minimum", "Minimum"), a.min);
       add(t("Maximum", "Maximum"), a.max);
       add("RSS ±", a.rss);
-      sketch = terms.map(({ size }, i) => (
-        <g key={i} transform={"translate(" + (20 + (i * 260) / count) + " 34)"}>
-          <rect width={260 / count - 4} height="36" />
-          <text x={130 / count - 2} y="23">
-            {(size < 0 ? "−" : "+") + String.fromCharCode(65 + i)}
-          </text>
-        </g>
-      ));
+      geometry = { kind: "stack", terms, last: a.last };
     } else
       warning = t(
         "De overige toleranties overschrijden het budget.",
@@ -244,34 +235,8 @@ export function DesignTool({ id }: { id: string }) {
       add(t("Gewichtskracht", "Weight force"), a.weight, "N");
       add(t("Totaal volume", "Total volume"), a.volume / 1000, "cm³");
       if (!volume) add(t("Doorsnede", "Section area"), area, "mm²");
-      const k = Math.min(244 / b, 80 / h);
-      sketch = volume ? (
-        <text x="150" y="58">
-          {fmt(a.volume / 1000)} cm³
-        </text>
-      ) : round ? (
-        <>
-          <circle cx="150" cy="52" r="40" />
-          {wall > 0 && (
-            <circle
-              cx="150"
-              cy="52"
-              r={40 * (1 - (2 * wall) / b)}
-              fill="var(--color-bg)"
-              fillOpacity="1"
-            />
-          )}
-        </>
-      ) : (
-        <>
-          {bar(b * k, h * k)}
-          {wall > 0 && (
-            <g fill="var(--color-bg)" fillOpacity="1">
-              {bar((b - 2 * wall) * k, (h - 2 * wall) * k)}
-            </g>
-          )}
-        </>
-      );
+      if (byMass) results.unshift(...results.splice(1, 1));
+      geometry = { kind: "mass", shape, b, h, wall, quantity, length: a.length };
     } else
       warning = t(
         "Twee keer de wanddikte moet kleiner zijn dan elke buitenmaat.",
@@ -317,27 +282,21 @@ export function DesignTool({ id }: { id: string }) {
         ["off", t("Geen", "None")],
         ["on", t("Bereken diepte", "Calculate depth")],
       ]);
+      let detail;
       if (cone === "on") {
         const top = num("top", t("Grootste Ø (mm)", "Major Ø (mm)"), nominal * 2);
         const angle = num("angle", t("Tophoek (°)", "Included angle (°)"), 90);
         const depth = countersink(hole, top, angle);
-        if (depth) add(t("Verzinkdiepte", "Countersink depth"), depth);
-        else
+        if (depth) {
+          add(t("Verzinkdiepte", "Countersink depth"), depth);
+          detail = { top, depth };
+        } else
           warning = t(
             "Kies een grotere Ø dan de doorgang en een hoek onder 180°.",
             "Choose a diameter above clearance and angle below 180°.",
           );
       }
-      sketch = (
-        <>
-          {[drill, hole].map((x, i) => (
-            <g transform={"translate(" + (i ? 210 : 90) + " 42)"} key={i}>
-              <circle r={(32 * x) / hole} />
-              <text y="53">Ø{fmt(x)}</text>
-            </g>
-          ))}
-        </>
-      );
+      geometry = { kind: "threads", nominal, drill, hole, cone: detail };
     } else
       warning = t(
         "Geen exacte match in de acht tabelmaten. Controleer de tapboor.",
@@ -381,13 +340,10 @@ export function DesignTool({ id }: { id: string }) {
     const profile = entries.find((x) =>
       reverse ? x.size === size : x.i >= (target?.required ?? Infinity),
     );
-    const inertia = box
-      ? boxInertia(
-          num("width", t("Breedte (mm)", "Width (mm)"), 50),
-          num("height", t("Verticale hoogte (mm)", "Vertical depth (mm)"), 100),
-          num("wall", t("Wand (mm)", "Wall (mm)"), 4),
-        )
-      : profile?.i;
+    const width = box ? num("width", t("Breedte (mm)", "Width (mm)"), 50) : 0;
+    const height = box ? num("height", t("Verticale hoogte (mm)", "Vertical depth (mm)"), 100) : 0;
+    const wall = box ? num("wall", t("Wand (mm)", "Wall (mm)"), 4) : 0;
+    const inertia = box ? boxInertia(width, height, wall) : profile?.i;
     const a = inertia && beamScreen(span, e, limit, load, inertia);
     if (a) {
       if (profile && !box)
@@ -395,6 +351,22 @@ export function DesignTool({ id }: { id: string }) {
       add("I", inertia, "mm⁴");
       if (!reverse) add(t("Doorbuiging", "Deflection"), a.deflection);
       add(t("Last bij grens", "Load at limit"), a.maxLoad, "N");
+      if (reverse) results.unshift(...results.splice(-1));
+      else if (box) results.unshift(...results.splice(2, 1));
+      geometry = {
+        kind: "beam",
+        family,
+        span,
+        load: reverse ? a.maxLoad : load,
+        deflection: reverse ? limit : a.deflection,
+        limit,
+        section: box
+          ? [width, height, wall].map(fmt).join(" × ") + " mm"
+          : family + " " + profile?.size,
+        width,
+        height,
+        wall,
+      };
       if (!reverse && a.deflection > limit)
         warning = t("Grens overschreden.", "Deflection limit exceeded.");
     } else
@@ -404,17 +376,6 @@ export function DesignTool({ id }: { id: string }) {
             "Geen profiel in de geselecteerde reeks voldoet.",
             "No section in this series meets the limit.",
           );
-    sketch = (
-      <>
-        <path
-          d="M22 55H278 M35 55l-12 19h24Z M265 55l-12 19h24Z M150 8V48l-8-10m8 10 8-10 M35 55 Q150 104 265 55"
-          fill="none"
-        />
-        <text x="171" y="24">
-          F
-        </text>
-      </>
-    );
     formula = "δ = FL³/(48EI)";
     note = t(
       "Vrij opgelegd, middenlast, sterke as voor IPE/HEA t/m 300. Koker met scherpe hoeken. Kleine doorbuiging, zonder eigengewicht of afschuifvervorming. Toets sterkte en stabiliteit apart.",
@@ -470,25 +431,7 @@ export function DesignTool({ id }: { id: string }) {
       if (mode === "speed") results.unshift(...results.splice(1, 1));
       add(t("Vrije lucht per slag", "Free air per stroke"), a.litres, "L");
       add(t("Werkzaam oppervlak", "Effective area"), a.area, "mm²");
-      const h = (64 * rod) / bore;
-      sketch = (
-        <>
-          <rect x="34" y="20" width="192" height="64" fill="none" />
-          <rect x={retract ? 138 : 34} y="20" width="88" height="64" />
-          <rect x="122" y="20" width="16" height="64" />
-          <rect
-            x="138"
-            y={52 - h / 2}
-            width="138"
-            height={h}
-            fill="var(--color-bg)"
-            fillOpacity="1"
-          />
-          <text x={retract ? 248 : 76} y="14">
-            {retract ? "←" : "→"}
-          </text>
-        </>
-      );
+      geometry = { kind: "air", bore, rod, retract, stroke, pressure: p };
     } else
       warning = t(
         "De stang moet kleiner zijn dan de boring.",
@@ -506,24 +449,7 @@ export function DesignTool({ id }: { id: string }) {
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="grid min-w-0 content-start gap-4 sm:grid-cols-2">{controls}</div>
         <div className="min-w-0 [overflow-wrap:anywhere]">
-          {valid && sketch && (
-            <svg
-              viewBox="0 0 300 104"
-              aria-hidden="true"
-              className="mx-auto w-full max-w-96 text-accent"
-              fill="currentColor"
-              fillOpacity=".15"
-              stroke="currentColor"
-              strokeWidth="1.5"
-            >
-              <g
-                textAnchor="middle"
-                className="[&_text]:fill-current [&_text]:[fill-opacity:1] [&_text]:stroke-none"
-              >
-                {sketch}
-              </g>
-            </svg>
-          )}
+          {valid && geometry && <DesignDrawing geometry={geometry} fmt={fmt} answer={results[0]} />}
           {failed || warning ? (
             <p role="alert" className="mt-3 text-sm text-ink">
               {failed

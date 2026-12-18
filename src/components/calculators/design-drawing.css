@@ -1,0 +1,66 @@
+.design-sheet {
+  --line: #c3d7dc;
+  --accent-dim: #48e5d0;
+  --steel: #304b54;
+  --void: #172428;
+  --gas: #18534f;
+  min-width: 0;
+}
+.design-view {
+  width: 100%;
+  max-width: 32rem;
+  stroke: var(--line);
+  fill: none;
+  stroke-width: 1.45;
+  stroke-linejoin: round;
+  text-anchor: middle;
+}
+.design-view text {
+  font: 600 15px var(--mono);
+  fill: var(--line);
+  stroke: none;
+}
+.design-view .design-metal {
+  fill: var(--steel);
+}
+.design-view .design-void {
+  fill: var(--void);
+}
+.design-view .design-air {
+  fill: var(--gas);
+  stroke: var(--accent-dim);
+}
+.design-view .design-axis {
+  stroke-dasharray: 10 3 2 3;
+  opacity: 0.6;
+  stroke-width: 1;
+}
+.design-view .design-dim {
+  stroke: var(--accent-dim);
+  stroke-width: 1.7;
+}
+.design-view .design-dim text {
+  fill: var(--accent-dim);
+}
+.design-readout {
+  padding: 0 1rem 1rem;
+  font: 13px/1.5 var(--mono);
+  color: var(--line);
+  overflow-wrap: anywhere;
+}
+.design-readout strong {
+  display: block;
+  margin-top: 0.4rem;
+  color: var(--accent-dim);
+  font-size: 16px;
+}
+@media print {
+  .design-sheet {
+    --line: #111;
+    --steel: #ddd;
+    --void: white;
+    --gas: #ccc;
+    --accent-dim: #00574f;
+    break-inside: avoid;
+  }
+}
