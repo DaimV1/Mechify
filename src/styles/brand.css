@@ -314,152 +314,6 @@ em {
   vertical-align: middle;
   flex: none;
 }
-.assembly {
-  min-width: 0;
-  position: relative;
-  margin-top: -12px;
-  background: radial-gradient(ellipse at 50% 55%, #20363835, transparent 65%);
-}
-.visual-top {
-  display: flex;
-  justify-content: space-between;
-  position: absolute;
-  top: 7px;
-  left: 30px;
-  right: 0;
-  color: #8e9ba0;
-}
-.visual-top .mono {
-  font-size: 10px;
-}
-.visual-top i {
-  margin-left: 9px;
-}
-canvas {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 660/580;
-  margin-top: 20px;
-}
-.assembly-stage {
-  position: relative;
-}
-.assembly-controls {
-  display: grid;
-  gap: 12px;
-  margin: -12px auto 0;
-  position: relative;
-  max-width: 430px;
-}
-.assembly-presets {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-.assembly-presets button {
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: #151e22;
-  color: #b9c9c9;
-  min-height: 36px;
-  padding: 7px 9px;
-  font: 10px var(--mono);
-  letter-spacing: 0.04em;
-}
-.assembly-presets button:hover:not(:disabled),
-.assembly-presets button:focus-visible {
-  border-color: var(--cyan);
-  color: var(--cyan);
-}
-.assembly-presets button:disabled,
-.assembly-slider input:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-.assembly-slider label {
-  display: flex;
-  justify-content: space-between;
-  color: #a6b6b9;
-  font: 10px var(--mono);
-}
-.assembly-slider output {
-  color: var(--cyan);
-}
-.assembly-slider input {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 44px;
-  accent-color: var(--cyan);
-  cursor: ew-resize;
-}
-.assembly-fallback-note,
-.assembly-path {
-  color: #91a2a5;
-  font-size: 11px;
-  line-height: 1.55;
-  margin: 12px 0 0;
-}
-.assembly-explanation {
-  margin-top: 14px;
-}
-.assembly-parts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-  list-style: none;
-  margin: 10px 0 0;
-  padding: 0;
-}
-.assembly-parts li {
-  display: grid;
-  grid-template-columns: 26px 1fr;
-  gap: 7px;
-  border-top: 1px solid var(--line);
-  padding-top: 7px;
-}
-.assembly-parts button {
-  appearance: none;
-  border: 0;
-  border-radius: 3px;
-  background: transparent;
-  color: inherit;
-  min-height: 44px;
-  padding: 3px 5px;
-  text-align: left;
-}
-.assembly-parts button:hover:not(:disabled),
-.assembly-parts button:focus-visible,
-.assembly-parts li[data-active="true"] button {
-  background: #48e5d012;
-  outline: 1px solid #48e5d066;
-}
-.assembly-parts button:disabled {
-  cursor: not-allowed;
-}
-.assembly-parts strong,
-.assembly-parts small {
-  display: block;
-}
-.assembly-parts strong {
-  color: #c5d2d2;
-  font-size: 11px;
-}
-.assembly-parts small {
-  color: #819196;
-  font-size: 9px;
-  line-height: 1.45;
-  margin-top: 2px;
-}
-.visual-caption {
-  display: flex;
-  justify-content: space-between;
-  color: #819196;
-  font-size: 9px;
-  margin: 17px 0 0 30px;
-  letter-spacing: 0.06em;
-}
 .hero-bottom {
   grid-column: 1/-1;
   display: flex;
@@ -1425,9 +1279,6 @@ footer {
 .hero-copy {
   animation: intro 0.7s ease-out both;
 }
-.assembly {
-  animation: intro 1s ease-out both;
-}
 @keyframes intro {
   from {
     opacity: 0.5;
@@ -1503,15 +1354,6 @@ footer {
   .hero .eyebrow {
     font-size: 10px;
   }
-  .assembly {
-    padding-top: 25px;
-  }
-  .visual-caption {
-    font-size: 8px;
-  }
-  .visual-top .mono {
-    font-size: 8px;
-  }
   .section {
     padding-block: 80px;
   }
@@ -1575,12 +1417,6 @@ footer {
   }
   .hero .button {
     font-size: 14px;
-  }
-  .assembly {
-    max-width: 620px;
-    width: 100%;
-    margin: 35px auto 0;
-    padding-top: 0;
   }
   .hero-bottom {
     padding-top: 25px;
@@ -1812,26 +1648,6 @@ footer {
   .hero-note {
     font-size: 10px;
     margin-top: 20px;
-  }
-  .assembly {
-    margin-top: 32px;
-  }
-  .visual-top {
-    left: 0;
-    right: 0;
-  }
-  .visual-top .mono {
-    font-size: 8px;
-  }
-  canvas {
-    margin-top: 10px;
-  }
-  .assembly-controls {
-    margin-top: -4px;
-  }
-  .visual-caption {
-    margin-left: 0;
-    font-size: 7px;
   }
   .hero-bottom {
     padding-top: 27px;
@@ -2186,57 +2002,6 @@ footer {
   }
   .cad-blueprint {
     transform: none;
-  }
-}
-
-.assembly-fallback {
-  position: absolute;
-  top: 20px;
-  right: 0;
-  bottom: auto;
-  left: 0;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 660/580;
-  pointer-events: none;
-}
-.assembly:has(canvas[data-ready="true"]) .assembly-fallback {
-  visibility: hidden;
-}
-@media (max-width: 600px) {
-  .assembly-fallback {
-    top: 10px;
-  }
-  .assembly-parts {
-    grid-template-columns: 1fr;
-  }
-  .assembly-controls {
-    margin-top: 0;
-  }
-  .assembly-presets button {
-    min-height: 44px;
-    padding-inline: 5px;
-  }
-}
-@media (max-width: 340px) {
-  .assembly,
-  .assembly-stage,
-  .assembly-controls,
-  .assembly-slider,
-  .assembly-explanation {
-    min-width: 0;
-    max-width: 100%;
-  }
-  .assembly-presets {
-    grid-template-columns: 1fr;
-  }
-  .assembly-path {
-    overflow-wrap: anywhere;
-  }
-  .visual-caption {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 5px;
   }
 }
 

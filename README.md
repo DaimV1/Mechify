@@ -30,7 +30,7 @@ npm run test:e2e
 - src/lib/tools.ts: 20 tooldefinities; migration-models.tsx koppelt alternatieve modellen.
 - src/lib/articles.ts: uitbreidbare inhoud.
 - src/styles/brand.css: eigen Mechify-identiteit en responsive gedrag.
-- public/assembly.js: eigen hero, lazy geladen en met reduced-motion-ondersteuning.
+- src/components/shaft-blueprint.tsx: parametrische asdoorsnede met H7/g6-passing, maatvoering en ondersteuning voor verminderde beweging.
 - public/macros: 14 VBA-downloads.
 - docs/MIGRATION.md en migration-manifest.json: volledige inventarisatie, verschillen en tests.
 
