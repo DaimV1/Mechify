@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { loadFixture } from "./fixtures/load.ts";
-import { computeGroove, nearestStandardSizes } from "../src/lib/calculators/circlip.ts";
+import {
+  checkGroove,
+  computeGroove,
+  nearestStandardSizes,
+} from "../src/lib/calculators/circlip.ts";
 import {
   housingFitAt,
   housingClassFor,
@@ -64,19 +68,7 @@ const close = (a: number, b: number, eps = 1e-6) =>
   assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 
 type CirclipFixture = {
-  verifiedRows: {
-    widthMinimumSource?: { url: string; page: number; checkedDate: string };
-    kind: "as" | "boring";
-    diameter: number;
-    part: string;
-    url: string;
-    checkedDate: string;
-    diameterMin: number;
-    diameterMax: number;
-    grooveWidth: number;
-    grooveDiameter: number;
-    grooveDepth: number;
-  }[];
+  verifiedRows: [string, number, number, number, number, number][];
   externalRing20: {
     diameter: number;
     grooveDiameter: number;
@@ -90,7 +82,6 @@ type CirclipFixture = {
     grooveWidth: number;
     verified: boolean;
   };
-  unverifiedRing35: { diameter: number; verified: boolean };
 };
 const circlipFixture = loadFixture<CirclipFixture>("circlip");
 
@@ -130,41 +121,70 @@ describe("Circlip groove (active default tool)", () => {
     assert.equal("grooveDiameterClass" in shaft, false);
     assert.equal("grooveDepthPlus" in shaft, false);
     assert.equal(computeGroove("as", 10)?.verified, true);
-    assert.equal(computeGroove("boring", 10)?.verified, false);
-    assert.equal(computeGroove("as", 50)?.verified, false);
+    assert.equal(computeGroove("boring", 10)?.verified, true);
+    assert.equal(computeGroove("as", 50)?.verified, true);
     assert.equal(computeGroove("boring", 50)?.verified, true);
   });
 
-  it("covers every verified part with its source, limits, width and nominal depth", () => {
+  it("checks all 95 groove records against product limits, depth and minimum edge margin", () => {
+    assert.equal(circlipFixture.verifiedRows.length, 95);
     assert.deepEqual(
-      Object.keys(SEEGER_SOURCES).sort(),
-      circlipFixture.verifiedRows.map((c) => `${c.kind}-${c.diameter}`).sort(),
+      Object.values(SEEGER_SOURCES)
+        .map((s) => s.part)
+        .sort(),
+      circlipFixture.verifiedRows.map(([part]) => part).sort(),
     );
-    for (const c of circlipFixture.verifiedRows) {
-      const r = computeGroove(c.kind, c.diameter);
-      assert.ok(r?.source, c.part);
-      assert.equal(r.verified, true, c.part);
-      assert.deepEqual(r.source, {
-        part: c.part,
-        url: c.url,
-        checkedDate: c.checkedDate,
-        diameterMin: c.diameterMin,
-        diameterMax: c.diameterMax,
-        width: c.grooveWidth,
-        ...(c.widthMinimumSource ? { widthMinimumSource: c.widthMinimumSource } : {}),
-      });
-      close(r.grooveDiameter, c.grooveDiameter);
-      close(r.grooveWidth, c.grooveWidth);
-      close(r.grooveDepth, c.grooveDepth);
+    for (const [part, lo, hi, width, depth, edge] of circlipFixture.verifiedRows) {
+      const [series, size] = part.split("-");
+      const kind = series === "DSH" ? "as" : "boring";
+      const d = Number(size);
+      const r = computeGroove(kind, d);
+      assert.ok(r?.source && r.verified, part);
+      assert.equal(r.source.part, part);
+      assert.equal(r.source.url, `https://www.rotorclip.com/product/${part.toLowerCase()}/`);
+      assert.equal(r.source.checkedDate, "2026-12-18");
+      assert.equal(r.source.diameterMin, lo, part);
+      assert.equal(r.source.diameterMax, hi, part);
+      assert.equal(r.source.edgeMarginMin, edge, part);
+      assert.equal(r.source.width, width, part);
+      const catalogue = r.source.widthMinimumSource;
+      assert.equal(
+        catalogue.url,
+        `https://rcwebcatalog.s3.amazonaws.com/${series.toLowerCase()}.pdf`,
+      );
+      assert.equal(catalogue.checkedDate, "2026-12-18");
+      assert.ok((kind === "as" ? [82, 83, 84] : [68, 69, 70]).includes(catalogue.page));
+      close(r.grooveDiameter, d + (kind === "as" ? -2 : 2) * depth);
+      close(r.grooveWidth, width);
+      close(r.grooveDepth, depth);
+      for (const dg of [lo, hi]) {
+        assert.equal(checkGroove(kind, dg, width)[0]?.source.part, part);
+        assert.equal(checkGroove(kind, dg, width - 0.001).length, 0);
+      }
+      assert.equal(checkGroove(kind, lo - 0.001, width, d)[0].diameterOK, false);
+      assert.equal(checkGroove(kind, hi + 0.001, width, d)[0].diameterOK, false);
     }
   });
 
-  it("unverified sizes are flagged as such", () => {
-    const c = circlipFixture.unverifiedRing35;
-    const r = computeGroove("as", c.diameter);
-    assert.ok(r);
-    assert.equal(r.verified, c.verified);
-    assert.equal(isVerifiedSeeger(c.diameter), c.verified);
+  it("cites the correct printed catalogue page across series boundaries", () => {
+    for (const [id, page] of Object.entries({
+      "as-35": 82,
+      "as-36": 83,
+      "as-85": 83,
+      "as-90": 84,
+      "boring-38": 68,
+      "boring-40": 69,
+      "boring-80": 69,
+      "boring-85": 70,
+    })) {
+      assert.equal(SEEGER_SOURCES[id].widthMinimumSource.page, page, id);
+    }
+  });
+
+  it("does not imply a matching bore exists for a small shaft", () => {
+    assert.equal(isVerifiedSeeger(3, "as"), true);
+    assert.equal(isVerifiedSeeger(3), false);
+    assert.equal(computeGroove("boring", 3), null);
   });
 
   it("returns null (no silent estimate) for a diameter with no standard ring", () => {

@@ -5,6 +5,9 @@ import { ARTICLE_AUTHOR, CATEGORY_LABELS, articles } from "@/lib/articles";
 import { useDocumentMeta } from "@/lib/use-document-meta";
 import { tx, useLocale } from "@/lib/i18n/locale";
 import { NotFound } from "./not-found";
+import { TOOLS, toolHref } from "@/lib/tools";
+
+// Legacy article keys predate the current catalogue IDs.
 const toolLinks: Record<string, string> = {
   koppel: "/calculators/drive-power",
   overbrenging: "/calculators/transmission",
@@ -14,16 +17,7 @@ const toolLinks: Record<string, string> = {
   lagerpassing: "/tools/bearing-fits",
   knik: "/calculators/buckling",
   lagerlevensduur: "/calculators/bearing-life",
-  "shaft-diameter": "/calculators/shaft-diameter",
-  "bolted-joint": "/calculators/bolted-joint",
-  "o-ring-grooves": "/tools/o-ring-grooves",
-  "iso-2768": "/tools/iso-2768",
-  edges: "/tools/edges",
-  fasteners: "/tools/fasteners",
-  "motor-specification": "/calculators/motor-specification",
-  "beam-deflection": "/calculators/beam-deflection",
-  "fit-tolerances": "/tools/fit-tolerances",
-  "seeger-grooves": "/tools/seeger-grooves",
+  ...Object.fromEntries(TOOLS.map((tool) => [tool.id, toolHref(tool)])),
 };
 export function Topics() {
   const { locale } = useLocale();
@@ -41,7 +35,9 @@ export function Topics() {
   const list = articles.filter(
     (a) =>
       (c === "Alle" || a.category === c) &&
-      `${a.title[locale]} ${a.intro[locale]} ${a.category}`.toLowerCase().includes(q.toLowerCase()),
+      `${a.title[locale]} ${a.intro[locale]} ${a.category} ${CATEGORY_LABELS[a.category][locale]}`
+        .toLowerCase()
+        .includes(q.toLowerCase()),
   );
   return (
     <PageShell>
@@ -132,11 +128,11 @@ export function TopicArticle() {
             extra: {
               author: { "@type": "Organization", name: ARTICLE_AUTHOR },
               dateModified: a.reviewedDateIso,
-              articleSection: a.category,
+              articleSection: CATEGORY_LABELS[a.category][locale],
             },
             breadcrumbs: [
               { name: "Mechify", path: "/" },
-              { name: "Engineeringtopics", path: "/topics" },
+              { name: tx(locale, "Engineeringtopics", "Engineering topics"), path: "/topics" },
             ],
           }
         : undefined,

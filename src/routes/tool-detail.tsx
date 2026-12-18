@@ -11,6 +11,7 @@ import { toolkitCopy } from "@/lib/i18n/toolkit-pages";
 import { Faq } from "@/components/toolkit/calc-ui";
 import { ReferenceResources } from "@/components/toolkit/bronnen-content";
 import { useDocumentMeta, useFaqJsonLd } from "@/lib/use-document-meta";
+import { CalculationProject } from "@/components/calculation-project";
 import { NotFound } from "./not-found";
 export function ToolDetail({ section }: { section: ToolSection }) {
   const { locale } = useLocale();
@@ -67,6 +68,26 @@ export function ToolDetail({ section }: { section: ToolSection }) {
       <Calculator />
     </div>
   );
+  const resetButton = (
+    <button
+      onClick={reset}
+      title={
+        usesSharedDiameter
+          ? tx(
+              locale,
+              "Herstel de standaardinvoer (Ø20 mm) en wis de gedeelde diameter. De taal blijft behouden.",
+              "Restore default inputs (Ø20 mm) and clear the shared diameter. Language is preserved.",
+            )
+          : tx(
+              locale,
+              "Herstel de standaardinvoer van deze tool. De taal blijft behouden.",
+              "Restore this tool's default inputs. Language is preserved.",
+            )
+      }
+    >
+      ↺ {tx(locale, "Reset invoer", "Reset input")}
+    </button>
+  );
   return (
     <PageShell>
       <section className="wrap tool-layout-header">
@@ -78,35 +99,24 @@ export function ToolDetail({ section }: { section: ToolSection }) {
         <p>{tool.blurb[locale]}</p>
       </section>
       <section className="wrap listing migration-tool">
-        <div className="tool-toolbar">
-          <span className="mono muted">
-            {tool.id === "macros"
-              ? tx(locale, "VBA · ALLEEN STATISCH BEOORDEELD", "VBA · STATIC REVIEW ONLY")
-              : tx(
-                  locale,
-                  "DIRECT BEREKEND · FORMULE & AANNAMES IN BEELD",
-                  "CALCULATED LIVE · FORMULA & ASSUMPTIONS IN VIEW",
-                )}
-          </span>
-          <button
-            onClick={reset}
-            title={
-              usesSharedDiameter
-                ? tx(
-                    locale,
-                    "Herstel de standaardinvoer (Ø20 mm) en wis de gedeelde diameter. De taal blijft behouden.",
-                    "Restore default inputs (Ø20 mm) and clear the shared diameter. Language is preserved.",
-                  )
+        {tool.section === "cad" ? (
+          <div className="tool-toolbar">
+            <span className="mono muted">
+              {tool.id === "macros"
+                ? tx(locale, "VBA · ALLEEN STATISCH BEOORDEELD", "VBA · STATIC REVIEW ONLY")
                 : tx(
                     locale,
-                    "Herstel de standaardinvoer van deze tool. De taal blijft behouden.",
-                    "Restore this tool's default inputs. Language is preserved.",
-                  )
-            }
-          >
-            ↺ {tx(locale, "Reset invoer", "Reset input")}
-          </button>
-        </div>
+                    "DIRECT BEREKEND · FORMULE & AANNAMES IN BEELD",
+                    "CALCULATED LIVE · FORMULA & ASSUMPTIONS IN VIEW",
+                  )}
+            </span>
+            {resetButton}
+          </div>
+        ) : (
+          <CalculationProject tool={tool} key={tool.id}>
+            {resetButton}
+          </CalculationProject>
+        )}
         {tool.id === "macros" ? (
           calculatorWorkbench
         ) : (

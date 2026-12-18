@@ -23,11 +23,11 @@ npm run test:e2e
 
 ## Structuur
 
-- src/routes: homepage, toolkit, 21 artikelen, CAD-workflows en oorspronkelijke routes.
-- src/lib/calculators: oorspronkelijke Mechify-rekenlogica plus koppel en transmissie.
+- src/routes: homepage, toolkit, 40 artikelen, CAD-workflows en oorspronkelijke routes.
+- src/lib/calculators: rekenlogica voor onder meer aandrijvingen, maatketens, profielen en materiaalkeuze.
 - src/lib/toolkit: originele aanvullende rekenlogica van Damianvink.
 - src/components/toolkit/schema.tsx: acht oorspronkelijke reactieve SVG-visuals.
-- src/lib/tools.ts: 20 tooldefinities; migration-models.tsx koppelt alternatieve modellen.
+- src/lib/tools.ts: 30 tooldefinities, gekoppeld via src/lib/calculator-registry.tsx.
 - src/lib/articles.ts: uitbreidbare inhoud.
 - src/styles/brand.css: eigen Mechify-identiteit en responsive gedrag.
 - src/components/shaft-blueprint.tsx: parametrische asdoorsnede met H7/g6-passing, maatvoering en ondersteuning voor verminderde beweging.

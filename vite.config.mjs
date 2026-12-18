@@ -1,4 +1,4 @@
-import { ARTICLE_AUTHOR, articles } from "./src/lib/articles.ts";
+import { ARTICLE_AUTHOR, CATEGORY_LABELS, articles } from "./src/lib/articles.ts";
 import { defineConfig } from "vite";
 import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -176,7 +176,7 @@ function buildPageJsonLd({ route, tool, article, rawTitle, rawDescription, short
     extra = {
       author: { "@type": "Organization", name: ARTICLE_AUTHOR },
       dateModified: article.reviewedDateIso,
-      articleSection: article.category,
+      articleSection: CATEGORY_LABELS[article.category][locale],
     };
     breadcrumbs = [
       { name: "Mechify", path: "/" },

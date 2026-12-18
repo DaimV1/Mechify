@@ -1,6 +1,6 @@
 import { numberFor } from "@/lib/i18n/number";
 import { parseQty } from "@/lib/toolkit/units";
-import { SEEGER } from "@/lib/toolkit/seeger";
+import { SEEGER, SEEGER_CHECKED } from "@/lib/toolkit/seeger";
 import { CirclipSection, SchemaPanel } from "@/components/toolkit/schema";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -32,13 +32,13 @@ import { metaCopyLine, type EngineeringSourceMeta } from "@/lib/engineering-meta
 
 const SEEGER_META: EngineeringSourceMeta = {
   basisType: "catalogue",
-  reference: "DIN 471 (shaft) / DIN 472 (bore) workshop table",
+  reference: "Rotor Clip DSH (DIN 471) / DHO (DIN 472)",
   status: "vendor-current",
-  checkedDate: "2026-12-16",
+  checkedDate: SEEGER_CHECKED,
   validityRange: { nl: "Ø 3-100 mm, vaste nominale maten", en: "Ø 3-100 mm, fixed nominal sizes" },
   assumptions: {
-    nl: "Verificatie geldt per ringtype en maat (zie bron en controledatum hieronder). Breedte is de cataloguswaarde W zonder afgeleide tolerantieklasse; diepte is nominaal. Alleen groefgeometrie — bepaalt geen axiale borgcapaciteit, groefspanning of randafstand-geschiktheid.",
-    en: "Verification is specific to ring type and size (see source and review date below). Width is catalogue value W without an inferred tolerance class; depth is nominal. Groove geometry only — does not establish axial retention capacity, groove stress or edge-distance suitability.",
+    nl: "Verificatie geldt per ringtype en maat (zie bron en controledatum hieronder). Breedte is de cataloguswaarde W zonder afgeleide tolerantieklasse; diepte is nominaal. Controleer de toelaatbare axiale belasting, groefspanning en randafstand afzonderlijk.",
+    en: "Verification is specific to ring type and size (see source and review date below). Width is catalogue value W without an inferred tolerance class; depth is nominal. Check axial retention capacity, groove stress and edge distance separately.",
   },
 };
 
@@ -46,7 +46,7 @@ const T = {
   nl: {
     heading: "Seegerringgroef bij Ø",
     intro:
-      "Catalogusopzoeking (DIN 471 as / DIN 472 boring, werkplaatstabel Ø 3–100 mm op vaste nominale maten). Geen ring bij deze diameter geeft geen resultaat — kies een van de standaardmaten. Alleen de hieronder gemarkeerde ringtypen en maten zijn onafhankelijk geverifieerd tegen een fabrikant-datasheet; andere maten controleren tegen de actuele DIN of ringfabrikant-catalogus vóór productie.",
+      "Kies een asring (DSH, DIN 471) of een boringring (DHO, DIN 472). De tabel bevat 50 asmaten en 45 boringmaten van Rotor Clip. Controleer altijd de tekening van het gekozen onderdeel.",
     type: "Type",
     diameterShaft: "As-Ø (mm)",
     diameterBore: "Boring-Ø (mm)",
@@ -63,6 +63,7 @@ const T = {
     },
     grooveDiameter: "Groefdiameter",
     grooveWidth: "Groefbreedte",
+    edge: "Minimale randafstand Y",
     grooveDepth: "Groefdiepte (nominale referentie)",
     widthLimit: "W is de minimumbreedte. Deze bron geeft geen bovengrens voor de groefbreedte.",
     verified: "Geverifieerd t.o.v. fabrikant-datasheet.",
@@ -71,13 +72,13 @@ const T = {
     estimateTitle: "Catalogustabel",
     thDiameter: "Ø (mm)",
     sourceBadge:
-      "Geverifieerde geometrie: Rotor Clip-productpagina per ringtype en maat. Overige werkplaatstabelwaarden zijn niet geverifieerd. Controleer breedtetolerantie, randafstand, afrondingen, materiaal en belasting met de fabrikant vóór productie.",
+      "Geverifieerde geometrie: Rotor Clip-productpagina per ringtype en maat. Controleer breedtetolerantie, randafstand, afrondingen, materiaal en belasting met de fabrikant vóór productie.",
     copyKind: { as: "As", boring: "Boring" },
   },
   en: {
     heading: "Circlip groove at Ø",
     intro:
-      "Catalogue lookup (DIN 471 shaft / DIN 472 bore, workshop table Ø 3-100 mm at fixed nominal sizes). No ring at a given diameter returns no result — pick one of the standard sizes instead. Only the ring types and sizes flagged below have been independently verified against a manufacturer datasheet; check every other size against the current DIN or ring manufacturer catalog before production.",
+      "Select a shaft ring (DSH, DIN 471) or a housing ring (DHO, DIN 472). The table covers 50 shaft sizes and 45 bore sizes from Rotor Clip. Always check the drawing for the selected part.",
     type: "Type",
     diameterShaft: "Shaft Ø (mm)",
     diameterBore: "Bore Ø (mm)",
@@ -94,6 +95,7 @@ const T = {
     },
     grooveDiameter: "Groove diameter",
     grooveWidth: "Groove width",
+    edge: "Minimum edge margin Y",
     grooveDepth: "Groove depth (nominal reference)",
     widthLimit:
       "W is the minimum width. This source does not establish an upper groove-width limit.",
@@ -103,7 +105,7 @@ const T = {
     estimateTitle: "Catalogue table",
     thDiameter: "Ø (mm)",
     sourceBadge:
-      "Verified geometry: Rotor Clip product page per ring type and size. Remaining workshop values are unverified. Confirm width tolerance, edge distance, radii, material and loading with the manufacturer before production.",
+      "Verified geometry: Rotor Clip product page per ring type and size. Confirm width tolerance, edge distance, radii, material and loading with the manufacturer before production.",
     copyKind: { as: "Shaft", boring: "Bore" },
   },
 };
@@ -224,6 +226,9 @@ export function SeegerGroovesCalc() {
       `${t.grooveDiameter} Ø${diameterText(locale, result)} mm`,
       `${t.grooveWidth} ${widthText(locale, result)} mm (W)`,
       `${t.grooveDepth} ${numberFor(locale, fmtCirclip, result.grooveDepth)} mm`,
+      ...(result.source
+        ? [`${t.edge} ${numberFor(locale, fmtCirclip, result.source.edgeMarginMin)} mm`]
+        : []),
       result.source
         ? `Rotor Clip ${result.source.part} | ${result.source.url} | ${result.source.checkedDate}`
         : t.notVerified,
@@ -432,7 +437,13 @@ export function SeegerGroovesCalc() {
                           { label: t.grooveWidth, value: widthReport },
                         ]}
                       />
-                      <Note>{limit}</Note>
+                      <Note>
+                        {limit}{" "}
+                        <a className="underline" href={source.widthMinimumSource.url}>
+                          Rotor Clip {source.part.split("-")[0]} · p.{" "}
+                          {source.widthMinimumSource.page}
+                        </a>
+                      </Note>
                       <CopyResult
                         text={[
                           title,
@@ -442,6 +453,7 @@ export function SeegerGroovesCalc() {
                           limit,
                           source.url,
                           source.checkedDate,
+                          `${source.widthMinimumSource.url} | p. ${source.widthMinimumSource.page}`,
                           metaCopyLine(SEEGER_META, locale),
                         ].join("\n")}
                       />
@@ -474,6 +486,14 @@ export function SeegerGroovesCalc() {
                   label: t.grooveDepth,
                   value: `${numberFor(locale, fmtCirclip, result.grooveDepth)} mm`,
                 },
+                ...(result.source
+                  ? [
+                      {
+                        label: t.edge,
+                        value: `${numberFor(locale, fmtCirclip, result.source.edgeMarginMin)} mm`,
+                      },
+                    ]
+                  : []),
               ]}
             />
             {result.source && (
@@ -488,7 +508,8 @@ export function SeegerGroovesCalc() {
               <p className="mt-3 text-sm text-muted">
                 {t.widthLimit}{" "}
                 <a className="underline" href={result.source.widthMinimumSource.url}>
-                  Rotor Clip DSH · p. {result.source.widthMinimumSource.page}
+                  Rotor Clip {result.source.part.split("-")[0]} · p.{" "}
+                  {result.source.widthMinimumSource.page}
                 </a>
               </p>
             )}
@@ -538,10 +559,9 @@ export function SeegerGroovesCalc() {
                 </tr>
               </thead>
               <tbody>
-                {[
-                  8, 10, 12, 15, 16, 18, 19, 20, 21, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100,
-                ].map((dia) => {
+                {SEEGER.map(({ d1: dia }) => {
                   const r = computeGroove(kind, dia);
+                  if (!r) return null;
                   return (
                     <tr
                       key={dia}

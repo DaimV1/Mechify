@@ -359,15 +359,15 @@ const pages = {
         },
         {
           q: "Zit er tolerantie op de groefdiepte?",
-          a: "DIN geeft t als rekenmaat bij nominale d₁/d₂. De maattolerantie zit op d₂: h11 op de as, H11 in de boring. t wordt daardoor 0 / +IT11/2 (bij Ø 20 as: 0 / +0,065 mm). Dieper mag, ondieper niet — anders staat de ring bol. Breedte b is H13.",
+          a: "De tool geeft de nominale diepte. De werkelijke grenzen hangen af van de toleranties van zowel de as of boring als de groefdiameter. Gebruik de tekening van de gekozen ring voor de volledige maatspecificatie.",
         },
         {
           q: "Waarom ontbreekt Ø 23 mm?",
-          a: "Seegerringen zijn nominale maten, geen bereik zoals bij spiebanen. Alleen de rijen in DIN 471/472 (en deze werkplaatstabel tot 100 mm) bestaan.",
+          a: "Ø23 mm valt buiten de selectie in deze tool. Controleer het artikelnummer bij de fabrikant. Interpoleer niet tussen twee tabelmaten.",
         },
         {
           q: "Waar komt de tabel vandaan?",
-          a: "Werkplaatstabel seegerringgroef, onder meer verspanen-metaal, gelijk aan DIN 471/472. n-min. (afstand tot de schouder) staat niet in die tabel — die haal je uit de norm als de last dat vraagt.",
+          a: "De productbladen van Rotor Clip vermelden groefdiameter Dg, breedte W en minimale randafstand Y. De catalogi van DSH en DHO beschrijven W als minimum. Controleer de bovengrens apart.",
         },
       ],
     },
@@ -387,15 +387,15 @@ const pages = {
         },
         {
           q: "Is there a tolerance on groove depth?",
-          a: "DIN gives t as a calculated size at nominal d₁/d₂. The dimensional tolerance is on d₂: h11 on the shaft, H11 in the bore. t therefore becomes 0 / +IT11/2 (Ø 20 shaft: 0 / +0.065 mm). Deeper is allowed, shallower is not — otherwise the ring dishes. Width b is H13.",
+          a: "The tool shows nominal depth. Actual limits depend on both shaft or bore tolerances and groove diameter limits. Check the complete dimensional requirements on the selected ring drawing.",
         },
         {
           q: "Why is Ø 23 mm missing?",
-          a: "Circlips are nominal sizes, not ranges like keyways. Only the rows in DIN 471/472 (and this shop table to 100 mm) exist.",
+          a: "Ø23 mm is outside the selection in this tool. Check the part number with the manufacturer. Do not interpolate between sizes.",
         },
         {
           q: "Where does the table come from?",
-          a: "Shop table for circlip grooves, among others verspanen-metaal, matching DIN 471/472. n-min. (distance to the shoulder) is not in that table — take it from the standard if the load requires it.",
+          a: "Rotor Clip product data give groove diameter Dg, width W and minimum edge margin Y. The DSH and DHO catalogues specify W as a minimum. Check the upper limit separately.",
         },
       ],
     },

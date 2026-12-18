@@ -1,15 +1,8 @@
-/** Seegerringgroef: DIN 471 (as) / DIN 472 (boring), workshop table. */
+/** Rotor Clip DSH (shaft) and DHO (bore) dimensions in mm for the sizes listed here.
+ * Product pages supply Dg limits, W and Y min. Printed catalogue headings identify W
+ * as a minimum. No upper width, load capacity or DIN compliance is inferred.
+ */
 export type SeegerKind = "as" | "boring";
-
-/** Legacy workshop values remain unverified unless a per-ring source exists below. */
-export type SeegerRow = {
-  d1: number;
-  d2as: number | null;
-  d2bor: number | null;
-  bAs: number;
-  bBor: number;
-};
-
 export type SeegerSource = {
   part: string;
   url: string;
@@ -17,47 +10,92 @@ export type SeegerSource = {
   diameterMin: number;
   diameterMax: number;
   width: number;
-  /** Published W minimum; no upper width limit established by this source. */
-  widthMinimumSource?: { url: string; page: number; checkedDate: string };
+  edgeMarginMin: number;
+  widthMinimumSource: { url: string; page: number; checkedDate: string };
 };
 
-/** Rotor Clip product specifications, mm. W is the published catalogue width;
- * no width tolerance class or depth tolerance is inferred from these pages.
- * Verification covers groove geometry only, not ring load capacity or suitability.
- */
-export const SEEGER_SOURCES: Record<string, SeegerSource> = Object.fromEntries(
-  [
-    ["as", 10, "DSH", 9.54, 9.6, 1.1],
-    ["as", 20, "DSH", 18.87, 19, 1.3],
-    ["boring", 20, "DHO", 21, 21.13, 1.1],
-    ["as", 21, "DSH", 19.87, 20, 1.3],
-    ["boring", 19, "DHO", 20, 20.13, 1.1],
-    ["as", 25, "DSH", 23.69, 23.9, 1.3],
-    ["boring", 25, "DHO", 26.2, 26.41, 1.3],
-    ["as", 30, "DSH", 28.35, 28.6, 1.6],
-    ["boring", 30, "DHO", 31.4, 31.65, 1.3],
-    ["as", 40, "DSH", 37.25, 37.5, 1.85],
-    ["boring", 40, "DHO", 42.5, 42.75, 1.85],
-    ["boring", 50, "DHO", 53, 53.3, 2.15],
-  ].map(([kind, d, series, diameterMin, diameterMax, width]) => [
-    `${kind}-${d}`,
-    {
-      part: `${series}-${d}`,
-      url: `https://www.rotorclip.com/product/${String(series).toLowerCase()}-${d}/`,
-      checkedDate: [19, 21].includes(Number(d)) ? "2026-12-16" : "2026-09-27",
-      diameterMin: Number(diameterMin),
-      diameterMax: Number(diameterMax),
-      width: Number(width),
-      ...(kind === "as" && [10, 20, 25, 30].includes(Number(d))
-        ? {
-            widthMinimumSource: {
-              url: "https://rcwebcatalog.s3.amazonaws.com/dsh.pdf",
-              page: 82,
-              checkedDate: "2026-10-22",
-            },
-          }
-        : {}),
+type Groove = [diameterMin: number, diameterMax: number, width: number, edgeMarginMin: number];
+const catalogue: [nominal: number, shaft: Groove, bore?: Groove][] = [
+  [3, [2.76, 2.8, 0.5, 0.3]],
+  [4, [3.76, 3.8, 0.5, 0.3]],
+  [5, [4.76, 4.8, 0.7, 0.3]],
+  [6, [5.66, 5.7, 0.8, 0.5]],
+  [7, [6.64, 6.7, 0.9, 0.5]],
+  [8, [7.54, 7.6, 0.9, 0.6], [8.4, 8.49, 0.9, 0.6]],
+  [9, [8.54, 8.6, 1.1, 0.6], [9.4, 9.49, 0.9, 0.6]],
+  [10, [9.54, 9.6, 1.1, 0.6], [10.4, 10.51, 1.1, 0.6]],
+  [11, [10.39, 10.5, 1.1, 0.8], [11.4, 11.51, 1.1, 0.6]],
+  [12, [11.39, 11.5, 1.1, 0.8], [12.5, 12.61, 1.1, 0.8]],
+  [13, [12.29, 12.4, 1.1, 0.9], [13.6, 13.71, 1.1, 0.9]],
+  [14, [13.29, 13.4, 1.1, 0.9], [14.6, 14.71, 1.1, 0.9]],
+  [15, [14.19, 14.3, 1.1, 1.1], [15.7, 15.81, 1.1, 1.1]],
+  [16, [15.09, 15.2, 1.1, 1.2], [16.8, 16.91, 1.1, 1.2]],
+  [17, [16.09, 16.2, 1.1, 1.2], [17.8, 17.91, 1.1, 1.2]],
+  [18, [16.89, 17, 1.3, 1.5], [19, 19.13, 1.1, 1.5]],
+  [19, [17.89, 18, 1.3, 1.5], [20, 20.13, 1.1, 1.5]],
+  [20, [18.87, 19, 1.3, 1.5], [21, 21.13, 1.1, 1.5]],
+  [21, [19.87, 20, 1.3, 1.5], [22, 22.13, 1.1, 1.5]],
+  [22, [20.87, 21, 1.3, 1.5], [23, 23.13, 1.1, 1.5]],
+  [24, [22.69, 22.9, 1.3, 1.7], [25.2, 25.41, 1.3, 1.8]],
+  [25, [23.69, 23.9, 1.3, 1.7], [26.2, 26.41, 1.3, 1.8]],
+  [26, [24.69, 24.9, 1.3, 1.7], [27.2, 27.41, 1.3, 1.8]],
+  [28, [26.35, 26.6, 1.6, 2.1], [29.4, 29.61, 1.3, 2.1]],
+  [30, [28.35, 28.6, 1.6, 2.1], [31.4, 31.65, 1.3, 2.1]],
+  [32, [30.05, 30.3, 1.6, 2.6], [33.7, 33.95, 1.3, 2.6]],
+  [35, [32.75, 33, 1.6, 3], [37, 37.25, 1.6, 3]],
+  [36, [33.75, 34, 1.85, 3], [38, 38.25, 1.6, 3]],
+  [38, [35.75, 36, 1.85, 3], [40, 40.25, 1.6, 3]],
+  [40, [37.25, 37.5, 1.85, 3.8], [42.5, 42.75, 1.85, 3.8]],
+  [42, [39.25, 39.5, 1.85, 3.8], [44.5, 44.75, 1.85, 3.8]],
+  [45, [42.25, 42.5, 1.85, 3.8], [47.5, 47.75, 1.85, 3.8]],
+  [48, [45.25, 45.5, 1.85, 3.8], [50.5, 50.8, 1.85, 3.8]],
+  [50, [46.75, 47, 2.15, 4.5], [53, 53.3, 2.15, 4.5]],
+  [52, [48.75, 49, 2.15, 4.5], [55, 55.3, 2.15, 4.5]],
+  [55, [51.7, 52, 2.15, 4.5], [58, 58.3, 2.15, 4.5]],
+  [58, [54.7, 55, 2.15, 4.5], [61, 61.3, 2.15, 4.5]],
+  [60, [56.7, 57, 2.15, 4.5], [63, 63.3, 2.15, 4.5]],
+  [62, [58.7, 59, 2.15, 4.5], [65, 65.3, 2.15, 4.5]],
+  [65, [61.7, 62, 2.65, 4.5], [68, 68.3, 2.65, 4.5]],
+  [68, [64.7, 65, 2.65, 4.5], [71, 71.3, 2.65, 4.5]],
+  [70, [66.7, 67, 2.65, 4.5], [73, 73.3, 2.65, 4.5]],
+  [72, [68.7, 69, 2.65, 4.5], [75, 75.3, 2.65, 4.5]],
+  [75, [71.7, 72, 2.65, 4.5], [78, 78.3, 2.65, 4.5]],
+  [78, [74.7, 75, 2.65, 4.5], [81, 81.35, 2.65, 4.5]],
+  [80, [76.2, 76.5, 2.65, 5.3], [83.5, 83.85, 2.65, 5.3]],
+  [85, [81.15, 81.5, 3.15, 5.3], [88.5, 88.85, 3.15, 5.3]],
+  [90, [86.15, 86.5, 3.15, 5.3], [93.5, 93.85, 3.15, 5.3]],
+  [95, [91.15, 91.5, 3.15, 5.3], [98.5, 98.85, 3.15, 5.3]],
+  [100, [96.15, 96.5, 3.15, 5.3], [103.5, 103.85, 3.15, 5.3]],
+];
+
+export const SEEGER_CHECKED = "2026-12-18";
+
+function evidence(series: "DSH" | "DHO", d: number, groove: Groove): SeegerSource {
+  const part = `${series}-${d}`;
+  // Printed page numbers for the selected nominal sizes in each series.
+  const page =
+    series === "DSH" ? (d <= 35 ? 82 : d <= 85 ? 83 : 84) : d <= 38 ? 68 : d <= 80 ? 69 : 70;
+  const [diameterMin, diameterMax, width, edgeMarginMin] = groove;
+  return {
+    part,
+    diameterMin,
+    diameterMax,
+    width,
+    edgeMarginMin,
+    url: `https://www.rotorclip.com/product/${part.toLowerCase()}/`,
+    checkedDate: SEEGER_CHECKED,
+    widthMinimumSource: {
+      url: `https://rcwebcatalog.s3.amazonaws.com/${series.toLowerCase()}.pdf`,
+      page,
+      checkedDate: SEEGER_CHECKED,
     },
+  };
+}
+
+export const SEEGER_SOURCES: Record<string, SeegerSource> = Object.fromEntries(
+  catalogue.flatMap(([d, shaft, bore]) => [
+    [`as-${d}`, evidence("DSH", d, shaft)],
+    ...(bore ? [[`boring-${d}`, evidence("DHO", d, bore)]] : []),
   ]),
 );
 
@@ -67,58 +105,13 @@ export function isVerifiedSeeger(d1: number, kind?: SeegerKind): boolean {
     : Boolean(SEEGER_SOURCES[`as-${d1}`] && SEEGER_SOURCES[`boring-${d1}`]);
 }
 
-export const SEEGER: SeegerRow[] = [
-  { d1: 3, d2as: 2.8, d2bor: null, bAs: 0.5, bBor: 0.5 },
-  { d1: 4, d2as: 3.8, d2bor: null, bAs: 0.5, bBor: 0.5 },
-  { d1: 5, d2as: 4.8, d2bor: null, bAs: 0.7, bBor: 0.7 },
-  { d1: 6, d2as: 5.7, d2bor: null, bAs: 0.8, bBor: 0.8 },
-  { d1: 7, d2as: 6.7, d2bor: null, bAs: 0.9, bBor: 0.9 },
-  { d1: 8, d2as: 7.6, d2bor: 8.4, bAs: 0.9, bBor: 0.9 },
-  { d1: 9, d2as: 8.6, d2bor: 9.4, bAs: 1.1, bBor: 1.1 },
-  { d1: 10, d2as: 9.6, d2bor: 10.4, bAs: 1.1, bBor: 1.1 },
-  { d1: 11, d2as: 10.5, d2bor: 11.4, bAs: 1.1, bBor: 1.1 },
-  { d1: 12, d2as: 11.5, d2bor: 12.5, bAs: 1.1, bBor: 1.1 },
-  { d1: 13, d2as: 12.4, d2bor: 13.6, bAs: 1.1, bBor: 1.1 },
-  { d1: 14, d2as: 13.4, d2bor: 14.6, bAs: 1.1, bBor: 1.1 },
-  { d1: 15, d2as: 14.3, d2bor: 15.7, bAs: 1.1, bBor: 1.1 },
-  { d1: 16, d2as: 15.2, d2bor: 16.8, bAs: 1.1, bBor: 1.1 },
-  { d1: 17, d2as: 16.2, d2bor: 17.8, bAs: 1.1, bBor: 1.1 },
-  { d1: 18, d2as: 17.0, d2bor: 19.0, bAs: 1.3, bBor: 1.3 },
-  { d1: 19, d2as: 18.0, d2bor: 20.0, bAs: 1.3, bBor: 1.1 },
-  { d1: 20, d2as: 19.0, d2bor: 21.0, bAs: 1.3, bBor: 1.1 },
-  { d1: 21, d2as: 20.0, d2bor: 22.0, bAs: 1.3, bBor: 1.3 },
-  { d1: 22, d2as: 21.0, d2bor: 23.0, bAs: 1.3, bBor: 1.3 },
-  { d1: 24, d2as: 22.9, d2bor: 25.2, bAs: 1.3, bBor: 1.3 },
-  { d1: 25, d2as: 23.9, d2bor: 26.2, bAs: 1.3, bBor: 1.3 },
-  { d1: 26, d2as: 24.9, d2bor: 27.2, bAs: 1.3, bBor: 1.3 },
-  { d1: 28, d2as: 26.6, d2bor: 29.4, bAs: 1.6, bBor: 1.6 },
-  { d1: 30, d2as: 28.6, d2bor: 31.4, bAs: 1.6, bBor: 1.3 },
-  { d1: 32, d2as: 30.3, d2bor: 33.7, bAs: 1.6, bBor: 1.6 },
-  { d1: 35, d2as: 33.0, d2bor: 37.0, bAs: 1.6, bBor: 1.6 },
-  { d1: 36, d2as: 34.0, d2bor: 38.0, bAs: 1.85, bBor: 1.85 },
-  { d1: 38, d2as: 36.0, d2bor: 40.0, bAs: 1.85, bBor: 1.85 },
-  { d1: 40, d2as: 37.5, d2bor: 42.5, bAs: 1.85, bBor: 1.85 },
-  { d1: 42, d2as: 39.5, d2bor: 44.5, bAs: 1.85, bBor: 1.85 },
-  { d1: 45, d2as: 42.5, d2bor: 47.5, bAs: 1.85, bBor: 1.85 },
-  { d1: 48, d2as: 45.5, d2bor: 50.5, bAs: 1.85, bBor: 1.85 },
-  { d1: 50, d2as: 47.0, d2bor: 53.0, bAs: 2.15, bBor: 2.15 },
-  { d1: 52, d2as: 49.0, d2bor: 55.0, bAs: 2.15, bBor: 2.15 },
-  { d1: 55, d2as: 52.0, d2bor: 58.0, bAs: 2.15, bBor: 2.15 },
-  { d1: 58, d2as: 55.0, d2bor: 61.0, bAs: 2.15, bBor: 2.15 },
-  { d1: 60, d2as: 57.0, d2bor: 63.0, bAs: 2.15, bBor: 2.15 },
-  { d1: 62, d2as: 59.0, d2bor: 65.0, bAs: 2.15, bBor: 2.15 },
-  { d1: 65, d2as: 62.0, d2bor: 68.0, bAs: 2.65, bBor: 2.65 },
-  { d1: 68, d2as: 65.0, d2bor: 71.0, bAs: 2.65, bBor: 2.65 },
-  { d1: 70, d2as: 67.0, d2bor: 73.0, bAs: 2.65, bBor: 2.65 },
-  { d1: 72, d2as: 69.0, d2bor: 75.0, bAs: 2.65, bBor: 2.65 },
-  { d1: 75, d2as: 72.0, d2bor: 78.0, bAs: 2.65, bBor: 2.65 },
-  { d1: 78, d2as: 75.0, d2bor: 81.0, bAs: 2.65, bBor: 2.65 },
-  { d1: 80, d2as: 76.5, d2bor: 83.5, bAs: 2.65, bBor: 2.65 },
-  { d1: 85, d2as: 81.5, d2bor: 88.5, bAs: 3.15, bBor: 3.15 },
-  { d1: 90, d2as: 86.5, d2bor: 93.5, bAs: 3.15, bBor: 3.15 },
-  { d1: 95, d2as: 91.5, d2bor: 98.5, bAs: 3.15, bBor: 3.15 },
-  { d1: 100, d2as: 96.5, d2bor: 103.5, bAs: 3.15, bBor: 3.15 },
-];
+// The nominal groove root is the larger Dg limit for shafts and the smaller one for bores.
+export const SEEGER = catalogue.map(([d1, shaft, bore]) => ({
+  d1,
+  d2as: shaft[1],
+  d2bor: bore?.[0] ?? null,
+}));
+export type SeegerRow = (typeof SEEGER)[number];
 
 export function grooveDepth(d1: number, d2: number) {
   return Math.round(Math.abs(d1 - d2) * 50) / 100;
@@ -131,13 +124,14 @@ export function lookupSeeger(d1: number) {
 export function seegerFor(row: SeegerRow, kind: SeegerKind) {
   const d2 = kind === "as" ? row.d2as : row.d2bor;
   if (d2 == null) return null;
-  const source = SEEGER_SOURCES[`${kind}-${row.d1}`] ?? null;
+  const source = SEEGER_SOURCES[`${kind}-${row.d1}`];
+  if (!source) return null;
   return {
     d2,
-    b: source?.width ?? (kind === "as" ? row.bAs : row.bBor),
+    b: source.width,
     t: grooveDepth(row.d1, d2),
     source,
-    verified: source !== null,
+    verified: true,
   };
 }
 

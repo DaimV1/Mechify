@@ -1,3 +1,5 @@
+import { practicalArticles } from "./practical-articles.ts";
+
 /** P1.8 (audit, 17 sept 2026): every article now carries its own provenance — author, technical basis and a review date — instead of requiring a reader to inspect source code to know whether a claim came from physics, a standard, a manufacturer catalogue or a design rule of thumb. */
 export const ARTICLE_AUTHOR = "Mechify";
 /** Default ISO 8601 date for the original articles' `reviewedDate` ("17 sept 2026"), for schema.org dateModified. */
@@ -31,6 +33,10 @@ export const articles = [
     reviewedDate: ARTICLE_REVIEWED_DATE,
     reviewedDateIso: ARTICLE_REVIEWED_DATE_ISO,
     slug: "koppel-en-toerental",
+    source: [
+      "OpenStax · University Physics, §10.8",
+      "https://openstax.org/books/university-physics-volume-1/pages/10-8-work-and-power-for-rotational-motion",
+    ],
     basis: {
       nl: "P = T·ω (P[kW] = T[N·m]·n[omw/min] / 9549,2966), fysica. Stationair mechanisch werkpunt — geen elektrisch/thermisch motormodel.",
       en: "P = T·ω (P[kW] = T[N·m]·n[rpm] / 9549.2966), physics. Steady-state mechanical operating point — no electrical/thermal motor model.",
@@ -85,6 +91,10 @@ export const articles = [
     reviewedDate: ARTICLE_REVIEWED_DATE,
     reviewedDateIso: ARTICLE_REVIEWED_DATE_ISO,
     slug: "overbrenging-kiezen",
+    source: [
+      "Oriental Motor · AC motors and gears",
+      "https://www.orientalmotor.com/products/pdfs/AcMotors/SectionAIntro_A2-A30.pdf#page=7",
+    ],
     basis: {
       nl: "i = n₁/n₂, T₂ = T₁·i·η, fysica. Vaste verhouding en constant rendement — geen terugaandrijving, zelfremming of belastingsafhankelijk rendement.",
       en: "i = n₁/n₂, T₂ = T₁·i·η, physics. Fixed ratio and constant efficiency — no back-driving, self-locking or load-dependent efficiency.",
@@ -197,6 +207,10 @@ export const articles = [
     reviewedDate: ARTICLE_REVIEWED_DATE,
     reviewedDateIso: ARTICLE_REVIEWED_DATE_ISO,
     slug: "lineaire-geleiding",
+    source: [
+      "THK · LM Guide applications",
+      "https://store-na.thk.com/Knowledgebase/LMGuideApplication",
+    ],
     basis: {
       nl: "Statisch krachten-/momentenevenwicht (F = m·g, M = F·a), fysica. Vereenvoudigd vlak model — geen fabrikant-draaggetal-, stijfheids- of levensduurberekening.",
       en: "Static force/moment equilibrium (F = m·g, M = F·a), physics. Simplified planar model — no manufacturer load-rating, stiffness or life calculation.",
@@ -254,6 +268,10 @@ export const articles = [
     reviewedDate: ARTICLE_REVIEWED_DATE,
     reviewedDateIso: ARTICLE_REVIEWED_DATE_ISO,
     slug: "frame-en-maakbaarheid",
+    source: [
+      "TWI · Distortion prevention by design",
+      "https://www.twi-global.com/technical-knowledge/job-knowledge/distortion-prevention-by-design-034",
+    ],
     basis: {
       nl: "Euler-Bernoulli doorbuiging δ = F·L³/(3·E·I) voor een ingeklemde balk met puntlast, fysica. Geldig voor kleine elastische vervorming onder ideale ondersteuning — geen verbindings-, lasvervormings- of trillingsanalyse.",
       en: "Euler-Bernoulli deflection δ = F·L³/(3·E·I) for a cantilevered beam with a point load, physics. Valid for small elastic deformation under ideal support — no joint, welding-distortion or vibration analysis.",
@@ -268,7 +286,7 @@ export const articles = [
       en: "A frame must carry loads predictably and still be practical to build.",
     },
     time: "5 min",
-    tool: "converter",
+    tool: "profile-selector",
     question: {
       nl: "Een robotmodule trilt na een versnelling. Moet het frame simpelweg zwaarder worden?",
       en: "A robot module vibrates after acceleration. Should the frame simply be made heavier?",
@@ -308,6 +326,10 @@ export const articles = [
     reviewedDate: ARTICLE_REVIEWED_DATE,
     reviewedDateIso: ARTICLE_REVIEWED_DATE_ISO,
     slug: "toleranties-en-assemblage",
+    source: [
+      "MITcalc · Tolerance analysis",
+      "https://www.mitcalc.com/en/pr_tanalysis.htm",
+    ],
     basis: {
       nl: "Lineaire worst-case tolerantiestapeling van maatgrenzen, rekenregel. Geen vorm-, ligging-, temperatuur- of vervormingseffecten — claimt geen normconformiteit voor een specifieke passing.",
       en: "Linear worst-case tolerance stack-up of dimension limits, a calculation rule. No form, position, temperature or deformation effects — makes no claim of standard conformance for a specific fit.",
@@ -319,7 +341,7 @@ export const articles = [
       en: "Specify precision where the function needs it. Give the rest room.",
     },
     time: "6 min",
-    tool: "converter",
+    tool: "tolerance-stack",
     question: {
       nl: "Drie onderdelen moeten samen een vrije ruimte behouden. Hoe voorkom je dat de tolerantiestapel die ruimte opeet?",
       en: "Three parts together must preserve a clearance gap. How do you stop the tolerance stack from eating that gap?",
@@ -376,7 +398,7 @@ export const articles = [
       en: "A reliable parametric model changes predictably when a design dimension changes.",
     },
     time: "5 min",
-    tool: "converter",
+    tool: "cad-resources",
     question: {
       nl: "Een montageplaat bestaat in drie breedtes. Hoe voorkom je drie afzonderlijke, uit elkaar groeiende modellen?",
       en: "A mounting plate exists in three widths. How do you avoid three separate models that drift apart?",
@@ -541,6 +563,10 @@ export const articles = [
     reviewedDate: { nl: "23 sept 2026", en: "23 Sept 2026" },
     reviewedDateIso: "2026-09-23",
     slug: "knik-en-slankheid",
+    source: [
+      "AFFDL · Stress Analysis Manual, 1986 · Column data",
+      "https://engineeringlibrary.org/reference/column-data-air-force-stress-manual",
+    ],
     basis: {
       nl: "Euler-knikformule F_cr = π²EI/L_eff² met eindvoorwaardefactor k (AISC/Shigley-ontwerpwaarden) en een grensslankheid λ_grens = π√(E/Rp0,2), fysica. Geldig in het elastische (Euler-)gebied; onder die grens is het gerapporteerde F_cr een bovengrens, geen geverifieerde kolomcapaciteit.",
       en: "Euler buckling formula F_cr = π²EI/L_eff² with an end-condition factor k (AISC/Shigley design values) and a limiting slenderness λ_limit = π√(E/Rp0.2), physics. Valid in the elastic (Euler) regime; below that limit, the reported F_cr is an upper bound, not a verified column capacity.",
@@ -670,6 +696,10 @@ export const articles = [
   },
   {
     slug: "asdiameter-bij-torsie",
+    source: [
+      "AFFDL · Stress Analysis Manual, 1986 · Shaft analysis",
+      "https://engineeringlibrary.org/reference/shaft-analysis-air-force-stress-manual",
+    ],
     reviewedDate: { nl: "23 sept 2026", en: "23 Sept 2026" },
     reviewedDateIso: "2026-09-23",
     basis: {
@@ -724,6 +754,10 @@ export const articles = [
   },
   {
     slug: "boutverbinding-controleren",
+    source: [
+      "NASA · Preloaded joint analysis",
+      "https://engineeringlibrary.org/reference/preloaded-bolted-joint-analysis-methodology-nasa",
+    ],
     reviewedDate: { nl: "23 sept 2026", en: "23 Sept 2026" },
     reviewedDateIso: "2026-09-23",
     basis: {
@@ -1064,6 +1098,10 @@ export const articles = [
   },
   {
     slug: "motor-kiezen-van-last-naar-ieckw",
+    source: [
+      "Oriental Motor · Motor sizing calculations",
+      "https://www.orientalmotor.com/technology/motor-sizing-calculations.html",
+    ],
     reviewedDate: { nl: "27 sept 2026", en: "27 Sept 2026" },
     reviewedDateIso: "2026-09-27",
     basis: {
@@ -1124,6 +1162,10 @@ export const articles = [
   },
   {
     slug: "doorbuiging-waar-zit-het-maximum",
+    source: [
+      "MechaniCalc · Beam deflection tables",
+      "https://mechanicalc.com/reference/beam-deflection-tables",
+    ],
     reviewedDate: { nl: "24 sept 2026", en: "24 Sept 2026" },
     reviewedDateIso: "2026-09-24",
     basis: {
@@ -1254,13 +1296,13 @@ export const articles = [
   {
     slug: "borgveer-twee-groeven-niet-een",
     reviewedDate: {
-      nl: "16 dec 2026",
-      en: "16 Dec 2026",
+      nl: "18 dec 2026",
+      en: "18 Dec 2026",
     },
-    reviewedDateIso: "2026-12-16",
+    reviewedDateIso: "2026-12-18",
     basis: {
-      nl: "Rotor Clip DSH/DHO-productbladen, gecontroleerd op 27 september en 16 december 2026: twaalf afzonderlijke ring/maten-combinaties met groefdiametergrenzen en catalogusbreedte W. Nominale radiale diepte uit geometrie; overige workshopwaarden zijn niet geverifieerd.",
-      en: "Rotor Clip DSH/DHO product specifications, checked 27 September and 16 December 2026: twelve individual ring/size combinations with groove diameter limits and catalogue width W. Nominal radial depth follows from geometry; other workshop values remain unverified.",
+      nl: "Rotor Clip-productbladen voor 50 DSH-asringen en 45 DHO-boringringen. De catalogi vermelden de minimumbreedte W op p. 82–84 (DSH) en p. 68–70 (DHO).",
+      en: "Rotor Clip specifications for 50 DSH shaft rings and 45 DHO housing rings. The catalogues list minimum groove width W on pp. 82–84 (DSH) and pp. 68–70 (DHO).",
     },
     category: "Toleranties & assemblage",
     title: {
@@ -1314,10 +1356,11 @@ export const articles = [
           en: "Verification by ring and size",
         },
         {
-          nl: "De twaalf gecontroleerde onderdelen zijn DSH-10, DSH-20, DSH-21, DSH-25, DSH-30, DSH-40 en DHO-19, DHO-20, DHO-25, DHO-30, DHO-40, DHO-50. Elk heeft in de tool een eigen Rotor Clip-bronlink en controledatum. Verificatie geldt uitsluitend voor de groefgeometrie van die ring/maten-combinatie, niet automatisch voor de andere ring bij dezelfde diameter. Overige workshopwaarden zijn niet geverifieerd. Controleer vóór productie ook draagvermogen, materiaal, montage en de volledige tekening van de gekozen fabrikant.",
-          en: "The twelve checked parts are DSH-10, DSH-20, DSH-21, DSH-25, DSH-30, DSH-40 and DHO-19, DHO-20, DHO-25, DHO-30, DHO-40, DHO-50. Each has its own Rotor Clip source link and check date in the tool. Verification covers only the groove geometry of that ring/size combination, not automatically the other ring at the same diameter. Other workshop values remain unverified. Before production, also check load capacity, material, installation and the selected manufacturer’s complete drawing.",
+          nl: "Controleer de bron voor de gekozen maat in de tool. Bij Ø35 mm geeft DSH-35 een groefdiameter van 32,75–33,00 mm en DHO-35 van 37,00–37,25 mm. Voor beide is de minimumbreedte 1,6 mm. Ook als die maat klopt, moet je de bovengrens, randafstand, belasting, montage en het materiaal apart controleren.",
+          en: "Follow the link for the selected size in the tool. At Ø35 mm, DSH-35 requires a groove diameter of 32.75–33.00 mm and DHO-35 requires 37.00–37.25 mm. Both have a minimum width of 1.6 mm. Check the upper width limit, edge margin, load, assembly and material separately.",
         },
       ],
     ],
   },
+  ...practicalArticles,
 ];

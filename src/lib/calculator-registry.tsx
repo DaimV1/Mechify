@@ -72,6 +72,10 @@ const CadResourcesCalc = lazy(() =>
     default: m.CadResourcesCalc,
   })),
 );
+function registerModels(Model: ComponentType<{ id: string }>, ids: string[]) {
+  return Object.fromEntries(ids.map((id) => [id, () => <Model id={id} />]));
+}
+
 /** Maps a live tool's id (see lib/tools.ts) to its calculator component. */
 export const CALCULATOR_REGISTRY: Record<string, ComponentType> = {
   "drive-power": DrivePowerCalc,
@@ -92,6 +96,18 @@ export const CALCULATOR_REGISTRY: Record<string, ComponentType> = {
   fasteners: FastenersCalc,
   "o-ring-grooves": OringGroovesCalc,
   "shaft-diameter": ShaftDiameterCalc,
+  ...registerModels(
+    lazy(() =>
+      import("@/components/calculators/design-tools").then((m) => ({ default: m.DesignTool })),
+    ),
+    ["tolerance-stack", "material-weight", "threads", "profile-selector", "pneumatic-flow"],
+  ),
+  ...registerModels(
+    lazy(() =>
+      import("@/components/calculators/advanced-tools").then((m) => ({ default: m.AdvancedTool })),
+    ),
+    ["combined-shaft", "spring", "weld", "conveyor", "thermal-expansion"],
+  ),
   "cad-resources": CadResourcesCalc,
   macros: MacrosCalc,
 };

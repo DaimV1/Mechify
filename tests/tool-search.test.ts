@@ -27,3 +27,25 @@ test("blocked storage still permits diameter entry and fallback", () => {
     Reflect.deleteProperty(globalThis, "window");
   }
 });
+
+test("design and analysis tools are reachable through Dutch and English searches", () => {
+  for (const [id, nl, en] of [
+    ["tolerance-stack", "maatketen", "tolerance stack"],
+    ["material-weight", "gewicht", "material mass"],
+    ["threads", "tapgat", "tap drill"],
+    ["profile-selector", "profielkeuze", "beam profile"],
+    ["pneumatic-flow", "luchtdebiet", "air flow"],
+    ["combined-shaft", "buigmoment", "combined loading"],
+    ["spring", "drukveer", "compression spring"],
+    ["weld", "hoeklas", "fillet weld"],
+    ["conveyor", "transportband", "belt conveyor"],
+    ["thermal-expansion", "uitzettingscoefficient", "thermal expansion"],
+  ]) {
+    for (const query of [nl, en]) {
+      const match = matchTools(query).find((tool) => tool.id === id);
+      assert.equal(match?.status, "live", query);
+      assert.equal(match?.section, "calculators", query);
+      assert.equal(match?.slug, id, query);
+    }
+  }
+});
