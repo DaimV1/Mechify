@@ -243,5 +243,10 @@
   ],
   "framework": "vite",
   "buildCommand": "npm run build",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "functions": {
+    "api/support.js": {
+      "includeFiles": "{src/lib/tools.ts,server/support-intake.js}"
+    }
+  }
 }
