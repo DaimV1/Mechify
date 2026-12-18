@@ -71,7 +71,9 @@ for (const locale of ["nl", "en"] as const) {
     await page.goto(`${route}?L=&keep=sentinel#numeric-state`);
     await expect(page.locator("#knik-length")).toHaveAttribute("aria-invalid", "true");
     const nextLocale = locale === "nl" ? "en" : "nl";
-    await page.locator('select[aria-label="Taal rekenhulp"], select[aria-label="Calculator language"]').selectOption(nextLocale);
+    await page
+      .getByRole("button", { name: nextLocale === "en" ? "English" : "Nederlands", exact: true })
+      .click();
     await expect(page).toHaveURL((url) => url.pathname === `${nextLocale === "en" ? "/en" : ""}/calculators/buckling`);
     await expect(page.locator("#knik-length-error")).toHaveText(nextLocale === "en" ? "Enter a valid number greater than 0." : "Vul een geldig getal groter dan 0 in.");
     await page.reload();

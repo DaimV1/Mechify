@@ -61,7 +61,9 @@ for (const locale of ["nl", "en"] as const) {
     await expect(page.getByRole("button", { name: copyName, exact: true })).toBeVisible();
     await page.goto(`${route}?fv=&keep=sentinel#numeric-state`);
     const nextLocale = locale === "nl" ? "en" : "nl";
-    await page.locator('select[aria-label="Taal rekenhulp"], select[aria-label="Calculator language"]').selectOption(nextLocale);
+    await page
+      .getByRole("button", { name: nextLocale === "en" ? "English" : "Nederlands", exact: true })
+      .click();
     await expect(page).toHaveURL(new RegExp(`${nextLocale === "en" ? "/en" : ""}/calculators/bolted-joint\\?`));
     await expect(page.locator("#bolted-joint-fv-error")).toHaveText(nextLocale === "en" ? "Enter a valid number greater than 0." : "Vul een geldig getal groter dan 0 in.");
     await page.reload();

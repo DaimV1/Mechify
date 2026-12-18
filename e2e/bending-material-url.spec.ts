@@ -57,8 +57,8 @@ for (const locale of ["nl", "en"] as const) {
       await invalid(locale);
       const nextLocale = locale === "nl" ? "en" : "nl";
       await page
-        .locator('select[aria-label="Taal rekenhulp"], select[aria-label="Calculator language"]')
-        .selectOption(nextLocale);
+        .getByRole("button", { name: nextLocale === "en" ? "English" : "Nederlands", exact: true })
+        .click();
       await expect(page).toHaveURL(
         new RegExp(`${nextLocale === "en" ? "/en" : ""}/tools/edges\\?`),
       );

@@ -41,8 +41,8 @@ for (const locale of ["nl", "en"] as const) {
       await invalid(locale);
       const language = locale === "nl" ? "en" : "nl";
       await page
-        .locator('select[aria-label="Taal rekenhulp"], select[aria-label="Calculator language"]')
-        .selectOption(language);
+        .getByRole("button", { name: language === "en" ? "English" : "Nederlands", exact: true })
+        .click();
       await invalid(language);
       await clearance.locator(":scope > summary").click();
       await expect(

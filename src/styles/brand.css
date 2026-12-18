@@ -2198,13 +2198,6 @@ footer {
   font: 10px var(--mono);
   line-height: 1.6;
 }
-.tool-toolbar select {
-  background: #10171b;
-  color: #e8eeef;
-  padding: 8px;
-  border: 1px solid #3f5159;
-  border-radius: 4px;
-}
 .tool-toolbar {
   gap: 14px;
   flex-wrap: wrap;

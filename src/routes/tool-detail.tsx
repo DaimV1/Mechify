@@ -1,6 +1,5 @@
 import { useLocale } from "@/lib/i18n/locale-context";
 import { tx } from "@/lib/i18n/locale";
-import { COMMON } from "@/lib/i18n/common";
 import { Suspense } from "react";
 import { Link, useParams } from "react-router-dom";
 import { PageShell } from "@/components/layout/page-shell";
@@ -14,7 +13,7 @@ import { ReferenceResources } from "@/components/toolkit/bronnen-content";
 import { useDocumentMeta, useFaqJsonLd } from "@/lib/use-document-meta";
 import { NotFound } from "./not-found";
 export function ToolDetail({ section }: { section: ToolSection }) {
-  const { locale, setLocale } = useLocale();
+  const { locale } = useLocale();
   const { slug = "" } = useParams();
   const tool = findTool(section, slug);
   const Calculator = tool ? CALCULATOR_REGISTRY[tool.id] : null;
@@ -89,17 +88,6 @@ export function ToolDetail({ section }: { section: ToolSection }) {
                   "CALCULATED LIVE · FORMULA & ASSUMPTIONS IN VIEW",
                 )}
           </span>
-          <label className="mono">
-            {COMMON[locale].calcHelper}:{" "}
-            <select
-              aria-label={tx(locale, "Taal rekenhulp", "Calculator language")}
-              value={locale}
-              onChange={(e) => setLocale(e.target.value as "nl" | "en")}
-            >
-              <option value="nl">NL</option>
-              <option value="en">EN</option>
-            </select>
-          </label>
           <button
             onClick={reset}
             title={
