@@ -15,7 +15,7 @@ export function FeedbackLink({ tool }: FeedbackLinkProps) {
         "Welke tool mis je, of wat kunnen we verbeteren?",
         "Which tool is missing, or what could we improve?",
       );
-  const href = `mailto:hello@mechify.nl?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const href = `mailto:support@mechify.nl?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
   return (
     <a className="text-link" href={href}>

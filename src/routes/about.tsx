@@ -90,8 +90,8 @@ export function About() {
           <p>{t.p3}</p>
           <p>
             {t.p4Prefix}{" "}
-            <a href="mailto:hello@mechify.nl" className="text-accent hover:underline">
-              hello@mechify.nl
+            <a href="mailto:support@mechify.nl" className="text-accent hover:underline">
+              support@mechify.nl
             </a>
             .
           </p>
