@@ -1,3 +1,4 @@
+import { FeedbackLink } from "@/components/feedback-link";
 import { Logo } from "./logo";
 import { Link } from "react-router-dom";
 import { useLocale } from "@/lib/i18n/locale-context";
@@ -17,6 +18,7 @@ export function Footer() {
         <Link to="/materials">{t.footerMaterials}</Link>
         <Link to="/cad/resources">{t.footerCadLibraries}</Link>
         <Link to="/cad/macros">{t.footerMacros}</Link>
+        <FeedbackLink />
       </div>
       <div className="footer-bottom">
         <span>{t.footerCopyright(2026)}</span>
