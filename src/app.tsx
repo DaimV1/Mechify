@@ -8,6 +8,7 @@ import { ToolDetail } from "@/routes/tool-detail";
 import { Tables } from "@/routes/tables";
 import { Materials } from "@/routes/materials";
 import { About } from "@/routes/about";
+import { Feedback } from "@/routes/feedback";
 import { NotFound } from "@/routes/not-found";
 import { resolveLegacyRoute } from "@/lib/legacy-routes";
 
@@ -34,6 +35,7 @@ export function App() {
       <Route path="/tables" element={<Tables />} />
       <Route path="/materials" element={<Materials />} />
       <Route path="/about" element={<About />} />
+      <Route path="/feedback" element={<Feedback />} />
 
       <Route path="*" element={<NotFound />} />
     </Routes>

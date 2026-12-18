@@ -204,6 +204,14 @@
     {
       "source": "/en/cad",
       "destination": "/en/cad.html"
+    },
+    {
+      "source": "/feedback",
+      "destination": "/feedback.html"
+    },
+    {
+      "source": "/en/feedback",
+      "destination": "/en/feedback.html"
     }
   ],
   "headers": [

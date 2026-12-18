@@ -41,3 +41,12 @@ De originele tool-URL’s blijven bestaan. Oude /toolkit/:slug-links worden met 
 Bestaande GitHub-repository DaimV1/Mechify en Vercel-project mechify. Build: npm run build; output: dist; Node 24.x. vite.config.mjs is de actieve configuratie (native loader). De build genereert sitemap, robots.txt en routegebonden HTML-metadata voor sociale previews. vercel.json verzorgt de routes.
 
 Geen Secrets of nieuwe betaalde diensten vereist. Macrobestanden hebben per bestand een API-bron, statische reviewdatum en beperking; compilatie en uitvoering in CAD vallen buiten deze tests.
+
+### Feedbackformulier
+
+De formulieren op `/feedback` en `/en/feedback` posten naar `/api/support`. Toolpagina’s sturen
+alleen hun vaste tool-ID mee. Inzendingen staan als afzonderlijke JSON-bestanden in de privéstore
+`mechify-support` (Vercel → Storage → mechify-support → Browser → support). Er is geen publieke
+leesroute. Het formulier vraagt geen e-mailadres en stuurt geen antwoord of melding. Controleer
+meldingen, groepeer dubbele meldingen en gebruik alleen geverifieerde bevindingen voor wijzigingen.
+De beheerder kan afgehandelde inzendingen die niet meer nodig zijn in de Blob-browser verwijderen.

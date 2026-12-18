@@ -6,7 +6,7 @@ import { PageShell } from "@/components/layout/page-shell";
 import { FeedbackLink } from "@/components/feedback-link";
 import { Eyebrow } from "@/components/brand-ui";
 import { CALCULATOR_REGISTRY } from "@/lib/calculator-registry";
-import { DIAMETER_KEY, findTool, SECTIONS, toolHref, type ToolSection } from "@/lib/tools";
+import { DIAMETER_KEY, findTool, SECTIONS, type ToolSection } from "@/lib/tools";
 import { SOURCE_KEYS } from "@/lib/migration-models";
 import { toolkitCopy } from "@/lib/i18n/toolkit-pages";
 import { Faq } from "@/components/toolkit/calc-ui";
@@ -132,7 +132,7 @@ export function ToolDetail({ section }: { section: ToolSection }) {
           </Suspense>
         )}
         <p className="my-4">
-          <FeedbackLink tool={{ title: tool.title[locale], path: toolHref(tool) }} />
+          <FeedbackLink toolId={tool.id} />
         </p>
         {tool.id === "cad-resources" ? <ReferenceResources /> : null}
         {copy?.faq ? <Faq items={copy.faq} /> : null}

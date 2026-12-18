@@ -15,6 +15,7 @@ const HAND_WRITTEN_ROUTES = [
   "/tables",
   "/materials",
   "/about",
+  "/feedback",
   "/toolkit",
   "/topics",
   "/cad-workflows",
