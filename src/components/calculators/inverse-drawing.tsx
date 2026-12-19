@@ -1,17 +1,19 @@
 import { useLocale } from "@/lib/i18n/locale-context";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
+import { BlueprintPaints } from "@/components/blueprint-paints";
 import { Dimension, DrawingHint } from "./dimension";
 import { focusField } from "./focus-field";
 import "./inverse-drawing.css";
 
 const ink = "var(--inv-ink)",
-  metal = "var(--inv-metal)",
+  fine = "var(--bp-hatch, #a5b9c0)",
   ground = "var(--inv-ground)";
+const profile = { className: "bp-profile", pathLength: "1" };
 function arrow(x: number, y: number, n: number, angle = 0) {
   return (
-    <g transform={`translate(${x} ${y}) rotate(${angle})`} stroke={ink} strokeWidth="2">
+    <g transform={`translate(${x} ${y}) rotate(${angle})`} stroke={ink} strokeWidth="1.45">
       <path d={`M0 0h${n}`} />
-      <path d={`M${n} 0l-7 -3v6Z`} fill={ink} />
+      <path d={`M${n} 0l-8 -3v6Z`} stroke="none" fill={ink} />
     </g>
   );
 }
@@ -20,17 +22,26 @@ const label = (x: number, y: number, t: string) => (
     {t}
   </text>
 );
-const axis = <path d="M12 76h336" strokeDasharray="9 3 2 3" opacity=".6" />;
-function gear(x: number, r: number) {
+const axis = <path className="bp-axis" d="M12 76h336" />;
+function gear(x: number, r: number, metal: string) {
   return (
     <g transform={`translate(${x} 76)`}>
-      <circle r={r} fill={metal} />
-      <circle r={r * 0.78} />
-      <circle r={r * 0.4} />
-      <circle r={r * 0.23} fill={ground} />
-      {Array.from({ length: 6 }, (_, i) => (
-        <path key={i} d={`M0 ${r * 0.4}V${r * 0.78}`} transform={`rotate(${i * 60})`} />
-      ))}
+      <circle {...profile} r={r} fill={metal} />
+      <g className="bp-detail" strokeWidth="1">
+        <circle r={r * 0.9} stroke={ink} strokeDasharray="6 3 1 3" />
+        <circle r={r * 0.78} fill={ground} />
+        {Array.from({ length: 6 }, (_, i) => (
+          <path
+            key={i}
+            d={`M${-r * 0.09} ${r * 0.77}V${r * 0.35}h${r * 0.18}V${r * 0.77}`}
+            transform={`rotate(${i * 60})`}
+            fill={metal}
+          />
+        ))}
+        <circle r={r * 0.4} fill={metal} />
+        <circle r={r * 0.23} fill={ground} />
+      </g>
+      <path className="bp-axis" d={`M0 ${-r - 7}V${r + 7}`} />
     </g>
   );
 }
@@ -45,7 +56,11 @@ function sketch(
   index: number,
   dim: DimensionTarget,
   title: string,
+  id: string,
 ) {
+  const tip = `url(#${id}-arrow)`;
+  const metal = `url(#${id}-steel)`;
+  const hatch = `url(#${id}-hatch)`;
   const drawing = (children: ReactNode) => (
     <g role="img" aria-label={title}>
       {children}
@@ -58,21 +73,34 @@ function sketch(
         <>
           {drawing(
             <>
-              {index > 4 ? (
-                <path d="M40 43v60m0 -56l-12 12m12 0l-12 12m12 0l-12 12m12 0l-12 12" />
-              ) : (
-                <path
-                  d="M40 83l-11 16h22ZM320 83l-11 16h22ZM25 99h30M305 99h30M305 104h30"
-                  fill={metal}
-                />
-              )}
-              <rect
-                x="40"
-                y="67"
-                width="280"
-                height="16"
+              <g className="bp-detail">
+                {index > 4 ? (
+                  <>
+                    <path d="M40 43H25v60h15" stroke="none" fill={hatch} />
+                    <path d="M40 43v60" strokeWidth="2" />
+                  </>
+                ) : (
+                  <>
+                    <path d="M40 83l-11 16h22ZM320 83l-11 16h22Z" fill={metal} />
+                    <path d="M25 99h30v8H25ZM305 105h30v6h-30Z" stroke="none" fill={hatch} />
+                    <path d="M25 99h30M305 99h30M305 105h30" />
+                    {[312, 320, 328].map((cx) => (
+                      <circle key={cx} cx={cx} cy="102" r="2.6" fill={metal} strokeWidth="1" />
+                    ))}
+                  </>
+                )}
+              </g>
+              <path
+                {...profile}
+                d="M40 67H320V83H40Z"
                 fill={metal}
                 stroke={v.I ? undefined : ink}
+              />
+              <path
+                className="bp-detail"
+                d="M40 70H320M40 80H320"
+                stroke={fine}
+                strokeWidth=".75"
               />
               {axis}
             </>,
@@ -111,7 +139,8 @@ function sketch(
             "L",
             [34, 112, 292, 39],
             <>
-              <path d="M40 111v22m280 -22v22M40 124H320m-274 -4l-6 4 6 4m268 -8l6 4 -6 4" />
+              <path d="M40 111v22m280 -22v22" />
+              <path d="M40 124H320" markerStart={tip} markerEnd={tip} />
               {label(180, 144, "L")}
             </>,
           )}
@@ -125,31 +154,39 @@ function sketch(
         <>
           {drawing(
             <>
-              <path d="M29 56h30v-9h117v9h28v40h-28v9H59v-9H29Z" fill={metal} />
-              <path d="M59 47v58m117 -58v58" />
-              {r > 0 && (
-                <path
-                  d={`M29 ${76 - (20 * r) / 51}h175M29 ${76 + (20 * r) / 51}h175`}
-                  strokeDasharray="5 4"
-                />
-              )}
-              <circle cx="281" cy="76" r="51" fill={metal} />
+              <path
+                {...profile}
+                d="M29 58l2-2h26q2 0 2-2v-5l2-2h113l2 2v5q0 2 2 2h24l2 2v36l-2 2h-24q-2 0-2 2v5l-2 2H61l-2-2v-5q0-2-2-2H31l-2-2Z"
+                fill={metal}
+              />
+              <g className="bp-detail" stroke={fine} strokeWidth=".9">
+                <path d="M31 56v40M59 49v54M61 47v58M174 47v58M176 49v54M202 56v40" />
+                {r > 0 && (
+                  <path
+                    d={`M29 ${76 - (20 * r) / 51}h175M29 ${76 + (20 * r) / 51}h175`}
+                    strokeDasharray="5 4"
+                  />
+                )}
+              </g>
+              <circle {...profile} cx="281" cy="76" r="51" fill={hatch} />
               {r > 0 && <circle data-bore="" cx="281" cy="76" r={r} fill={ground} />}
               {axis}
-              <path d="M281 12V140" strokeDasharray="9 3 2 3" />
-              <path
-                stroke={ink}
-                strokeWidth="2"
-                d="M91 46C67 4 62 146 91 107m0 0l-10 3m10 -3l-2 10"
-              />
-              {label(104, 28, "T")}
+              <path className="bp-axis" d="M281 12V140" />
+              <g className="bp-dims">
+                <path
+                  stroke={ink}
+                  strokeWidth="2"
+                  d="M91 46C67 4 62 146 91 107m0 0l-10 3m10 -3l-2 10"
+                />
+                {label(104, 28, "T")}
+              </g>
             </>,
           )}
           {dim(
             "D",
             [225, 47, 112, 43],
             <>
-              <path d="M230 76h102m-95 -4l-7 4 7 4m88 -8l7 4 -7 4" />
+              <path d="M230 76h102" markerStart={tip} markerEnd={tip} />
               {label(281, 68, "D")}
             </>,
           )}
@@ -160,13 +197,26 @@ function sketch(
       return (
         <>
           <g role="img" aria-label={title} transform="translate(175 76)">
-            <circle r="63" fill={metal} />
+            <circle {...profile} r="63" fill={metal} />
             <circle r="52" fill={ground} />
-            <circle r="31" fill={metal} />
+            <circle {...profile} r="31" fill={metal} />
             <circle r="22" fill={ground} />
-            <path d="M-86 0H86M0 -74V74" opacity=".7" strokeDasharray="8 4 2 4" />
+            <g className="bp-detail" strokeWidth=".85" stroke={fine}>
+              <circle r="60.5" />
+              <circle r="54.5" />
+              <circle r="28.5" />
+              <circle r="24.5" />
+              <circle r="41.5" strokeDasharray="6 3 1 3" />
+            </g>
+            <path className="bp-axis" d="M-86 0H86M0 -74V74" />
             {Array.from({ length: 10 }, (_, i) => (
-              <g key={i} transform={`rotate(${i * 36})`} stroke={ink} fill={metal}>
+              <g
+                key={i}
+                className="bp-detail"
+                transform={`rotate(${i * 36})`}
+                stroke={ink}
+                fill={metal}
+              >
                 {index > 2 ? (
                   <rect x="-8" y="-52" width="16" height="21" rx="2" />
                 ) : (
@@ -201,8 +251,8 @@ function sketch(
         <>
           {drawing(
             <>
-              {gear(180 - b, a)}
-              {gear(180 + a, b)}
+              {gear(180 - b, a, metal)}
+              {gear(180 + a, b, metal)}
               {axis}
             </>,
           )}
@@ -230,11 +280,22 @@ function sketch(
         <>
           {drawing(
             <>
-              <path d="M68 113H292" strokeDasharray="8 4" />
-              <path d="M68 113Q180 2 292 113" stroke={metal} strokeWidth="11" />
-              <path d="M68 113Q180 2 292 113" stroke={ink} strokeDasharray="5 3" strokeWidth="2" />
-              <circle cx="68" cy="113" r="5" fill={metal} />
-              <circle cx="292" cy="113" r="5" fill={metal} />
+              <path className="bp-axis" d="M68 113H292" />
+              <path {...profile} d="M64 109Q180 -5 296 109L288 117Q180 9 72 117Z" fill={metal} />
+              <g className="bp-detail">
+                <path
+                  d="M68 113Q180 2 292 113"
+                  stroke={ink}
+                  strokeDasharray="5 3"
+                  strokeWidth="1.1"
+                />
+                {[68, 292].map((cx) => (
+                  <g key={cx}>
+                    <circle cx={cx} cy="113" r="6.5" fill={metal} />
+                    <circle cx={cx} cy="113" r="3" fill={ground} strokeWidth="1" />
+                  </g>
+                ))}
+              </g>
             </>,
           )}
           {dim(
@@ -257,7 +318,8 @@ function sketch(
             "effective",
             [65, 4, 230, 41],
             <>
-              <path d="M68 99V20m224 79V20M68 27h95m34 0h95m-217 -4l-7 4 7 4m210 -8l7 4 -7 4" />
+              <path d="M68 99V20m224 79V20" />
+              <path d="M68 27h95m34 0h95" markerStart={tip} markerEnd={tip} />
               {label(180, 32, "Lₑ")}
             </>,
           )}
@@ -269,10 +331,23 @@ function sketch(
         <>
           {drawing(
             <>
-              <path fill={metal} d="M78 27h102v98H78ZM180 27h102v98H180Z" />
-              <path d="M48 53h29v46H48l-4 -5V58ZM77 65h235v22H77ZM283 53h24v46h-24Z" fill={metal} />
+              <path {...profile} fill={hatch} d="M78 27h102v34H78ZM78 91h102v34H78Z" />
+              <path
+                {...profile}
+                fill={`url(#${id}-sleeve)`}
+                d="M180 27h102v34H180ZM180 91h102v34H180Z"
+              />
+              <path {...profile} d="M77 65h233l2 2v18l-2 2H77Z" fill={metal} />
+              <path {...profile} d="M48 53h30v46H48l-4 -5V58Z" fill={metal} />
+              <path {...profile} d="M282 53h22l3 4v38l-3 4h-22Z" fill={metal} />
+              <g className="bp-detail" strokeWidth=".9">
+                <path d="M252 68h30M252 84h30M307 68h5M307 84h5M252 65v22M44 65h34M44 87h34M282 65h25M282 87h25" />
+                <path
+                  d="M49 53q-7 6 0 12q-8 11 0 22q-7 6 0 12M303 53q7 6 0 12q8 11 0 22q7 6 0 12"
+                  stroke={fine}
+                />
+              </g>
               {axis}
-              <path d="M256 68h56M256 84h56M54 53v46m18 -46v46m219 -46v46m11 -46v46" />
             </>,
           )}
           {dim(
@@ -295,6 +370,7 @@ function sketch(
             "residual",
             [114, 105, 132, 46],
             <>
+              <path d="M119 112h48M193 112h48" stroke={ground} strokeWidth="9" />
               {arrow(121, 112, 43)}
               {arrow(239, 112, 43, 180)}
               {label(180, 143, "Fₖ")}
@@ -307,13 +383,38 @@ function sketch(
         <>
           {drawing(
             <>
-              <path d="M103 76H225" strokeWidth="12" />
-              <rect x="30" y="40" width="94" height="72" rx="10" fill={metal} />
-              <path d="M47 40v72m64 -72v72M53 51h52M53 58h52M53 65h52M53 72h52M53 79h52M53 86h52M53 93h52M53 100h52M43 112v8h68v-8" />
-              <circle cx="225" cy="76" r="42" fill={metal} />
-              <circle cx="225" cy="76" r="32" />
-              <circle cx="225" cy="76" r="9" />
-              <path d="M225 34H342M225 118H342" />
+              <path {...profile} d="M103 70H225V82H103Z" fill={metal} />
+              <path
+                {...profile}
+                d="M40 40h74q10 0 10 10v52q0 10-10 10H40q-10 0-10-10V50q0-10 10-10Z"
+                fill={metal}
+              />
+              <g className="bp-detail">
+                <path d="M47 40v72m64 -72v72M43 112v8h68v-8M124 62h8v28h-8Z" fill={metal} />
+                {[49, 56, 63, 70, 77, 84, 91, 98].map((y) => (
+                  <rect
+                    key={y}
+                    x="53"
+                    y={y}
+                    width="52"
+                    height="3"
+                    rx="1"
+                    fill={ground}
+                    stroke={fine}
+                    strokeWidth=".8"
+                  />
+                ))}
+                <path d="M143 65h22v22h-22ZM154 65v22" fill={metal} />
+              </g>
+              <circle {...profile} cx="225" cy="76" r="42" fill={metal} />
+              <g className="bp-detail">
+                <circle cx="225" cy="76" r="38" stroke={fine} strokeWidth="1" />
+                <circle cx="225" cy="76" r="32" fill={ground} />
+                <circle cx="225" cy="76" r="13" fill={metal} />
+                <circle cx="225" cy="76" r="9" />
+                <path d="M225 34H342M225 118H342" stroke={ink} strokeWidth="2" />
+              </g>
+              <path className="bp-axis" d="M13 76H270M225 21V131" />
             </>,
           )}
           {dim(
@@ -378,6 +479,7 @@ export function InverseDrawing({
   title: string;
 }) {
   const { locale } = useLocale();
+  const id = useId();
   const v = Object.fromEntries(inputs.map((x) => [x.key, Number(x.value.replace(",", "."))]));
   const display = (x: (typeof inputs)[number]) =>
     [symbols[x.key] ?? x.key, x.value.replace(/[.,]/, locale === "nl" ? "," : "."), x.unit]
@@ -385,26 +487,28 @@ export function InverseDrawing({
       .join(" ");
   const dim: DimensionTarget = (key, hit, content) => {
     const x = inputs.find((input) => input.key === key);
-    return x ? (
-      <Dimension field={x.id} label={x.name + " " + display(x)} hit={hit}>
-        {content}
-      </Dimension>
-    ) : (
-      content
+    return (
+      <g className="bp-dims" stroke={ink} strokeWidth="1.15">
+        <Dimension field={x?.id} label={x ? x.name + " " + display(x) : ""} hit={hit}>
+          {content}
+        </Dimension>
+      </g>
     );
   };
   return (
     <figure className="inverse-figure">
       <svg
+        className="tool-blueprint"
         viewBox="0 0 360 152"
         role="group"
         aria-label={title}
         stroke="currentColor"
         fill="none"
-        strokeWidth="1.5"
+        strokeWidth="1.25"
         strokeLinejoin="round"
       >
-        {sketch(tool, v, index, dim, title)}
+        <BlueprintPaints id={id} />
+        {sketch(tool, v, index, dim, title, id)}
       </svg>
       <figcaption>
         {inputs.map((x) => (

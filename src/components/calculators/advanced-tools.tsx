@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { advancedModels, evaluateAdvanced, fieldKeys } from "@/lib/calculators/advanced-tools";
 import { useLocale } from "@/lib/i18n/locale";
 import { CalcPanel, CopyLink, CopyResult, Field, NumInput, SelectInput } from "./calc-ui";
 
+import { BlueprintPaints } from "../blueprint-paints";
 import { Dimension, DrawingHint } from "./dimension";
 import "./advanced-dimensions.css";
 
@@ -46,7 +47,12 @@ function Sketch({
   label: (key: string) => string;
 }) {
   const nl = useLocale().locale === "nl";
+  const paint = useId();
+  const steel = `url(#${paint}-steel)`;
+  const hatch = `url(#${paint}-hatch)`;
   const radius = 12 + (25 * values.diameter) / (values.diameter + 35);
+  const spring =
+    "M55 75 H75 L88 36 L112 114 L136 36 L160 114 L184 36 L208 114 L232 36 L245 75 H265";
   const coil = 4 + 30 / values.index;
   const leg = 10 + (29 * values.throat) / (values.throat + 5);
   const end = 222 + 52 * Math.tanh((values.growth / values.length) * 1000);
@@ -60,7 +66,7 @@ function Sketch({
         label={label(key)}
         hit={[x - width / 2, y - 17, width, 34]}
       >
-        <g className={editable ? "advanced-input" : "advanced-output"}>
+        <g className={editable ? "bp-dims advanced-input" : "bp-dims advanced-output"}>
           {lines}
           {editable && (
             <rect x={x - width / 2 + 2} y={y - 13} width={width - 4} height="26" rx="5" />
@@ -74,24 +80,38 @@ function Sketch({
   }
   return (
     <svg
-      className="advanced-view"
+      className="advanced-view tool-blueprint"
       viewBox="0 0 320 158"
       width="100%"
       role="group"
       aria-label={nl ? "Maten en grootheden" : "Dimensions and quantities"}
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.7"
+      strokeWidth="1.25"
       strokeLinejoin="round"
       strokeLinecap="round"
       fontSize="17"
-      fontFamily="monospace"
+      fontFamily="var(--mono)"
+      fontWeight="600"
     >
+      <BlueprintPaints id={paint} />
       {id === "combined-shaft" ? (
         <>
-          <rect x="44" y={88 - radius} width="219" height={radius * 2} className="advanced-part" />
+          <path
+            className="advanced-move bp-profile"
+            pathLength="1"
+            fill={steel}
+            d={`M44 ${88 - radius}H263v${2 * radius}H44a${radius * 0.55} ${radius} 0 0 1 0 ${-2 * radius}Z`}
+          />
           <ellipse cx="263" cy="88" rx={radius * 0.55} ry={radius} className="advanced-end" />
-          <path d="M22 88H298" strokeDasharray="9 5" />
+          <g className="bp-detail" strokeWidth="0.85">
+            <ellipse cx="263" cy="88" rx={(radius - 3) * 0.55} ry={radius - 3} />
+            <path
+              className="advanced-move"
+              d={`M48 ${88 + radius}a${radius * 0.55} ${radius} 0 0 1 0 ${-2 * radius}`}
+            />
+          </g>
+          <path d="M22 88H298M263 42V134" className="bp-axis" />
           {mark("torque", "T", 25, 55, <path d="M69 49a34 34 0 1 1-28 55m-1 10 1-10 10 1" />)}
           {mark("bending", "M", 147, 20, <path d="M105 44q42 -18 84 0l-3 -9m3 9-9 2" />)}
           {mark(
@@ -107,25 +127,41 @@ function Sketch({
         </>
       ) : id === "spring" ? (
         <>
-          <path d="M18 45v60M302 45v60M160 10v125" strokeDasharray="5 5" />
-          <path
-            className="advanced-coil"
-            d="M55 75 H75 L88 36 L112 114 L136 36 L160 114 L184 36 L208 114 L232 36 L245 75 H265"
-            strokeWidth={coil}
-          />
+          <path d="M48 75H272M88 36H259M112 114H259" className="bp-axis" />
+          <path className="advanced-coil bp-profile" pathLength="1" d={spring} strokeWidth={coil} />
+          <g className="bp-detail">
+            <path className="advanced-coil" stroke={steel} d={spring} strokeWidth={coil - 2} />
+            <path d={spring} strokeWidth="0.9" opacity=".55" />
+          </g>
           {mark("force", "F", 25, 49, <path d="M12 75h35l-7 -6m7 6-7 6" />)}
-          <path d="M308 75h-35l7 -6m-7 6 7 6" />
+          <path className="advanced-output bp-dims" d="M308 75h-35l7 -6m-7 6 7 6" />
           {mark("wire", "d", 112, 19, <path d="M112 32L100 75" />)}
           {mark("mean", "D", 275, 42, <path d="M253 36v78m-6 -78h12m-12 78h12" />)}
         </>
       ) : id === "weld" ? (
         <>
-          <path d="M12 107H152v22H12ZM65 107V36h20v71" />
+          <path className="bp-profile" pathLength="1" fill={hatch} d="M12 107H152v22H12Z" />
           <path
-            className="advanced-move advanced-part"
+            className="bp-profile"
+            pathLength="1"
+            fill={hatch}
+            transform="translate(150 0) scale(-1 1)"
+            d="M65 107V36h20v71"
+          />
+          <path
+            className="advanced-move bp-profile"
+            pathLength="1"
+            fill={`url(#${paint}-sleeve)`}
             d={`M85 107h${leg}l-${leg} -${leg}ZM65 107h-${leg}l${leg} -${leg}Z`}
           />
-          <path d="M169 82h139v49H169ZM187 90h102v10H187ZM187 113h102v10H187Z" />
+          <path className="bp-profile" pathLength="1" fill={steel} d="M169 82h139v49H169Z" />
+          <path
+            className="bp-detail"
+            fill={`url(#${paint}-sleeve)`}
+            d="M187 90h102v10H187ZM187 113h102v10H187Z"
+          />
+          <path className="bp-axis" d="M162 106.5H315" />
+          <path className="advanced-extension bp-dims" d="M187 53V87M289 53V87" />
           {mark(
             "throat",
             "a",
@@ -138,10 +174,41 @@ function Sketch({
         </>
       ) : id === "conveyor" ? (
         <>
-          <rect x="26" y={100 - radius} width="268" height={radius * 2} rx={radius} />
-          <circle cx={26 + radius} cy="100" r={radius - 4} />
-          <circle cx={294 - radius} cy="100" r={radius - 4} />
-          <rect x="110" y={66 - radius} width="81" height="34" className="advanced-part" />
+          <rect
+            className="bp-profile"
+            pathLength="1"
+            x="26"
+            y={100 - radius}
+            width="268"
+            height={radius * 2}
+            rx={radius}
+          />
+          {[26 + radius, 294 - radius].map((cx, i) => (
+            <g key={i}>
+              <circle
+                className="bp-profile"
+                pathLength="1"
+                fill={steel}
+                cx={cx}
+                cy="100"
+                r={radius - 4}
+              />
+              <g className="bp-detail" strokeWidth=".9">
+                <circle cx={cx} cy="100" r={radius - 6} />
+                <circle cx={cx} cy="100" r={radius * 0.28} className="advanced-end" />
+              </g>
+            </g>
+          ))}
+          <path className="bp-axis" d="M15 100H305" />
+          <rect
+            x="110"
+            y={66 - radius}
+            width="81"
+            height="34"
+            className="bp-profile"
+            pathLength="1"
+            fill={hatch}
+          />
           {mark(
             "payload",
             "m",
@@ -163,9 +230,21 @@ function Sketch({
         </>
       ) : (
         <>
-          <path d="M40 23v101M40 42h182v25H40M222 24v105" strokeDasharray="6 3" />
-          <rect x="40" y="83" width={end - 40} height="25" className="advanced-part" />
-          <text x="106" y="101" fill="currentColor" stroke="none">
+          <path d="M40 23v101M40 42h182v25H40M222 24v105" className="bp-axis" />
+          <rect
+            x="40"
+            y="83"
+            width={end - 40}
+            height="25"
+            className="bp-profile"
+            pathLength="1"
+            fill={steel}
+          />
+          <path
+            className="advanced-extension advanced-move bp-dims"
+            d={`M${end} 83V122M222 70V122`}
+          />
+          <text className="bp-dims" x="106" y="101" fill="currentColor" stroke="none">
             L + ΔL
           </text>
           {mark("length", "L", 131, 23, <path d="M40 23h182m-7 -4l7 4-7 4M47 19l-7 4 7 4" />)}

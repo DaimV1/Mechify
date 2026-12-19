@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { BlueprintPaints } from "../blueprint-paints";
+import { DimensionLine } from "./schema";
+import { useId, useState } from "react";
 import { useBendingSearchParams } from "@/lib/bending-search-params";
 import { tx, useLocale } from "@/lib/i18n/locale";
 import {
@@ -21,6 +23,7 @@ export function BendClearance({
   materialValid?: boolean;
   thicknessValid?: boolean;
 }) {
+  const uid = useId().replace(/:/g, "");
   const { locale } = useLocale();
   const [params, setParams] = useBendingSearchParams();
   const [values, setDraft] = useState(() => ({
@@ -107,7 +110,7 @@ export function BendClearance({
       </Note>
       <svg
         viewBox="0 0 520 220"
-        className="mt-4 w-full max-w-xl text-ink"
+        className="tool-blueprint mx-auto mt-4 w-full max-w-xl text-ink"
         role="img"
         aria-label={tx(
           locale,
@@ -115,22 +118,48 @@ export function BendClearance({
           "90 degree section: a to hole edge, c to centre, L to sheet edge, s minimum leg length, all from outside face",
         )}
       >
-        <rect x="70" y="115" width="136" height="50" fill="currentColor" opacity=".12" />
-        <g fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M70 35V145Q70 165 90 165H270M310 165H445V153H310M270 153H94Q82 153 82 141V35Z" />
-          <path d="M270 153V165M310 153V165" />
+        <BlueprintPaints id={uid} />
+        <rect
+          className="bp-detail"
+          x="70"
+          y="115"
+          width="136"
+          height="50"
+          fill="var(--color-accent)"
+          opacity=".12"
+        />
+        <g fill={`url(#${uid}-sleeve)`} stroke="currentColor" strokeWidth="1.6">
           <path
-            d="M206 110V170M70 170V215M445 170V215M270 95V150M290 64V175"
-            strokeDasharray="4 4"
-            opacity=".5"
+            className="bp-profile"
+            pathLength="1"
+            d="M70 35V145Q70 165 90 165H270V153H94Q82 153 82 141V35Z"
           />
-          <path d="M70 137H206M70 108H270M70 78H290M70 200H445" stroke="var(--accent)" />
-          <path
-            d="M70 131V143M206 131V143M70 102V114M270 102V114M70 72V84M290 72V84M70 194V206M445 194V206"
-            stroke="var(--accent)"
-          />
+          <path className="bp-profile" pathLength="1" d="M310 165H445V153H310Z" />
         </g>
-        <g fill="currentColor" fontSize="17" fontFamily="monospace">
+        <path
+          className="bp-axis"
+          d="M290 64V175"
+          stroke="currentColor"
+          strokeDasharray="16 4 2 4"
+        />
+        <g
+          className="bp-dims"
+          color="var(--color-accent)"
+          fill="currentColor"
+          fontSize="17"
+          fontWeight="600"
+          fontFamily="var(--font-mono)"
+        >
+          <path
+            d="M206 110V170M70 145V210M445 170V210M270 96V150M310 112V150"
+            stroke="currentColor"
+            opacity=".8"
+          />
+          <DimensionLine x1={70} y1={137} x2={206} y2={137} />
+          <DimensionLine x1={70} y1={108} x2={270} y2={108} />
+          <DimensionLine x1={70} y1={78} x2={290} y2={78} />
+          <DimensionLine x1={70} y1={200} x2={445} y2={200} />
+          <DimensionLine x1={270} y1={135} x2={310} y2={135} />
           <text x="160" y="101">
             a
           </text>
@@ -143,7 +172,7 @@ export function BendClearance({
           <text x="225" y="194">
             L
           </text>
-          <text x="273" y="145">
+          <text x="276" y="129">
             Ø
           </text>
         </g>

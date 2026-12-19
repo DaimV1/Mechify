@@ -11,16 +11,11 @@
 }
 .migration-tool .inverse-figure {
   --inv-ink: #48e5d0;
-  --inv-metal: #2c474d;
   --inv-ground: #10191c;
   color: #cedfde;
   position: relative;
   overflow: hidden;
   background-color: var(--inv-ground);
-  background-image:
-    linear-gradient(#89cbc90b 1px, transparent 1px),
-    linear-gradient(90deg, #89cbc90b 1px, transparent 1px);
-  background-size: 18px 18px;
 }
 .migration-tool .inverse-figure svg {
   display: block;
@@ -31,6 +26,9 @@
 }
 .inverse-figure text {
   font: 600 16px var(--mono);
+  paint-order: stroke;
+  stroke: var(--inv-ground);
+  stroke-width: 3px;
 }
 .migration-tool .inverse-figure figcaption {
   display: flex;
@@ -54,7 +52,6 @@
 @media print {
   .migration-tool .inverse-figure {
     --inv-ink: #12675d;
-    --inv-metal: #d6e0e1;
     --inv-ground: white;
     color: #101619;
     break-inside: avoid;

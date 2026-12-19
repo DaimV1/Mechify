@@ -2,6 +2,7 @@ import { useId, type ReactNode } from "react";
 import type { BearingLoadType } from "@/lib/calculators/bearing-life";
 import type { BoltedJointResult } from "@/lib/calculators/bolted-joint";
 import { useLocale } from "@/lib/i18n/locale-context";
+import { BlueprintPaints } from "../blueprint-paints";
 import { Dimension, DrawingHint } from "./dimension";
 import { focusField } from "./focus-field";
 import "./direct-drawings.css";
@@ -16,13 +17,13 @@ function Drawing({
   interactive = false,
 }: {
   title: string;
-  children: (hatch: string) => ReactNode;
+  children: (paints: { hatch: string; steel: string; arrow: string }) => ReactNode;
   rows: Measure[];
   note: string;
   unit: string;
   interactive?: boolean;
 }) {
-  const pattern = useId();
+  const id = useId();
   const { locale } = useLocale();
   const max = Math.max(...rows.map(([, v]) => v));
   const format = (v: number) =>
@@ -34,6 +35,7 @@ function Drawing({
   return (
     <figure className="direct-drawing">
       <svg
+        className="tool-blueprint"
         viewBox="0 0 240 180"
         role={interactive ? "group" : "img"}
         aria-label={title}
@@ -42,12 +44,12 @@ function Drawing({
         strokeWidth="1.5"
         strokeLinejoin="round"
       >
-        <defs>
-          <pattern id={pattern} patternUnits="userSpaceOnUse" width="7" height="7">
-            <path d="M0 7 7 0" opacity=".45" />
-          </pattern>
-        </defs>
-        {children("url(#" + pattern + ")")}
+        <BlueprintPaints id={id} />
+        {children({
+          hatch: `url(#${id}-hatch)`,
+          steel: `url(#${id}-steel)`,
+          arrow: `url(#${id}-arrow)`,
+        })}
       </svg>
       <figcaption>
         <b>{title}</b>
@@ -124,21 +126,30 @@ export function BearingDrawing({
           : "Schematic section. C is a life rating, not a maximum load."
       }
     >
-      {(hatch) => (
+      {({ hatch, steel }) => (
         <>
-          <path d="M15 61H225V119H15Z" strokeOpacity=".6" />
-          <path d="M4 90H236" strokeDasharray="14 4 2 4" opacity=".6" />
+          <path
+            className="bp-profile"
+            pathLength="1"
+            d="M15 64L18 61H222L225 64V116L222 119H18L15 116Z"
+            fill={steel}
+          />
+          <path className="bp-detail" d="M18 61V119M222 61V119" strokeWidth="1" opacity=".65" />
+          <path className="bp-axis" d="M4 90H236" strokeDasharray="14 4 2 4" opacity=".6" />
           {[0, 180].map((angle) => (
             <g key={angle} transform={"rotate(" + angle + " 120 90)"}>
               <path
+                className="bp-profile"
+                pathLength="1"
                 d={
                   ball
-                    ? "M72 10H168V26H131Q120 17 109 26H72Z M72 61V45H109Q120 54 131 45H168V61Z"
-                    : "M72 10H168V24H72Z M72 61V47H168V61Z"
+                    ? "M72 13L75 10H165L168 13V26H131Q120 17 109 26H72Z M72 58V45H109Q120 54 131 45H168V58L165 61H75L72 58Z"
+                    : "M72 13L75 10H165L168 13V24H72Z M72 58V47H168V58L165 61H75L72 58Z"
                 }
                 fill={hatch}
               />
-              <g stroke="var(--direct-key)" fill="var(--direct-key)" fillOpacity=".14">
+              <g className="bp-detail" stroke="var(--direct-key)" fill={steel}>
+                <path className="bp-axis" d="M62 35.5H178" />
                 {ball ? (
                   <circle cx="120" cy="35.5" r="13.8" />
                 ) : (
@@ -147,7 +158,7 @@ export function BearingDrawing({
               </g>
             </g>
           ))}
-          <path d="M120 3V177" strokeDasharray="9 3 2 3" opacity=".55" />
+          <path className="bp-axis" d="M120 3V177" strokeDasharray="9 3 2 3" opacity=".55" />
         </>
       )}
     </Drawing>
@@ -194,11 +205,21 @@ export function BoltDrawing({
             : "Schematic per bolt. Check bolt stress separately."
       }
     >
-      {(hatch) => (
+      {({ hatch, steel }) => (
         <>
-          <path d="M105 34H135V170H105Z" />
-          {Array.from({ length: 11 }, (_, i) => (
-            <path key={i} d={"M105 " + (117 + 5 * i) + "l30 -4"} opacity=".65" />
+          <path
+            className="bp-profile"
+            pathLength="1"
+            d="M105 29H135V173L132 176H108L105 173Z"
+            fill={steel}
+          />
+          {Array.from({ length: 12 }, (_, i) => (
+            <path
+              className="bp-detail"
+              key={i}
+              d={"M105 " + (117 + 5 * i) + "l30 -4"}
+              opacity=".65"
+            />
           ))}
           {[0, 180].map((angle) => (
             <g key={angle} transform={"rotate(" + angle + " 120 90)"}>
@@ -206,12 +227,23 @@ export function BoltDrawing({
                 className="direct-plate"
                 style={{ transform: open ? "translateY(-6px)" : "translateY(0)" }}
               >
-                <path d="M36 44H100V90H36Z M140 44H204V90H140Z" fill={hatch} />
+                <path
+                  className="bp-profile"
+                  pathLength="1"
+                  d="M36 44H100V90H36Z M140 44H204V90H140Z"
+                  fill={hatch}
+                />
                 <path
                   d="M76 44V36H164V44Z M84 36V16L90 12H150L156 16V36Z"
-                  fill="var(--direct-base)"
+                  fill={steel}
+                  className="bp-profile"
+                  pathLength="1"
                 />
-                <path d="M100 13V36M140 13V36" />
+                <path
+                  className="bp-detail"
+                  d="M84 17Q92 12 100 17Q120 9 140 17Q148 12 156 17M100 17V36M140 17V36M79 36V44M161 36V44"
+                  strokeWidth="1"
+                />
                 <path
                   d="M36 90H100M140 90H204"
                   strokeWidth="3"
@@ -219,6 +251,7 @@ export function BoltDrawing({
                 />
                 {!open && (
                   <path
+                    className="bp-dims"
                     d="M64 60V83M58 76L64 83L70 76M176 60V83M170 76L176 83L182 76"
                     strokeWidth="2.5"
                     stroke="var(--direct-key)"
@@ -227,7 +260,7 @@ export function BoltDrawing({
               </g>
             </g>
           ))}
-          <path d="M120 2V178" strokeDasharray="10 3 2 3" opacity=".65" />
+          <path className="bp-axis" d="M120 2V178" strokeDasharray="10 3 2 3" opacity=".65" />
         </>
       )}
     </Drawing>
@@ -288,11 +321,13 @@ export function ShaftDrawing({
               : "Concentric section. Diameter ratio follows the inputs."
       }
     >
-      {(hatch) => (
+      {({ hatch, arrow }) => (
         <>
           <circle
             cx="120"
             cy="90"
+            className="bp-profile"
+            pathLength="1"
             r={radius}
             fill={hatch}
             stroke="var(--direct-key)"
@@ -308,69 +343,83 @@ export function ShaftDrawing({
               strokeWidth="2"
             />
           )}
-          <path d="M40 90H200M120 10V170" strokeDasharray="10 4 2 4" opacity=".6" />
           <path
+            className="bp-axis"
+            d="M40 90H200M120 10V170"
+            strokeDasharray="10 4 2 4"
+            opacity=".6"
+          />
+          <path
+            className="bp-dims"
             d="M61 35A81 81 0 0 0 61 145L48 141M61 145L60 131"
             stroke="var(--direct-key)"
             strokeWidth="2"
           />
-          <Dimension
-            field="shaft-torque"
-            label={nl ? "koppel T" : "torque T"}
-            hit={[2, 66, 42, 48]}
-          >
-            <text x="16" y="96" stroke="none" fill="var(--direct-key)" fontSize="18">
-              T
-            </text>
-          </Dimension>
-          {selected && (
+          <g className="bp-dims" stroke="var(--direct-key)">
             <Dimension
-              field={sizing ? "shaft-d-check" : "shaft-outer"}
-              label={
-                sizing
-                  ? nl
-                    ? "gekozen diameter D"
-                    : "selected diameter D"
-                  : nl
-                    ? "buitendiameter D"
-                    : "outside diameter D"
-              }
-              hit={[195, 14, 42, 152]}
+              field="shaft-torque"
+              label={nl ? "koppel T" : "torque T"}
+              hit={[2, 66, 42, 48]}
             >
-              <path d={`M120 ${90 - radius}H214M120 ${90 + radius}H214`} opacity=".55" />
-              <g transform="translate(207 90)" stroke="var(--direct-key)">
-                <path d={`M0 ${-radius}V${radius}`} />
-                {radius > 12 && <path d={`M-4 ${8 - radius}l4 -8 4 8M-4 ${radius - 8}l4 8 4 -8`} />}
-              </g>
-              <text x="218" y="96" fill="var(--direct-key)" stroke="none" fontSize="18">
-                D
+              <text x="16" y="96" stroke="none" fill="var(--direct-key)" fontSize="18">
+                T
               </text>
             </Dimension>
-          )}
-          {bore > 0 && (
-            <Dimension
-              field="shaft-inner"
-              label={nl ? "binnendiameter d" : "inside diameter d"}
-              hit={[95, 54, 50, 53]}
-            >
-              <g transform="translate(120 90)" stroke="var(--direct-key)">
-                <path d={`M${-bore} 0H${bore}`} />
-                {bore > 12 && <path d={`M${8 - bore} -4l-8 4 8 4M${bore - 8} -4l8 4 -8 4`} />}
-              </g>
-              <text
-                x="120"
-                y="79"
-                textAnchor="middle"
-                fill="var(--direct-key)"
-                stroke="var(--direct-base)"
-                paintOrder="stroke"
-                strokeWidth="4"
-                fontSize="18"
+            {selected && (
+              <Dimension
+                field={sizing ? "shaft-d-check" : "shaft-outer"}
+                label={
+                  sizing
+                    ? nl
+                      ? "gekozen diameter D"
+                      : "selected diameter D"
+                    : nl
+                      ? "buitendiameter D"
+                      : "outside diameter D"
+                }
+                hit={[195, 14, 42, 152]}
               >
-                d
-              </text>
-            </Dimension>
-          )}
+                <path d={`M120 ${90 - radius}H214M120 ${90 + radius}H214`} opacity=".55" />
+                <g transform="translate(207 90)" stroke="var(--direct-key)">
+                  <path
+                    d={`M0 ${-radius}V${radius}`}
+                    markerStart={radius > 12 ? arrow : undefined}
+                    markerEnd={radius > 12 ? arrow : undefined}
+                  />
+                </g>
+                <text x="218" y="96" fill="var(--direct-key)" stroke="none" fontSize="18">
+                  D
+                </text>
+              </Dimension>
+            )}
+            {bore > 0 && (
+              <Dimension
+                field="shaft-inner"
+                label={nl ? "binnendiameter d" : "inside diameter d"}
+                hit={[95, 54, 50, 53]}
+              >
+                <g transform="translate(120 90)" stroke="var(--direct-key)">
+                  <path
+                    d={`M${-bore} 0H${bore}`}
+                    markerStart={bore > 12 ? arrow : undefined}
+                    markerEnd={bore > 12 ? arrow : undefined}
+                  />
+                </g>
+                <text
+                  x="120"
+                  y="79"
+                  textAnchor="middle"
+                  fill="var(--direct-key)"
+                  stroke="var(--direct-base)"
+                  paintOrder="stroke"
+                  strokeWidth="4"
+                  fontSize="18"
+                >
+                  d
+                </text>
+              </Dimension>
+            )}
+          </g>
         </>
       )}
     </Drawing>

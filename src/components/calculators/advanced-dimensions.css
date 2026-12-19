@@ -1,16 +1,18 @@
 .advanced-view {
   max-width: 32rem;
-  color: #b6cbcc;
-  --adv-steel: #20343a;
-  --adv-base: #172428;
-  --adv-accent: #48e5d0;
+  color: #d8e4e6;
+  --adv-base: #10191d;
+  --adv-accent: var(--cyan);
 }
-.advanced-view .advanced-part {
-  fill: var(--adv-steel);
+.advanced-extension {
+  stroke: var(--adv-accent);
+  stroke-width: 0.85;
+  opacity: 0.75;
 }
 .advanced-view .advanced-end {
   fill: var(--adv-base);
 }
+.advanced-output,
 .advanced-input {
   color: var(--adv-accent);
   stroke: currentColor;
@@ -37,7 +39,6 @@
     color: #222;
     --adv-accent: #222;
     --adv-base: #fff;
-    --adv-steel: #eee;
   }
   .advanced-input rect {
     stroke: none;

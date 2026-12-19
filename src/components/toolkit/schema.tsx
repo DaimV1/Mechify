@@ -1,3 +1,4 @@
+import { BlueprintPaints } from "../blueprint-paints";
 import { numberFor } from "@/lib/i18n/number";
 import type { ReactNode } from "react";
 import { useId } from "react";
@@ -17,7 +18,8 @@ import {
   type BeamEndCondition,
 } from "@/lib/toolkit/deflection";
 
-const FONT = "IBM Plex Mono, ui-monospace, monospace";
+const FONT = "var(--font-mono)";
+const accentColor = "var(--bp-teal, var(--color-accent))";
 
 export function SchemaPanel({ caption, children }: { caption: ReactNode; children: ReactNode }) {
   return (
@@ -30,28 +32,30 @@ export function SchemaPanel({ caption, children }: { caption: ReactNode; childre
   );
 }
 
-function HatchDefs({ uid }: { uid: string }) {
+// Scale arrowheads down on short dimensions so the two tips remain distinct.
+export function DimensionLine({
+  x1,
+  y1,
+  x2,
+  y2,
+}: {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}) {
+  const length = Math.hypot(x2 - x1, y2 - y1);
+  const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+  const w = Math.min(7, length * 0.38);
   return (
-    <defs>
-      <pattern
-        id={`${uid}-a`}
-        width="7"
-        height="7"
-        patternUnits="userSpaceOnUse"
-        patternTransform="rotate(45)"
-      >
-        <line x1="0" y1="0" x2="0" y2="7" stroke="currentColor" strokeWidth="0.9" opacity="0.32" />
-      </pattern>
-      <pattern
-        id={`${uid}-b`}
-        width="7"
-        height="7"
-        patternUnits="userSpaceOnUse"
-        patternTransform="rotate(-45)"
-      >
-        <line x1="0" y1="0" x2="0" y2="7" stroke="currentColor" strokeWidth="0.9" opacity="0.22" />
-      </pattern>
-    </defs>
+    <g transform={`translate(${x1} ${y1}) rotate(${angle})`}>
+      <path d={`M0 0H${length}`} stroke="currentColor" strokeWidth="1.15" />
+      <path
+        d={`M0 0l${w} -2.35v4.7Z M${length} 0l${-w} -2.35v4.7Z`}
+        fill="currentColor"
+        stroke="none"
+      />
+    </g>
   );
 }
 
@@ -74,8 +78,15 @@ function DimH({
   const tick = side === "down" ? 5 : -5;
   const ty = y + (side === "down" ? 16 : -7);
   return (
-    <g stroke="currentColor" fill="none" strokeWidth="1">
-      <line x1={a} y1={y} x2={b} y2={y} />
+    <g
+      className="bp-dims"
+      stroke="currentColor"
+      color="var(--dimension-color, var(--bp-teal, var(--color-accent)))"
+      fill="none"
+      strokeWidth="1"
+      fontWeight="inherit"
+    >
+      <DimensionLine x1={a} y1={y} x2={b} y2={y} />
       <line x1={a} y1={y - tick} x2={a} y2={y + tick} />
       <line x1={b} y1={y - tick} x2={b} y2={y + tick} />
       <text
@@ -112,8 +123,15 @@ function DimV({
 
   const txPos = x + (side === "left" ? -8 : 8);
   return (
-    <g stroke="currentColor" fill="none" strokeWidth="1">
-      <line x1={x} y1={a} x2={x} y2={b} />
+    <g
+      className="bp-dims"
+      stroke="currentColor"
+      color="var(--dimension-color, var(--bp-teal, var(--color-accent)))"
+      fill="none"
+      strokeWidth="1"
+      fontWeight="inherit"
+    >
+      <DimensionLine x1={x} y1={a} x2={x} y2={b} />
       <line x1={x - 5} y1={a} x2={x + 5} y2={a} />
       <line x1={x - 5} y1={b} x2={x + 5} y2={b} />
       <text
@@ -163,23 +181,33 @@ function DimAligned({
   const my = (ay1 + ay2) / 2 + py * 16;
   const labelW = label.length * 7 + 8;
   return (
-    <g>
+    <g color={accentColor}>
       <Ext x1={x1} y1={y1} x2={ax1} y2={ay1} />
       <Ext x1={x2} y1={y2} x2={ax2} y2={ay2} />
-      <g stroke="currentColor" fill="none" strokeWidth="1">
-        <line x1={ax1} y1={ay1} x2={ax2} y2={ay2} />
+      <g
+        className="bp-dims"
+        stroke="currentColor"
+        color={accentColor}
+        fill="none"
+        strokeWidth="1"
+        fontWeight="600"
+      >
+        <DimensionLine x1={ax1} y1={ay1} x2={ax2} y2={ay2} />
         <line x1={ax1 - px * tick} y1={ay1 - py * tick} x2={ax1 + px * tick} y2={ay1 + py * tick} />
         <line x1={ax2 - px * tick} y1={ay2 - py * tick} x2={ax2 + px * tick} y2={ay2 + py * tick} />
       </g>
       {/* backing plate so the label stays legible over the leg it runs beside */}
       <rect
+        className="bp-dims"
         x={mx - labelW / 2}
         y={my - 13}
         width={labelW}
         height={17}
-        fill="var(--paper-elevated)"
+        fill="var(--color-elevated)"
       />
       <text
+        className="bp-dims"
+        fontWeight="600"
         x={mx}
         y={my}
         textAnchor="middle"
@@ -196,7 +224,16 @@ function DimAligned({
 
 function Ext({ x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; y2: number }) {
   return (
-    <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="currentColor" strokeWidth="0.75" opacity="0.45" />
+    <line
+      className="bp-dims"
+      x1={x1}
+      y1={y1}
+      x2={x2}
+      y2={y2}
+      stroke={accentColor}
+      strokeWidth="0.9"
+      opacity="0.75"
+    />
   );
 }
 
@@ -211,7 +248,7 @@ export function BoltSection({ row, hole }: { row: FastenerRow | null; hole: numb
 
   return (
     <svg
-      className="w-full max-w-xl text-ink"
+      className="tool-blueprint mx-auto w-full max-w-xl text-ink"
       viewBox="0 0 460 300"
       role="img"
       aria-label={tx(
@@ -220,60 +257,68 @@ export function BoltSection({ row, hole }: { row: FastenerRow | null; hole: numb
         "Section: hex bolt through two plates, head k, clearance D, thread d and SW",
       )}
     >
-      <HatchDefs uid={uid} />
-      <line
-        x1="168"
-        y1="28"
-        x2="168"
-        y2="272"
-        stroke="currentColor"
-        strokeDasharray="4 5"
-        strokeWidth="0.8"
-        opacity="0.4"
-      />
-      {/* plates */}
-      <rect x="48" y="96" width="92" height="38" fill={`url(#${uid}-a)`} stroke="currentColor" />
-      <rect x="196" y="96" width="92" height="38" fill={`url(#${uid}-a)`} stroke="currentColor" />
-      <rect x="48" y="134" width="92" height="38" fill={`url(#${uid}-b)`} stroke="currentColor" />
-      <rect x="196" y="134" width="92" height="38" fill={`url(#${uid}-b)`} stroke="currentColor" />
-      <text x="64" y="120" fill="currentColor" fontSize="11" fontFamily={FONT} opacity="0.75">
-        {plate}
-      </text>
-      <text x="64" y="158" fill="currentColor" fontSize="11" fontFamily={FONT} opacity="0.75">
-        {plate}
-      </text>
-      {/* clearance D */}
-      <rect x="140" y="96" width="56" height="76" fill="var(--color-paper)" />
-      {/* shank d, flush between head and nut */}
-      <rect x="150" y="96" width="36" height="76" fill="var(--color-accent)" />
-      {/* hex head, flush against the top plate */}
-      <rect
-        x="122"
-        y="64"
-        width="92"
-        height="32"
-        fill="var(--color-accent)"
-        stroke="currentColor"
-        strokeWidth="1"
-      />
-      {/* nut, flush against the bottom plate */}
-      <rect
-        x="122"
-        y="172"
-        width="92"
-        height="24"
-        fill="var(--color-paper)"
-        stroke="currentColor"
-        strokeWidth="1.2"
-      />
-      <rect x="150" y="172" width="36" height="24" fill="var(--color-accent)" />
+      <BlueprintPaints id={uid} />
+      <g stroke="currentColor" strokeWidth="1.4">
+        {[48, 196].map((x) => (
+          <g key={x}>
+            <rect
+              className="bp-profile"
+              pathLength="1"
+              x={x}
+              y="96"
+              width="92"
+              height="38"
+              fill={`url(#${uid}-hatch)`}
+            />
+            <rect
+              className="bp-profile"
+              pathLength="1"
+              x={x}
+              y="134"
+              width="92"
+              height="38"
+              fill={`url(#${uid}-sleeve)`}
+            />
+          </g>
+        ))}
+        <g fill={`url(#${uid}-steel)`}>
+          <path className="bp-profile" pathLength="1" d="M150 96H186V196H150Z" />
+          <path className="bp-profile" pathLength="1" d="M122 96V70L128 64H208L214 70V96Z" />
+          <path
+            className="bp-profile"
+            pathLength="1"
+            d="M122 172H150V196H127L122 191Z M186 172H214V191L209 196H186Z"
+          />
+        </g>
+        <g className="bp-detail" fill="none" strokeWidth=".9">
+          <path d="M122 70Q132 63 142 70Q168 59 194 70Q204 63 214 70M142 70V96M194 70V96M142 172V192M194 172V192M122 191Q132 198 142 192L150 194M186 194L194 192Q204 198 214 191" />
+          <path stroke={accentColor} d="M154 144V196M182 144V196M150 144H186" />
+        </g>
+      </g>
+      <path className="bp-axis" d="M168 43V211" stroke={accentColor} strokeDasharray="16 4 3 4" />
+      <g
+        className="bp-detail"
+        fill="currentColor"
+        fontSize="12"
+        fontFamily={FONT}
+        stroke="var(--color-paper)"
+        strokeWidth="3"
+        paintOrder="stroke"
+      >
+        <text x="64" y="120">
+          {plate}
+        </text>
+        <text x="64" y="158">
+          {plate}
+        </text>
+      </g>
 
       <Ext x1={122} y1={64} x2={122} y2={40} />
       <Ext x1={214} y1={64} x2={214} y2={40} />
       <DimH x1={122} x2={214} y={36} label={sw} side="up" />
 
-      <Ext x1={304} y1={64} x2={318} y2={64} />
-      <Ext x1={304} y1={96} x2={318} y2={96} />
+      <Ext x1={218} y1={64} x2={318} y2={64} />
+      <Ext x1={292} y1={96} x2={318} y2={96} />
       <DimV x={324} y1={64} y2={96} label={k} side="right" />
 
       <Ext x1={150} y1={196} x2={150} y2={212} />
@@ -315,7 +360,7 @@ export function KeywaySection({
 
   return (
     <svg
-      className="w-full max-w-xl text-ink"
+      className="tool-blueprint mx-auto w-full max-w-xl text-ink"
       viewBox="0 0 460 310"
       role="img"
       aria-label={tx(
@@ -324,10 +369,27 @@ export function KeywaySection({
         "Cross-section of shaft and hub keyways with t1, t2 and nominal width b; key omitted",
       )}
     >
-      <HatchDefs uid={uid} />
-      <circle cx={cx} cy={cy} r={rHub} fill={`url(#${uid}-a)`} stroke="currentColor" />
-      <circle cx={cx} cy={cy} r={rShaft} fill="var(--color-paper)" stroke="none" />
-      <circle cx={cx} cy={cy} r={rShaft} fill={`url(#${uid}-b)`} stroke="currentColor" />
+      <BlueprintPaints id={uid} />
+      <circle
+        className="bp-profile"
+        pathLength="1"
+        strokeWidth="1.45"
+        cx={cx}
+        cy={cy}
+        r={rHub}
+        fill={`url(#${uid}-hatch)`}
+        stroke="currentColor"
+      />
+      <circle
+        className="bp-profile"
+        pathLength="1"
+        strokeWidth="1.45"
+        cx={cx}
+        cy={cy}
+        r={rShaft}
+        fill={`url(#${uid}-sleeve)`}
+        stroke="currentColor"
+      />
       {/* Empty groove envelope: the mating key is intentionally omitted. */}
       <rect
         x={keyL}
@@ -339,23 +401,30 @@ export function KeywaySection({
         stroke="currentColor"
         strokeWidth="1"
       />
+      <path
+        className="bp-axis"
+        stroke={accentColor}
+        strokeDasharray="18 4 3 4"
+        d="M24 150H276M150 41V269"
+      />
       {/* groove walls */}
       <line x1={keyL} y1={keyTop} x2={keyL} y2={keyBot} stroke="currentColor" strokeWidth="1.2" />
       <line x1={keyR} y1={keyTop} x2={keyR} y2={keyBot} stroke="currentColor" strokeWidth="1.2" />
-      <text
-        x={cx}
-        y={cy + 5}
-        textAnchor="middle"
-        fill="currentColor"
-        fontSize="12"
-        fontFamily={FONT}
-      >
-        {tx(locale, "as", "shaft")}
-      </text>
-      <text x={58} y={cy - 48} fill="currentColor" fontSize="12" fontFamily={FONT}>
-        {tx(locale, "naaf", "hub")}
-      </text>
-
+      <g className="bp-detail" stroke="var(--color-paper)" strokeWidth="3.5" paintOrder="stroke">
+        <text
+          x={cx}
+          y={cy + 5}
+          textAnchor="middle"
+          fill="currentColor"
+          fontSize="12"
+          fontFamily={FONT}
+        >
+          {tx(locale, "as", "shaft")}
+        </text>
+        <text x={58} y={cy - 48} fill="currentColor" fontSize="12" fontFamily={FONT}>
+          {tx(locale, "naaf", "hub")}
+        </text>
+      </g>
       <Ext x1={keyR} y1={keyTop} x2={292} y2={keyTop} />
       <Ext x1={keyR} y1={cy - rShaft} x2={292} y2={cy - rShaft} />
       <DimV x={300} y1={keyTop} y2={cy - rShaft} label={t2l} side="right" />
@@ -404,12 +473,13 @@ export function CirclipSection({
   const top = asShaft ? 94 : 58;
   const bottom = 250 - top;
   const accent = (key: typeof activeDimension) =>
-    activeDimension === key ? "var(--color-accent)" : "currentColor";
+    !activeDimension || activeDimension === key ? accentColor : "currentColor";
 
   return (
     <svg
-      className="mx-auto w-full max-w-xl text-ink"
-      viewBox="0 0 460 260"
+      className="tool-blueprint mx-auto w-full max-w-xl text-ink"
+      viewBox="-8 0 476 260"
+      style={{ "--dimension-color": "currentColor" } as React.CSSProperties}
       role="img"
       aria-label={
         asShaft
@@ -425,26 +495,35 @@ export function CirclipSection({
             )
       }
     >
-      <HatchDefs uid={uid} />
+      <BlueprintPaints id={uid} />
       {/* Section through the machined part, before fitting the ring. */}
       <path
+        className="bp-profile"
+        pathLength="1"
+        strokeWidth="1.45"
         d={
           asShaft
             ? "M90 76H177V94H207V76H310V174H207V156H177V174H90Z"
             : "M90 44H310V76H207V58H177V76H90Z M90 206H310V174H207V192H177V174H90Z"
         }
         stroke="currentColor"
-        fill={`url(#${uid}-a)`}
+        fill={`url(#${uid}-hatch)`}
       />
-      <path d="M78 125H322" stroke="currentColor" strokeDasharray="15 4 2 4" opacity=".55" />
-      <g color={accent("d1")} fontWeight={activeDimension === "d1" ? 700 : 400}>
+      <path
+        className="bp-axis"
+        d="M78 125H322"
+        stroke={accentColor}
+        strokeDasharray="15 4 2 4"
+        opacity=".55"
+      />
+      <g className="bp-dims" color={accent("d1")} fontWeight={activeDimension === "d1" ? 700 : 400}>
         <path d="M65 76H90M65 174H90" stroke="currentColor" />
         <DimV x={65} y1={76} y2={174} label={d1l} side="left" />
         {activeDimension === "d1" && (
           <path d="M90 76H177M90 174H177" stroke="currentColor" strokeWidth="3" />
         )}
       </g>
-      <g color={accent("d2")} fontWeight={activeDimension === "d2" ? 700 : 400}>
+      <g className="bp-dims" color={accent("d2")} fontWeight={activeDimension === "d2" ? 700 : 400}>
         <path d={`M207 ${top}H340M207 ${bottom}H340`} stroke="currentColor" />
         <DimV x={340} y1={top} y2={bottom} label="d₂" side="right" />
         {activeDimension === "d2" && (
@@ -461,7 +540,7 @@ export function CirclipSection({
           {tx(locale, "Groef", "Groove")} d₂{range && ` Ø${range} mm`}
         </text>
       </g>
-      <g color={accent("b")} fontWeight={activeDimension === "b" ? 700 : 400}>
+      <g className="bp-dims" color={accent("b")} fontWeight={activeDimension === "b" ? 700 : 400}>
         <path d={`M177 29V${top}M207 29V${top}`} stroke="currentColor" />
         <DimH x1={177} x2={207} y={29} label={bl} side="up" />
         {activeDimension === "b" && (
@@ -483,7 +562,7 @@ export function OringGroove({ kind, t, b }: { kind: OringKind; t?: number; b?: n
 
   return (
     <svg
-      className="w-full max-w-xl text-ink"
+      className="tool-blueprint mx-auto w-full max-w-xl text-ink"
       viewBox="0 0 440 230"
       role="img"
       aria-label={tx(
@@ -492,13 +571,23 @@ export function OringGroove({ kind, t, b }: { kind: OringKind; t?: number; b?: n
         `Simplified empty ${axial ? "axial" : "radial"} groove section: t from surface to groove floor, b between groove walls`,
       )}
     >
-      <HatchDefs uid={uid} />
+      <BlueprintPaints id={uid} />
       {/* One continuous outline: no fitted seal or opposing face is implied. */}
       <path
+        className="bp-profile"
+        pathLength="1"
         d="M40 90 H170 V150 H270 V90 H400 V195 H40 Z"
-        fill={`url(#${uid}-a)`}
+        fill={`url(#${uid}-hatch)`}
         stroke="currentColor"
         strokeWidth="1.2"
+      />
+      <path className="bp-axis" stroke={accentColor} strokeDasharray="15 4 2 4" d="M220 65V162" />
+      <path
+        className="bp-detail"
+        stroke={accentColor}
+        strokeWidth="2"
+        fill="none"
+        d="M170 90V150H270V90"
       />
       <Ext x1={170} y1={90} x2={170} y2={48} />
       <Ext x1={270} y1={90} x2={270} y2={48} />
@@ -506,7 +595,18 @@ export function OringGroove({ kind, t, b }: { kind: OringKind; t?: number; b?: n
       <Ext x1={270} y1={90} x2={330} y2={90} />
       <Ext x1={270} y1={150} x2={330} y2={150} />
       <DimV x={338} y1={90} y2={150} label={tl} side="right" />
-      <text x="220" y="179" textAnchor="middle" fill="currentColor" fontSize="12" fontFamily={FONT}>
+      <text
+        className="bp-detail"
+        stroke="var(--color-paper)"
+        strokeWidth="3"
+        paintOrder="stroke"
+        x="220"
+        y="179"
+        textAnchor="middle"
+        fill="currentColor"
+        fontSize="12"
+        fontFamily={FONT}
+      >
         {axial
           ? tx(locale, "axiale groef", "axial groove")
           : tx(locale, "radiale groef", "radial groove")}
@@ -565,8 +665,8 @@ export function BendSection({
 
   return (
     <svg
-      className="w-full max-w-xl text-ink"
-      viewBox="0 0 440 260"
+      className="tool-blueprint mx-auto w-full max-w-xl text-ink"
+      viewBox="0 0 440 284"
       role="img"
       aria-label={
         sharp
@@ -582,16 +682,40 @@ export function BendSection({
             )
       }
     >
-      <HatchDefs uid={uid} />
+      <BlueprintPaints id={uid} />
       {/* die */}
-      <rect x="40" y="190" width="360" height="54" fill={`url(#${uid}-a)`} stroke="currentColor" />
-      <path d={`M186,190 L${bendX},224 L254,190 Z`} fill="var(--color-paper)" />
-      <text x="56" y="228" fill="currentColor" fontSize="12" fontFamily={FONT}>
+      <path
+        className="bp-profile"
+        pathLength="1"
+        d="M40 190H186L220 224L254 190H400V244H40Z"
+        fill={`url(#${uid}-hatch)`}
+        stroke="currentColor"
+        strokeWidth="1.45"
+      />
+      <path
+        className="bp-axis"
+        d="M220 30V123M220 178V254"
+        strokeDasharray="16 4 2 4"
+        stroke={accentColor}
+      />
+      <text
+        className="bp-detail"
+        stroke="var(--color-paper)"
+        strokeWidth="3"
+        paintOrder="stroke"
+        x="56"
+        y="228"
+        fill="currentColor"
+        fontSize="12"
+        fontFamily={FONT}
+      >
         {tx(locale, "matrijs", "die")}
       </text>
 
       {/* bent sheet — square-cut ends (butt cap), rounded only at the bend itself */}
       <path
+        className="bp-profile"
+        pathLength="1"
         d={path}
         fill="none"
         stroke="currentColor"
@@ -600,9 +724,10 @@ export function BendSection({
         strokeLinejoin="round"
       />
       <path
+        className="bp-detail"
         d={path}
         fill="none"
-        stroke="var(--color-accent)"
+        stroke={`url(#${uid}-sleeve)`}
         strokeWidth={accentW}
         strokeLinecap="butt"
         strokeLinejoin="round"
@@ -610,6 +735,9 @@ export function BendSection({
 
       {/* Ri is the concave (inner) radius, so its label sits inside the V opening, above the apex — not below it in the die's clearance notch */}
       <text
+        className="bp-dims"
+        color={accentColor}
+        fontWeight="600"
         x={bendX}
         y={bendY - 54}
         textAnchor="middle"
@@ -738,7 +866,7 @@ export function BucklingModes({ active }: { active: EndConditionId }) {
 
   return (
     <svg
-      className="w-full max-w-2xl text-ink"
+      className="tool-blueprint mx-auto w-full max-w-2xl text-ink"
       viewBox="0 0 640 200"
       role="img"
       aria-label={
@@ -752,35 +880,47 @@ export function BucklingModes({ active }: { active: EndConditionId }) {
       }
     >
       <line
+        className="bp-axis"
         x1={x0}
         y1={cy}
         x2={x1}
         y2={cy}
         stroke="currentColor"
         strokeWidth="0.75"
-        strokeDasharray="3 4"
+        strokeDasharray="18 4 3 4"
         opacity="0.3"
       />
-      <path d={d} fill="none" stroke="var(--color-accent)" strokeWidth="3" strokeLinecap="round" />
-      <BuckleSupportH kind={c.near} x={x0} y={cy} dir={-1} />
-      <BuckleSupportH kind={c.far} x={x1} y={cy} dir={1} />
-      <line
-        x1={x1 + 30}
-        y1={cy}
-        x2={x1 + 6}
-        y2={cy}
-        stroke="currentColor"
-        strokeWidth="1.4"
-        opacity="0.75"
-      />
       <path
-        d={`M${x1 + 12},${cy - 4} L${x1 + 6},${cy} L${x1 + 12},${cy + 4}`}
+        className="bp-profile"
+        pathLength="1"
+        d={d}
         fill="none"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        opacity="0.75"
+        stroke="var(--color-accent)"
+        strokeWidth="3"
+        strokeLinecap="round"
       />
+      <g className="bp-detail">
+        <BuckleSupportH kind={c.near} x={x0} y={cy} dir={-1} />
+        <BuckleSupportH kind={c.far} x={x1} y={cy} dir={1} />
+        <line
+          x1={x1 + 30}
+          y1={cy}
+          x2={x1 + 6}
+          y2={cy}
+          stroke="currentColor"
+          strokeWidth="1.4"
+          opacity="0.75"
+        />
+        <path
+          d={`M${x1 + 12},${cy - 4} L${x1 + 6},${cy} L${x1 + 12},${cy + 4}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          opacity="0.75"
+        />
+      </g>
       <text
+        className="bp-dims"
         x={(x0 + x1) / 2}
         y={172}
         textAnchor="middle"
@@ -792,6 +932,7 @@ export function BucklingModes({ active }: { active: EndConditionId }) {
         {cond ? tx(locale, cond.label, cond.labelEn) : ""}
       </text>
       <text
+        className="bp-dims"
         x={(x0 + x1) / 2}
         y={190}
         textAnchor="middle"
@@ -849,8 +990,8 @@ export function BeamDeflection({
 
   return (
     <svg
-      className="w-full max-w-2xl text-ink"
-      viewBox="0 0 640 210"
+      className="tool-blueprint mx-auto w-full max-w-2xl text-ink"
+      viewBox="0 0 640 222"
       role="img"
       aria-label={
         end === "cant"
@@ -867,106 +1008,112 @@ export function BeamDeflection({
       }
     >
       <line
+        className="bp-axis"
         x1={x0}
         y1={cy}
         x2={x1}
         y2={cy}
         stroke="currentColor"
         strokeWidth="1.4"
-        strokeDasharray="3 4"
+        strokeDasharray="18 4 3 4"
         opacity="0.4"
       />
       <path
+        className="bp-profile"
+        pathLength="1"
         d={curve}
         fill="none"
         stroke="var(--color-accent)"
         strokeWidth="2.5"
         strokeLinecap="round"
       />
-      {end === "ss" ? (
-        <>
-          <BuckleSupportH kind="pin" x={x0} y={cy} dir={-1} />
-          <BuckleSupportH kind="pin" x={x1} y={cy} dir={1} />
-        </>
-      ) : (
-        <BuckleSupportH kind="fixed" x={x0} y={cy} dir={-1} />
-      )}
+      <g className="bp-detail">
+        {end === "ss" ? (
+          <>
+            <BuckleSupportH kind="pin" x={x0} y={cy} dir={-1} />
+            <BuckleSupportH kind="pin" x={x1} y={cy} dir={1} />
+          </>
+        ) : (
+          <BuckleSupportH kind="fixed" x={x0} y={cy} dir={-1} />
+        )}
 
-      <line
-        x1={loadX}
-        y1={cy - 40}
-        x2={loadX}
-        y2={cy - 6}
-        stroke="var(--color-accent)"
-        strokeWidth="2"
-      />
-      <path
-        d={`M${loadX - 5},${cy - 12} L${loadX},${cy - 4} L${loadX + 5},${cy - 12}`}
-        fill="none"
-        stroke="var(--color-accent)"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <text
-        x={loadX}
-        y={cy - 46}
-        textAnchor="middle"
-        fill="var(--color-accent)"
-        fontSize="13"
-        fontFamily={FONT}
-        fontWeight={500}
-      >
-        P
-      </text>
-
-      {showMaxMarker ? (
-        <>
-          <line
-            x1={maxX}
-            y1={cy + (amp * (points.find((p) => Math.abs(toX(p.x) - maxX) < 3)?.y ?? 0)) / peak}
-            x2={maxX}
-            y2={cy + amp + 14}
-            stroke="currentColor"
-            strokeWidth="1"
-            opacity="0.6"
-          />
+        <line
+          x1={loadX}
+          y1={cy - 40}
+          x2={loadX}
+          y2={cy - 6}
+          stroke="var(--color-accent)"
+          strokeWidth="2"
+        />
+        <path
+          d={`M${loadX - 5},${cy - 12} L${loadX},${cy - 4} L${loadX + 5},${cy - 12}`}
+          fill="none"
+          stroke="var(--color-accent)"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <text
+          x={loadX}
+          y={cy - 46}
+          textAnchor="middle"
+          fill="var(--color-accent)"
+          fontSize="13"
+          fontFamily={FONT}
+          fontWeight={500}
+        >
+          P
+        </text>
+      </g>
+      <Ext x1={x0} y1={cy} x2={x0} y2={cy + amp + 62} />
+      <Ext x1={loadX} y1={cy} x2={loadX} y2={cy + amp + 12} />
+      <Ext x1={loadX} y1={cy + amp + (showMaxMarker ? 52 : 34)} x2={loadX} y2={cy + amp + 62} />
+      <g className="bp-dims" stroke="var(--color-elevated)" strokeWidth="4" paintOrder="stroke">
+        {showMaxMarker ? (
+          <>
+            <line
+              x1={maxX}
+              y1={cy + (amp * (points.find((p) => Math.abs(toX(p.x) - maxX) < 3)?.y ?? 0)) / peak}
+              x2={maxX}
+              y2={cy + amp + 14}
+              stroke="currentColor"
+              strokeWidth="1"
+              opacity="0.6"
+            />
+            <text
+              x={loadX}
+              y={cy + amp + 28}
+              textAnchor="middle"
+              fill="var(--color-accent)"
+              fontSize="15"
+              fontFamily={FONT}
+            >
+              {dAtLoad}
+            </text>
+            <text
+              x={maxX}
+              y={cy + amp + 47}
+              textAnchor="middle"
+              fill="currentColor"
+              fontSize="15"
+              fontFamily={FONT}
+            >
+              {dMax}
+            </text>
+          </>
+        ) : (
           <text
             x={loadX}
             y={cy + amp + 28}
             textAnchor="middle"
             fill="var(--color-accent)"
-            fontSize="11"
+            fontSize="15"
             fontFamily={FONT}
           >
-            {dAtLoad}
+            {`δ ${numberFor(locale, fmtDotComma, result?.deltaAtLoad ?? 0, 2)} mm`}
           </text>
-          <text
-            x={maxX}
-            y={cy + amp + 44}
-            textAnchor="middle"
-            fill="currentColor"
-            fontSize="11"
-            fontFamily={FONT}
-          >
-            {dMax}
-          </text>
-        </>
-      ) : (
-        <text
-          x={loadX}
-          y={cy + amp + 28}
-          textAnchor="middle"
-          fill="var(--color-accent)"
-          fontSize="11"
-          fontFamily={FONT}
-        >
-          {`δ ${numberFor(locale, fmtDotComma, result?.deltaAtLoad ?? 0, 2)} mm`}
-        </text>
-      )}
-
-      <Ext x1={x0} y1={cy} x2={x0} y2={cy + amp + 62} />
-      <Ext x1={loadX} y1={cy} x2={loadX} y2={cy + amp + 62} />
+        )}
+      </g>
       <DimH x1={x0} x2={loadX} y={cy + amp + 62} label="a" side="down" />
     </svg>
   );
@@ -998,7 +1145,6 @@ export function BearingFitChart({
   const outerOuterTop = outerInnerTop - 20;
   const outerOuterBot = outerInnerBot + 20;
   const housingTop = outerOuterTop - 30;
-  const housingBot = outerOuterBot + 30;
 
   const ringX = 190;
   const ringW = 100;
@@ -1013,8 +1159,8 @@ export function BearingFitChart({
 
   return (
     <svg
-      className="w-full text-ink"
-      viewBox="0 0 500 340"
+      className="tool-blueprint mx-auto w-full text-ink"
+      viewBox="-20 0 560 340"
       role="img"
       aria-label={tx(
         locale,
@@ -1022,97 +1168,80 @@ export function BearingFitChart({
         "Cross-section of a deep-groove ball bearing in a housing, with the fit surfaces at the shaft and housing",
       )}
     >
-      <HatchDefs uid={uid} />
+      <BlueprintPaints id={uid} />
 
-      {/* rotation axis, stops short of the shaft-fit and housing-fit labels on either side */}
-      <line
-        x1={housingX - 20}
-        y1={cy}
-        x2={housingX + housingW + 20}
-        y2={cy}
-        stroke="currentColor"
-        strokeDasharray="10 4 2 4"
-        strokeWidth="0.8"
-        opacity="0.4"
+      <defs>
+        <radialGradient id={uid + "-ball"} cx=".33" cy=".27" r=".75">
+          <stop stopColor="var(--color-ink)" />
+          <stop offset=".45" stopColor="var(--color-muted)" />
+          <stop offset="1" stopColor="var(--color-line)" />
+        </radialGradient>
+      </defs>
+      <g stroke="currentColor" strokeWidth="1.45">
+        {/* Reflect the upper section about the shaft axis. The races are tangent to the ball at the groove floors. */}
+        {[1, -1].map((side) => (
+          <g key={side} transform={`translate(0 ${cy * (1 - side)}) scale(1 ${side})`}>
+            <rect
+              className="bp-profile"
+              pathLength="1"
+              x={housingX}
+              y={housingTop}
+              width={housingW}
+              height={outerOuterTop - housingTop}
+              fill={`url(#${uid}-hatch)`}
+            />
+            <g transform={`translate(${ringX} ${outerOuterTop})`} fill={`url(#${uid}-sleeve)`}>
+              <path
+                className="bp-profile"
+                pathLength="1"
+                d="M0 3L3 0H97L100 3V24L98 26H65Q50 14 35 26H2L0 24Z"
+              />
+              <path
+                className="bp-profile"
+                pathLength="1"
+                d="M0 71L3 74H97L100 71V48L98 46H65Q50 58 35 46H2L0 48Z"
+              />
+            </g>
+            <path
+              className="bp-detail"
+              d={`M${ringX + 3} ${outerOuterTop}h${ringW - 6} M${ringX + 3} ${shaftTop}h${ringW - 6}`}
+              stroke={accentColor}
+              strokeWidth="2.4"
+            />
+          </g>
+        ))}
+        <rect
+          className="bp-profile"
+          pathLength="1"
+          x={housingX}
+          y={shaftTop}
+          width={housingW}
+          height={shaftBot - shaftTop}
+          fill={`url(#${uid}-steel)`}
+        />
+        {[ballTopCy, ballBotCy].map((y) => (
+          <circle
+            key={y}
+            className="bp-profile"
+            pathLength="1"
+            cx={ballCx}
+            cy={y}
+            r={ballR}
+            fill={`url(#${uid}-ball)`}
+          />
+        ))}
+      </g>
+      <path
+        className="bp-axis"
+        d="M120 170H360M240 24V316M216 106H264M216 234H264"
+        stroke={accentColor}
+        strokeDasharray="16 4 2 4"
       />
-
-      {/* housing, flush against the outer ring */}
-      <rect
-        x={housingX}
-        y={housingTop}
-        width={housingW}
-        height={outerOuterTop - housingTop}
-        fill={`url(#${uid}-a)`}
-        stroke="currentColor"
-      />
-      <rect
-        x={housingX}
-        y={outerOuterBot}
-        width={housingW}
-        height={housingBot - outerOuterBot}
-        fill={`url(#${uid}-a)`}
-        stroke="currentColor"
-      />
-
-      {/* outer ring */}
-      <rect
-        x={ringX}
-        y={outerOuterTop}
-        width={ringW}
-        height={outerInnerTop - outerOuterTop}
-        fill={`url(#${uid}-b)`}
-        stroke="currentColor"
-      />
-      <rect
-        x={ringX}
-        y={outerInnerBot}
-        width={ringW}
-        height={outerOuterBot - outerInnerBot}
-        fill={`url(#${uid}-b)`}
-        stroke="currentColor"
-      />
-
-      {/* inner ring, flush against the shaft */}
-      <rect
-        x={ringX}
-        y={innerOuterTop}
-        width={ringW}
-        height={shaftTop - innerOuterTop}
-        fill={`url(#${uid}-b)`}
-        stroke="currentColor"
-      />
-      <rect
-        x={ringX}
-        y={shaftBot}
-        width={ringW}
-        height={innerOuterBot - shaftBot}
-        fill={`url(#${uid}-b)`}
-        stroke="currentColor"
-      />
-
-      {/* shaft, flush with the housing footprint on both sides so neither fit label sits on the shaft fill */}
-      <rect
-        x={housingX}
-        y={shaftTop}
-        width={housingW}
-        height={shaftBot - shaftTop}
-        fill="var(--color-accent)"
-      />
-
-      {/* rolling elements */}
-      <circle
-        cx={ballCx}
-        cy={ballTopCy}
-        r={ballR}
-        fill="color-mix(in oklab, var(--color-accent) 35%, var(--color-paper))"
-        stroke="currentColor"
-      />
-      <circle
-        cx={ballCx}
-        cy={ballBotCy}
-        r={ballR}
-        fill="color-mix(in oklab, var(--color-accent) 35%, var(--color-paper))"
-        stroke="currentColor"
+      <path
+        className="bp-dims"
+        d="M100 144H138M100 196H138M290 70H380M290 270H380"
+        stroke={accentColor}
+        opacity=".7"
       />
 
       {/* shaft fit, in the clear space to the left of the housing */}

@@ -5,6 +5,7 @@ import { Analytics } from "@vercel/analytics/react";
 import { App } from "@/app";
 import { LocaleProvider } from "@/lib/i18n/locale-context";
 import "@/styles/index.css";
+import "@/components/tool-blueprint.css";
 
 const container = document.getElementById("root");
 if (!container) throw new Error("Root element not found");

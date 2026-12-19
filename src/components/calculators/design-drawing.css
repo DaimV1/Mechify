@@ -1,8 +1,7 @@
 .design-sheet {
-  --line: #c3d7dc;
-  --accent-dim: #48e5d0;
-  --steel: #304b54;
-  --void: #172428;
+  --line: #d8e4e6;
+  --accent-dim: var(--cyan);
+  --void: #10191d;
   --gas: #18534f;
   min-width: 0;
 }
@@ -11,17 +10,14 @@
   max-width: 32rem;
   stroke: var(--line);
   fill: none;
-  stroke-width: 1.45;
+  stroke-width: 1.25;
   stroke-linejoin: round;
   text-anchor: middle;
 }
 .design-view text {
   font: 600 15px var(--mono);
-  fill: var(--line);
+  fill: var(--accent-dim);
   stroke: none;
-}
-.design-view .design-metal {
-  fill: var(--steel);
 }
 .design-view .design-void {
   fill: var(--void);
@@ -30,17 +26,18 @@
   fill: var(--gas);
   stroke: var(--accent-dim);
 }
-.design-view .design-axis {
-  stroke-dasharray: 10 3 2 3;
-  opacity: 0.6;
-  stroke-width: 1;
+.design-view .design-extension {
+  opacity: 0.75;
+  stroke-width: 0.9;
 }
 .design-view .design-dim {
   stroke: var(--accent-dim);
-  stroke-width: 1.7;
+  stroke-width: 1.15;
 }
 .design-view .design-dim text {
-  fill: var(--accent-dim);
+  paint-order: stroke;
+  stroke: var(--void);
+  stroke-width: 3;
 }
 .design-readout {
   padding: 0 1rem 1rem;
@@ -57,7 +54,6 @@
 @media print {
   .design-sheet {
     --line: #111;
-    --steel: #ddd;
     --void: white;
     --gas: #ccc;
     --accent-dim: #00574f;

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { BlueprintPaints } from "../blueprint-paints";
+import { useId, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import {
   airConsumptionPerCycleL,
@@ -216,6 +217,7 @@ export function PneumaticCylinderCalc() {
     });
   }
   const [mode, setMode] = useState(search.get("mode") ?? "bore");
+  const areaId = useId();
   const [direction, setDirection] = useState(search.get("dir") ?? "extend");
   const [diameter, setDiameter] = useState(search.get("D") ?? "50");
   const [shaft, setShaft] = useState(search.get("d") ?? "20");
@@ -656,28 +658,33 @@ export function PneumaticCylinderCalc() {
                 <svg
                   role="img"
                   aria-label={inside ? t.retractForce : t.extendForce}
-                  viewBox="0 0 90 90"
-                  width="82"
-                  height="82"
-                  className="shrink-0"
+                  viewBox="0 0 104 104"
+                  width="96"
+                  height="96"
+                  className="shrink-0 tool-blueprint"
+                  fill="none"
+                  stroke="currentColor"
                 >
-                  <circle
-                    cx="45"
-                    cy="45"
-                    r="40"
-                    fill="#48e5d0"
-                    fillOpacity=".22"
-                    stroke="currentColor"
-                  />
-                  {inside && (
+                  <BlueprintPaints id={areaId + inside} />
+                  <g transform="translate(52 52)">
                     <circle
-                      cx="45"
-                      cy="45"
-                      r={(40 * recommended.rod) / recommended.bore}
-                      stroke="currentColor"
-                      fill="#101619"
+                      className="bp-profile"
+                      pathLength="1"
+                      r="40"
+                      fill={`url(#${areaId}${inside}-sleeve)`}
+                      stroke="var(--bp-teal, #48e5d0)"
+                      strokeWidth="1.75"
                     />
-                  )}
+                    {inside && (
+                      <circle
+                        className="bp-detail"
+                        r={(40 * recommended.rod) / recommended.bore}
+                        fill={`url(#${areaId}${inside}-steel)`}
+                      />
+                    )}
+                    <circle className="bp-detail" r="45" />
+                    <path className="bp-axis" d="M-51 0H51M0 -51V51" />
+                  </g>
                 </svg>
                 <span>
                   {inside ? t.retractForce : t.extendForce}
