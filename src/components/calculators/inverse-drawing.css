@@ -60,3 +60,25 @@
     break-inside: avoid;
   }
 }
+.inverse-figure figcaption button {
+  max-width: 100%;
+  min-height: 36px;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  padding: 5px 9px;
+  color: var(--inv-ink);
+  overflow-wrap: anywhere;
+}
+.inverse-figure figcaption button:focus-visible {
+  outline: 2px solid var(--inv-ink);
+  outline-offset: 2px;
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .inverse-figure .inverse-motion {
+    transition: transform 160ms ease-out;
+  }
+  .inverse-figure circle {
+    transition: r 160ms ease-out;
+  }
+}

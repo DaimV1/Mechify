@@ -1,7 +1,7 @@
 import { ShaftDrawing } from "./direct-drawings";
 import { SolveFor } from "@/components/calculators/solve-for";
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   hollowShaftTorsionStress,
   shaftDiameterForTorque,
@@ -61,6 +61,9 @@ const T = {
     tauAllow: "Toelaatbare schuifspanning τ_toel (N/mm²)",
     resultsSection: "Resultaat",
     resultDiameter: "Minimale massieve diameter d_min",
+    combined: "Controleer de massieve as op buiging en torsie",
+    combinedHelp:
+      "Het koppel en de gekozen massieve diameter gaan mee. Controleer het piekkoppel en vul het gelijktijdige buigmoment in voor dezelfde doorsnede.",
     checkSection: "Controleer een gekozen diameter (optioneel)",
     checkDiameter: "Gekozen diameter d (mm)",
     resultStress: "Torsiespanning τ bij d",
@@ -96,6 +99,9 @@ const T = {
     tauAllow: "Allowable shear stress τ_allow (N/mm²)",
     resultsSection: "Result",
     resultDiameter: "Minimum solid diameter d_min",
+    combined: "Check the solid shaft for bending and torsion",
+    combinedHelp:
+      "Torque and the chosen solid diameter carry over. Verify peak torque and enter the simultaneous bending moment at the same section.",
     checkSection: "Check a chosen diameter (optional)",
     checkDiameter: "Chosen diameter d (mm)",
     resultStress: "Torsional stress τ at d",
@@ -169,6 +175,12 @@ function Forward() {
       ? tauVal / checkStress
       : null;
   const checkStatus = checkSF != null ? shaftSafetyStatus(checkSF) : null;
+
+  const canCheckCombined =
+    torqueVal != null && torqueVal >= 1e-12 && torqueVal <= 1e12 &&
+    dCheckVal != null && dCheckVal >= 1e-12 && dCheckVal <= 1e12 &&
+    dMin != null && Number.isFinite(dMin) && dMin > 0 &&
+    checkSF != null && Number.isFinite(checkSF) && checkSF > 0;
 
   const outerVal = parseNum(outer);
   const innerVal = parseNum(inner);
@@ -315,6 +327,25 @@ function Forward() {
           >
             {checkStatus === "fail" ? t.sfFail : checkStatus === "caution" ? t.sfCaution : t.sfOk}
           </p>
+          {canCheckCombined && (
+            <div className="mt-4">
+              <Link
+                className="inline-flex min-h-11 items-center text-sm font-medium text-ink underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-accent"
+                to={
+                  "/calculators/combined-shaft?" +
+                  new URLSearchParams({
+                    mode: "stress",
+                    torque: String(torqueVal),
+                    diameter: String(dCheckVal),
+                    bending: "",
+                  })
+                }
+              >
+                {t.combined} →
+              </Link>
+              <Note>{t.combinedHelp}</Note>
+            </div>
+          )}
         </>
       ) : null}
 

@@ -70,6 +70,7 @@ export function SolveFor({ tool, children }: { tool: string; children: ReactNode
   }
   const description = descriptions[tool];
   const fields = mode ? inputsFor(mode) : [];
+  const inverseId = (key: string) => "inverse-" + tool + "-" + key;
   const values = fields.map(
     ({ key, field }) => draft["inv_" + key] ?? query.get("inv_" + key) ?? String(field[3]),
   );
@@ -143,6 +144,7 @@ export function SolveFor({ tool, children }: { tool: string; children: ReactNode
                 {fields.map(({ key, field }, i) => (
                   <Field key={key} label={field[lang] + (field[2] ? " (" + field[2] + ")" : "")}>
                     <input
+                      id={inverseId(key)}
                       className="h-12 w-full rounded-md border border-border-strong bg-bg px-3 font-mono text-ink focus:border-accent"
                       inputMode="decimal"
                       value={values[i]}
@@ -189,6 +191,7 @@ export function SolveFor({ tool, children }: { tool: string; children: ReactNode
                 index={index}
                 title={mode[lang] + " = " + result}
                 inputs={fields.map(({ key, field }, i) => ({
+                  id: inverseId(key),
                   key,
                   value: values[i],
                   unit: field[2],

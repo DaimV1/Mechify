@@ -236,7 +236,7 @@ export function DesignTool({ id }: { id: string }) {
       add(t("Totaal volume", "Total volume"), a.volume / 1000, "cm³");
       if (!volume) add(t("Doorsnede", "Section area"), area, "mm²");
       if (byMass) results.unshift(...results.splice(1, 1));
-      geometry = { kind: "mass", shape, b, h, wall, quantity, length: a.length };
+      geometry = { kind: "mass", byMass, shape, b, h, wall, quantity, length: a.length };
     } else
       warning = t(
         "Twee keer de wanddikte moet kleiner zijn dan elke buitenmaat.",
@@ -296,7 +296,7 @@ export function DesignTool({ id }: { id: string }) {
             "Choose a diameter above clearance and angle below 180°.",
           );
       }
-      geometry = { kind: "threads", nominal, drill, hole, cone: detail };
+      geometry = { kind: "threads", reverse, nominal, drill, hole, cone: detail };
     } else
       warning = t(
         "Geen exacte match in de acht tabelmaten. Controleer de tapboor.",
@@ -355,6 +355,7 @@ export function DesignTool({ id }: { id: string }) {
       else if (box) results.unshift(...results.splice(2, 1));
       geometry = {
         kind: "beam",
+        reverse,
         family,
         span,
         load: reverse ? a.maxLoad : load,

@@ -64,3 +64,10 @@
     break-inside: avoid;
   }
 }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .design-view :is(rect, path, circle):not(.dimension-hit) {
+    transition-property: d, x, y, width, height, r, cx, cy;
+    transition-duration: 160ms;
+    transition-timing-function: ease-out;
+  }
+}

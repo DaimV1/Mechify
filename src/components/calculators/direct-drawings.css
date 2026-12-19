@@ -86,3 +86,46 @@
     color: black;
   }
 }
+.direct-drawing .direct-edit {
+  width: 100%;
+  min-height: 44px;
+  border: none;
+  align-items: center;
+  border-radius: 0.35rem;
+  cursor: pointer;
+}
+.direct-drawing .dimension-hint {
+  padding: 0;
+}
+@media screen {
+  .direct-edit > span:not(.sr-only) {
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+    color: var(--direct-key);
+  }
+  .direct-edit:is(:hover, :focus-visible) {
+    background: #48e5d018;
+    outline: 1px solid var(--direct-key);
+    outline-offset: 2px;
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .direct-drawing circle {
+    transition: r 160ms ease-out;
+  }
+  .direct-drawing .dimension-link path {
+    transition: d 160ms ease-out;
+  }
+  .direct-plate {
+    transition: transform 160ms ease-out;
+  }
+  .direct-scale div {
+    transition: width 160ms ease-out;
+  }
+}
+@media print {
+  .direct-drawing .direct-edit {
+    min-height: 0;
+    color: black;
+  }
+}

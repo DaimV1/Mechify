@@ -1,0 +1,45 @@
+.advanced-view {
+  max-width: 32rem;
+  color: #b6cbcc;
+  --adv-steel: #20343a;
+  --adv-base: #172428;
+  --adv-accent: #48e5d0;
+}
+.advanced-view .advanced-part {
+  fill: var(--adv-steel);
+}
+.advanced-view .advanced-end {
+  fill: var(--adv-base);
+}
+.advanced-input {
+  color: var(--adv-accent);
+  stroke: currentColor;
+}
+.advanced-input rect {
+  fill: var(--adv-base);
+  stroke-width: 1;
+}
+.advanced-view [role="button"]:is(:hover, :focus-visible) .advanced-input rect {
+  fill: var(--adv-accent);
+}
+.advanced-view [role="button"]:is(:hover, :focus-visible) .advanced-input text {
+  fill: var(--adv-base);
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .advanced-view :is(.advanced-move, rect, ellipse, circle, .advanced-coil) {
+    transition-property: d, x, y, width, height, cx, r, rx, ry, stroke-width;
+    transition-duration: 155ms;
+    transition-timing-function: ease-out;
+  }
+}
+@media print {
+  .advanced-view {
+    color: #222;
+    --adv-accent: #222;
+    --adv-base: #fff;
+    --adv-steel: #eee;
+  }
+  .advanced-input rect {
+    stroke: none;
+  }
+}

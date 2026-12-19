@@ -105,6 +105,7 @@ function ForwardDrive({ compact = false, kind = "drive" }: { compact?: boolean; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [compact, kind, target, v]);
   let error = "";
+  let outputTorque: number | undefined;
   let results: [string, number, string][] = [];
   try {
     if (kind === "drive") {
@@ -116,6 +117,7 @@ function ForwardDrive({ compact = false, kind = "drive" }: { compact?: boolean; 
       results = [[labels[target][0][locale], driveResult(target, v), labels[target][1][locale]]];
     } else if (kind === "ratio") {
       const r = ratioResult(v);
+      outputTorque = r.torque;
       results = [
         [tx(locale, "Uitgaand toerental", "Output speed"), r.speed, RPM[locale]],
         [tx(locale, "Uitgaand koppel", "Output torque"), r.torque, "N·m"],
@@ -222,6 +224,26 @@ function ForwardDrive({ compact = false, kind = "drive" }: { compact?: boolean; 
         </div>
       )}
       {!compact && !error ? <CalculationVisual kind={kind} values={v} /> : null}
+      {!compact && !error && outputTorque != null && outputTorque > 0 && (
+        <div className="mt-5 rounded-md border border-border-strong bg-bg p-4">
+          <Link
+            className="inline-flex min-h-11 items-center text-sm font-medium text-ink underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-accent"
+            to={
+              "/calculators/shaft-diameter?" +
+              new URLSearchParams({ t: String(outputTorque), tau: "" })
+            }
+          >
+            {tx(locale, "Dimensioneer de massieve uitgaande as", "Size the solid output shaft")} →
+          </Link>
+          <p className="text-sm leading-relaxed text-muted">
+            {tx(
+              locale,
+              "Alleen het stationaire uitgaande koppel gaat mee. Controleer de piekbelasting en kies een toelaatbare schuifspanning voor het materiaal en de toepassing.",
+              "Only steady output torque carries over. Check peak loading and choose an allowable shear stress for the material and application.",
+            )}
+          </p>
+        </div>
+      )}
       {!compact && kind === "drive" && operatingPoint && operatingPoint.torqueNm > 0 ? (
         <section className="mt-5 rounded-md border border-border-strong bg-bg p-4">
           <h3 className="font-display text-base font-semibold text-ink">

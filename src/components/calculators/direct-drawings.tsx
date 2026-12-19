@@ -2,21 +2,25 @@ import { useId, type ReactNode } from "react";
 import type { BearingLoadType } from "@/lib/calculators/bearing-life";
 import type { BoltedJointResult } from "@/lib/calculators/bolted-joint";
 import { useLocale } from "@/lib/i18n/locale-context";
+import { Dimension, DrawingHint } from "./dimension";
+import { focusField } from "./focus-field";
 import "./direct-drawings.css";
 
-type Measure = [label: string, value: number, symbol?: string];
+type Measure = [label: string, value: number, symbol?: string, field?: string];
 function Drawing({
   title,
   children,
   rows,
   note,
   unit,
+  interactive = false,
 }: {
   title: string;
   children: (hatch: string) => ReactNode;
   rows: Measure[];
   note: string;
   unit: string;
+  interactive?: boolean;
 }) {
   const pattern = useId();
   const { locale } = useLocale();
@@ -31,7 +35,7 @@ function Drawing({
     <figure className="direct-drawing">
       <svg
         viewBox="0 0 240 180"
-        role="img"
+        role={interactive ? "group" : "img"}
         aria-label={title}
         fill="none"
         stroke="currentColor"
@@ -47,24 +51,42 @@ function Drawing({
       </svg>
       <figcaption>
         <b>{title}</b>
-        {rows.map(([name, value, symbol], i) => (
-          <div key={name}>
-            <div className="direct-label">
+        {rows.map(([name, value, symbol, field], i) => {
+          const content = (
+            <>
               <span>{name}</span>{" "}
               <strong>
                 {symbol && symbol + " = "}
                 {format(value)} {unit}
               </strong>
+            </>
+          );
+          return (
+            <div key={name}>
+              {field ? (
+                <button
+                  className="direct-label direct-edit"
+                  type="button"
+                  aria-controls={field}
+                  onClick={() => focusField(field)}
+                >
+                  <span className="sr-only">{locale === "nl" ? "Bewerk " : "Edit "}</span>
+                  {content}
+                </button>
+              ) : (
+                <div className="direct-label">{content}</div>
+              )}
+              <div className="direct-scale" aria-hidden="true">
+                <div
+                  style={{ width: (max ? 100 * (value / max) : 0) + "%" }}
+                  className={i === 0 ? "is-key" : ""}
+                />
+              </div>
             </div>
-            <div className="direct-scale" aria-hidden="true">
-              <div
-                style={{ width: (max ? 100 * (value / max) : 0) + "%" }}
-                className={i === 0 ? "is-key" : ""}
-              />
-            </div>
-          </div>
-        ))}
+          );
+        })}
         <small>{note}</small>
+        <DrawingHint />
       </figcaption>
     </figure>
   );
@@ -92,8 +114,8 @@ export function BearingDrawing({
     <Drawing
       title={title}
       rows={[
-        [nl ? "Equivalente last P" : "Equivalent load P", load],
-        [nl ? "Draaggetal C" : "Load rating C", rating],
+        [nl ? "Equivalente last P" : "Equivalent load P", load, undefined, "bearing-life-P"],
+        [nl ? "Draaggetal C" : "Load rating C", rating, undefined, "bearing-life-C"],
       ]}
       unit="kN"
       note={
@@ -143,7 +165,6 @@ export function BoltDrawing({
 }) {
   const nl = useLocale().locale === "nl";
   const open = result.separated;
-  const gap = open ? 6 : 0;
   const title =
     size +
     " · " +
@@ -160,7 +181,7 @@ export function BoltDrawing({
       unit="kN"
       rows={[
         [nl ? "Restklemkracht" : "Residual clamp", open ? 0 : result.fKR, "F_KR"],
-        [nl ? "Minimaal vereist" : "Required minimum", required, "F_Kerf"],
+        [nl ? "Minimaal vereist" : "Required minimum", required, "F_Kerf", "bolted-joint-fkreq"],
         [nl ? "Na zetten" : "After settlement", result.fVRest, "F_V − F_Z"],
       ]}
       note={
@@ -180,25 +201,30 @@ export function BoltDrawing({
             <path key={i} d={"M105 " + (117 + 5 * i) + "l30 -4"} opacity=".65" />
           ))}
           {[0, 180].map((angle) => (
-            <g key={angle} transform={"rotate(" + angle + " 120 90) translate(0 -" + gap + ")"}>
-              <path d="M36 44H100V90H36Z M140 44H204V90H140Z" fill={hatch} />
-              <path
-                d="M76 44V36H164V44Z M84 36V16L90 12H150L156 16V36Z"
-                fill="var(--direct-base)"
-              />
-              <path d="M100 13V36M140 13V36" />
-              <path
-                d="M36 90H100M140 90H204"
-                strokeWidth="3"
-                stroke={open ? "var(--direct-alert)" : "var(--direct-key)"}
-              />
-              {!open && (
+            <g key={angle} transform={"rotate(" + angle + " 120 90)"}>
+              <g
+                className="direct-plate"
+                style={{ transform: open ? "translateY(-6px)" : "translateY(0)" }}
+              >
+                <path d="M36 44H100V90H36Z M140 44H204V90H140Z" fill={hatch} />
                 <path
-                  d="M64 60V83M58 76L64 83L70 76M176 60V83M170 76L176 83L182 76"
-                  strokeWidth="2.5"
-                  stroke="var(--direct-key)"
+                  d="M76 44V36H164V44Z M84 36V16L90 12H150L156 16V36Z"
+                  fill="var(--direct-base)"
                 />
-              )}
+                <path d="M100 13V36M140 13V36" />
+                <path
+                  d="M36 90H100M140 90H204"
+                  strokeWidth="3"
+                  stroke={open ? "var(--direct-alert)" : "var(--direct-key)"}
+                />
+                {!open && (
+                  <path
+                    d="M64 60V83M58 76L64 83L70 76M176 60V83M170 76L176 83L182 76"
+                    strokeWidth="2.5"
+                    stroke="var(--direct-key)"
+                  />
+                )}
+              </g>
             </g>
           ))}
           <path d="M120 2V178" strokeDasharray="10 3 2 3" opacity=".65" />
@@ -234,17 +260,18 @@ export function ShaftDrawing({
     <Drawing
       title={title}
       unit="mm"
+      interactive
       rows={
         sizing
           ? selected
             ? [
-                [nl ? "Gekozen Ø" : "Selected Ø", diameter],
+                [nl ? "Gekozen Ø" : "Selected Ø", diameter, undefined, "shaft-d-check"],
                 ["Minimum Ø", minimum],
               ]
             : [["Minimum Ø", minimum]]
           : [
-              [nl ? "Buiten Ø" : "Outside Ø", diameter],
-              [nl ? "Binnen Ø" : "Inside Ø", inner ?? 0],
+              [nl ? "Buiten Ø D" : "Outside Ø D", diameter, undefined, "shaft-outer"],
+              [nl ? "Binnen Ø d" : "Inside Ø d", inner ?? 0, undefined, "shaft-inner"],
             ]
       }
       note={
@@ -287,9 +314,63 @@ export function ShaftDrawing({
             stroke="var(--direct-key)"
             strokeWidth="2"
           />
-          <text x="12" y="96" stroke="none" fill="var(--direct-key)" fontSize="18">
-            T
-          </text>
+          <Dimension
+            field="shaft-torque"
+            label={nl ? "koppel T" : "torque T"}
+            hit={[2, 66, 42, 48]}
+          >
+            <text x="16" y="96" stroke="none" fill="var(--direct-key)" fontSize="18">
+              T
+            </text>
+          </Dimension>
+          {selected && (
+            <Dimension
+              field={sizing ? "shaft-d-check" : "shaft-outer"}
+              label={
+                sizing
+                  ? nl
+                    ? "gekozen diameter D"
+                    : "selected diameter D"
+                  : nl
+                    ? "buitendiameter D"
+                    : "outside diameter D"
+              }
+              hit={[195, 14, 42, 152]}
+            >
+              <path d={`M120 ${90 - radius}H214M120 ${90 + radius}H214`} opacity=".55" />
+              <g transform="translate(207 90)" stroke="var(--direct-key)">
+                <path d={`M0 ${-radius}V${radius}`} />
+                {radius > 12 && <path d={`M-4 ${8 - radius}l4 -8 4 8M-4 ${radius - 8}l4 8 4 -8`} />}
+              </g>
+              <text x="218" y="96" fill="var(--direct-key)" stroke="none" fontSize="18">
+                D
+              </text>
+            </Dimension>
+          )}
+          {bore > 0 && (
+            <Dimension
+              field="shaft-inner"
+              label={nl ? "binnendiameter d" : "inside diameter d"}
+              hit={[95, 54, 50, 53]}
+            >
+              <g transform="translate(120 90)" stroke="var(--direct-key)">
+                <path d={`M${-bore} 0H${bore}`} />
+                {bore > 12 && <path d={`M${8 - bore} -4l-8 4 8 4M${bore - 8} -4l8 4 -8 4`} />}
+              </g>
+              <text
+                x="120"
+                y="79"
+                textAnchor="middle"
+                fill="var(--direct-key)"
+                stroke="var(--direct-base)"
+                paintOrder="stroke"
+                strokeWidth="4"
+                fontSize="18"
+              >
+                d
+              </text>
+            </Dimension>
+          )}
         </>
       )}
     </Drawing>

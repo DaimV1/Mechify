@@ -1,0 +1,44 @@
+.dimension-link {
+  cursor: pointer;
+}
+.dimension-link .dimension-hit {
+  pointer-events: all;
+}
+@media screen {
+  .dimension-link text {
+    text-decoration: underline;
+    text-decoration-style: dotted;
+    text-underline-offset: 3px;
+  }
+  .dimension-link:is(:hover, :focus-visible) .dimension-hit {
+    fill: #48e5d023;
+    stroke: #48e5d0;
+    stroke-width: 1;
+  }
+  .dimension-link:is(:hover, :focus-visible) text {
+    text-decoration-style: solid;
+    fill: #fff;
+  }
+  .dimension-link:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 1px;
+  }
+  .dimension-hint {
+    color: #b7cfce;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    padding: 0.5rem 1rem;
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .dimension-link .dimension-hit {
+    transition:
+      fill 140ms ease,
+      stroke 140ms ease;
+  }
+}
+@media print {
+  .dimension-hint {
+    display: none !important;
+  }
+}

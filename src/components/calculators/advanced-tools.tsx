@@ -1,8 +1,11 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { advancedModels, evaluateAdvanced, fieldKeys } from "@/lib/calculators/advanced-tools";
 import { useLocale } from "@/lib/i18n/locale";
 import { CalcPanel, CopyLink, CopyResult, Field, NumInput, SelectInput } from "./calc-ui";
+
+import { Dimension, DrawingHint } from "./dimension";
+import "./advanced-dimensions.css";
 
 const errors: Record<string, [string, string]> = {
   number: ["Vul een geldig getal in.", "Enter a valid number."],
@@ -31,126 +34,149 @@ const errors: Record<string, [string, string]> = {
   ],
 };
 
-function Sketch({ id, values }: { id: string; values: Record<string, number> }) {
+function Sketch({
+  id,
+  values,
+  inputs,
+  label,
+}: {
+  id: string;
+  values: Record<string, number>;
+  inputs: string[];
+  label: (key: string) => string;
+}) {
+  const nl = useLocale().locale === "nl";
   const radius = 12 + (25 * values.diameter) / (values.diameter + 35);
   const coil = 4 + 30 / values.index;
-  const a = 10 + (40 * values.throat) / (values.throat + 5);
+  const leg = 10 + (29 * values.throat) / (values.throat + 5);
   const end = 222 + 52 * Math.tanh((values.growth / values.length) * 1000);
+
+  function mark(key: string, symbol: string, x: number, y: number, lines?: ReactNode) {
+    const editable = inputs.includes(key);
+    const width = symbol.length > 1 ? 46 : 34;
+    return (
+      <Dimension
+        field={editable ? id + "-" + key : undefined}
+        label={label(key)}
+        hit={[x - width / 2, y - 17, width, 34]}
+      >
+        <g className={editable ? "advanced-input" : "advanced-output"}>
+          {lines}
+          {editable && (
+            <rect x={x - width / 2 + 2} y={y - 13} width={width - 4} height="26" rx="5" />
+          )}
+          <text x={x} y={y + 6} textAnchor="middle" fill="currentColor" stroke="none">
+            {symbol}
+          </text>
+        </g>
+      </Dimension>
+    );
+  }
   return (
     <svg
-      viewBox="0 0 320 145"
+      className="advanced-view"
+      viewBox="0 0 320 158"
       width="100%"
-      aria-hidden="true"
+      role="group"
+      aria-label={nl ? "Maten en grootheden" : "Dimensions and quantities"}
       fill="none"
-      stroke="#adbfbe"
+      stroke="currentColor"
       strokeWidth="1.7"
       strokeLinejoin="round"
       strokeLinecap="round"
-      fontSize="16"
+      fontSize="17"
       fontFamily="monospace"
     >
       {id === "combined-shaft" ? (
         <>
-          <rect x="44" y={76 - radius} width="219" height={radius * 2} fill="#20343a" />
-          <ellipse cx="263" cy="76" rx={radius * 0.55} ry={radius} fill="#172428" />
-          <path d="M22 76H295" strokeDasharray="9 5" />
-          <path
-            d={`M220 ${76 - radius}v${radius * 2}m-5 -5l5 5 5 -5M215 ${81 - radius}l5 -5 5 5M69 37a34 34 0 1 1-28 55m-1 10 1-10 10 1M105 29q40 -22 80 0l-3 -9m3 9-9 2`}
-            stroke="#48e5d0"
-          />
-          <g stroke="none" fill="#48e5d0">
-            <text x="144" y="35">
-              M
-            </text>
-            <text x="18" y="63">
-              T
-            </text>
-            <text x="227" y="71">
-              d
-            </text>
-          </g>
+          <rect x="44" y={88 - radius} width="219" height={radius * 2} className="advanced-part" />
+          <ellipse cx="263" cy="88" rx={radius * 0.55} ry={radius} className="advanced-end" />
+          <path d="M22 88H298" strokeDasharray="9 5" />
+          {mark("torque", "T", 25, 55, <path d="M69 49a34 34 0 1 1-28 55m-1 10 1-10 10 1" />)}
+          {mark("bending", "M", 147, 20, <path d="M105 44q42 -18 84 0l-3 -9m3 9-9 2" />)}
+          {mark(
+            "diameter",
+            "d",
+            219,
+            25,
+            <path
+              className="advanced-move"
+              d={`M219 39V${88 - radius}v${radius * 2}m-5 -5l5 5 5 -5M214 ${93 - radius}l5 -5 5 5`}
+            />,
+          )}
         </>
       ) : id === "spring" ? (
         <>
           <path d="M18 45v60M302 45v60M160 10v125" strokeDasharray="5 5" />
           <path
+            className="advanced-coil"
             d="M55 75 H75 L88 36 L112 114 L136 36 L160 114 L184 36 L208 114 L232 36 L245 75 H265"
             strokeWidth={coil}
           />
-          <path
-            d="M12 75h35l-7 -6m7 6-7 6M308 75h-35l7 -6m-7 6 7 6M253 36v78m-6 -78h12m-12 78h12"
-            stroke="#48e5d0"
-          />
-          <g stroke="none" fill="#48e5d0">
-            <text x="25" y="63">
-              F
-            </text>
-            <text x="260" y="54">
-              D
-            </text>
-            <text x="100" y="24">
-              d
-            </text>
-          </g>
+          {mark("force", "F", 25, 49, <path d="M12 75h35l-7 -6m7 6-7 6" />)}
+          <path d="M308 75h-35l7 -6m-7 6 7 6" />
+          {mark("wire", "d", 112, 19, <path d="M112 32L100 75" />)}
+          {mark("mean", "D", 275, 42, <path d="M253 36v78m-6 -78h12m-12 78h12" />)}
         </>
       ) : id === "weld" ? (
         <>
-          <path d="M25 92h123v22H25ZM65 92V22h20v70" />
-          <path d={`M85 92h${a}l-${a} -${a}Z`} fill="#28665d" />
+          <path d="M12 107H152v22H12ZM65 107V36h20v71" />
           <path
-            d={`M85 92l${a / 2} -${a / 2}L131 31h12M181 51h102M181 45v12m102-12v12M200 25h92l-8 -5m8 5-8 5`}
-            stroke="#48e5d0"
+            className="advanced-move advanced-part"
+            d={`M85 107h${leg}l-${leg} -${leg}ZM65 107h-${leg}l${leg} -${leg}Z`}
           />
-          <path d="M169 67h127v49H169ZM181 75h102v10H181ZM181 98h102v10H181Z" />
-          <g stroke="none" fill="#48e5d0">
-            <text x="134" y="24">
-              a
-            </text>
-            <text x="229" y="47">
-              L/2
-            </text>
-            <text x="181" y="30">
-              F
-            </text>
-          </g>
+          <path d="M169 82h139v49H169ZM187 90h102v10H187ZM187 113h102v10H187Z" />
+          {mark(
+            "throat",
+            "a",
+            130,
+            37,
+            <path className="advanced-move" d={`M85 107l${leg / 2} -${leg / 2}L130 51`} />,
+          )}
+          {mark("load", "F", 186, 22, <path d="M205 22h90l-8 -5m8 5-8 5" />)}
+          {mark("length", "L/2", 238, 58, <path d="M187 58h102M187 52v12m102-12v12" />)}
         </>
       ) : id === "conveyor" ? (
         <>
-          <rect x="26" y={90 - radius} width="268" height={radius * 2} rx={radius} />
-          <circle cx={26 + radius} cy="90" r={radius - 4} />
-          <circle cx={294 - radius} cy="90" r={radius - 4} />
-          <rect x="110" y={56 - radius} width="81" height="34" fill="#20343a" />
-          <path
-            d={`M203 36h76l-8 -5m8 5-8 5M${294 - radius} ${90 - radius}v${2 * radius}`}
-            stroke="#48e5d0"
-          />
-          <g stroke="none" fill="#48e5d0">
-            <text x="143" y={78 - radius}>
-              m
-            </text>
-            <text x="224" y="28">
-              v
-            </text>
-            <text x={275 - radius} y="95">
-              D
-            </text>
-          </g>
+          <rect x="26" y={100 - radius} width="268" height={radius * 2} rx={radius} />
+          <circle cx={26 + radius} cy="100" r={radius - 4} />
+          <circle cx={294 - radius} cy="100" r={radius - 4} />
+          <rect x="110" y={66 - radius} width="81" height="34" className="advanced-part" />
+          {mark(
+            "payload",
+            "m",
+            150,
+            138,
+            <path className="advanced-move" d={`M150 ${83 - radius}V124`} strokeDasharray="3 4" />,
+          )}
+          {mark("speed", "v", 214, 24, <path d="M233 24h52l-8 -5m8 5-8 5" />)}
+          {mark(
+            "diameter",
+            "D",
+            215,
+            101,
+            <path
+              className="advanced-move"
+              d={`M${294 - radius} ${100 - radius}v${2 * radius}m-5 -5l5 5 5 -5M${289 - radius} ${105 - radius}l5 -5 5 5`}
+            />,
+          )}
         </>
       ) : (
         <>
-          <path d="M40 23v101M40 42h182v25H40M40 30h182M222 24v105" strokeDasharray="6 3" />
-          <path d={`M40 83H${end}v25H40ZM222 119H${end}m0-7v14`} stroke="#48e5d0" fill="#20343a" />
-          <g stroke="none" fill="#48e5d0">
-            <text x="125" y="24">
-              L
-            </text>
-            <text x="106" y="101">
-              L + ΔL
-            </text>
-            <text x="228" y="135">
-              ΔL
-            </text>
-          </g>
+          <path d="M40 23v101M40 42h182v25H40M222 24v105" strokeDasharray="6 3" />
+          <rect x="40" y="83" width={end - 40} height="25" className="advanced-part" />
+          <text x="106" y="101" fill="currentColor" stroke="none">
+            L + ΔL
+          </text>
+          {mark("length", "L", 131, 23, <path d="M40 23h182m-7 -4l7 4-7 4M47 19l-7 4 7 4" />)}
+          {mark("temperature", "ΔT", 273, 55)}
+          {mark(
+            "growth",
+            "ΔL",
+            222,
+            137,
+            <path className="advanced-move" d={`M222 118H${end}m0-7v14M222 111v14`} />,
+          )}
         </>
       )}
     </svg>
@@ -259,7 +285,8 @@ export function AdvancedTool({ id }: { id: string }) {
                 <figcaption>
                   {i ? "Schematic · not to scale" : "Schematisch · niet op schaal"}
                 </figcaption>
-                <Sketch id={id} values={values} />
+                <Sketch id={id} values={values} inputs={inputs} label={label} />
+                <DrawingHint />
               </figure>
               <dl aria-live="polite" aria-atomic="true" className="mt-4 grid gap-2 sm:grid-cols-2">
                 {outputs.map((k, n) => (

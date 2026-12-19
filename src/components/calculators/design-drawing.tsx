@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import { useLocale } from "@/lib/i18n/locale-context";
+import { Dimension, DrawingHint } from "./dimension";
 import "./design-drawing.css";
 
 type Geometry =
   | { kind: "stack"; terms: { size: number; tolerance: number }[]; last: number }
   | {
       kind: "mass";
+      byMass: boolean;
       shape: string;
       b: number;
       h: number;
@@ -15,6 +17,7 @@ type Geometry =
     }
   | {
       kind: "threads";
+      reverse: boolean;
       nominal: number;
       drill: number;
       hole: number;
@@ -22,6 +25,7 @@ type Geometry =
     }
   | {
       kind: "beam";
+      reverse: boolean;
       family: string;
       span: number;
       load: number;
@@ -124,7 +128,12 @@ export function DesignDrawing({
             y = 23 + 32 * i,
             dir = Math.sign(b - a);
           return (
-            <g key={i}>
+            <Dimension
+              key={i}
+              field={"tolerance-stack-size" + i}
+              label={t("Maat ", "Size ") + String.fromCharCode(65 + i)}
+              hit={[6, y - 15, 348, 30]}
+            >
               <path d={`M${a} ${y}H${b}`} className="design-dim" />
               <circle cx={a} cy={y} r={2.2} className="design-metal" />
               {Math.abs(b - a) > 8 && (
@@ -133,7 +142,7 @@ export function DesignDrawing({
                   className="design-dim"
                 />
               )}
-              <path d={`M${b} ${y}v32`} className="design-axis" />
+              <path d={`M${b} ${y}v32`} className="design-axis" pointerEvents="none" />
               <text
                 x="208"
                 y={y + 5}
@@ -143,10 +152,10 @@ export function DesignDrawing({
               >
                 {label}
               </text>
-            </g>
+            </Dimension>
           );
         })}
-        <path d={`M${x(0)} 23V${height - 35}`} className="design-axis" />
+        <path d={`M${x(0)} 23V${height - 35}`} className="design-axis" pointerEvents="none" />
         <Measure
           x={Math.min(x(0), x(points.length - 1))}
           end={Math.max(x(0), x(points.length - 1))}
@@ -173,37 +182,61 @@ export function DesignDrawing({
         : b + " × " + fmt(g.length) + " mm" + (g.wall ? " · t = " + fmt(g.wall) + " mm" : ""));
     const width = Math.max(22, (144 * g.length) / (g.length + g.b));
     drawing = volume ? (
-      <g>
+      <Dimension
+        field={g.byMass ? "material-weight-qty" : "material-weight-volume"}
+        label={g.byMass ? t("Aantal", "Quantity") : title}
+        hit={[98, 10, 164, 168]}
+      >
         <path d="M122 44l58-24 58 24v72l-58 24-58-24Z" className="design-metal" />
         <path d="M122 44l58 24 58-24M180 68v72" />
         <text x="180" y="167">
-          {fmt(g.length)} cm³
+          {g.byMass ? "n = " + g.quantity : fmt(g.length) + " cm³"}
         </text>
-      </g>
+      </Dimension>
     ) : (
       <>
         <g transform="translate(83 78)">
           <Section width={g.b} height={round ? g.b : g.h} round={round} wall={g.wall} />
         </g>
-        <text
-          x="83"
-          y="150"
-          textLength={b.length > 16 ? 140 : undefined}
-          lengthAdjust="spacingAndGlyphs"
+        <Dimension
+          field="material-weight-b"
+          label={round ? t("Buiten-Ø", "Outer Ø") : t("Breedte", "Width")}
+          hit={[6, 2, 154, 28]}
         >
-          {b}
-        </text>
-        {g.wall > 0 && (
-          <text x="83" y="170">
-            t = {fmt(g.wall)}
+          <text x="83" y="21">
+            {(round ? "Ø" : "b = ") + fmt(g.b)}
           </text>
+        </Dimension>
+        {!round && (
+          <Dimension
+            field="material-weight-h"
+            label={t("Hoogte", "Height")}
+            hit={[6, 125, 154, g.wall ? 27 : 38]}
+          >
+            <text x="83" y={g.wall ? 143 : 149}>
+              h = {fmt(g.h)}
+            </text>
+          </Dimension>
+        )}
+        {g.wall > 0 && (
+          <Dimension field="material-weight-wall" label={t("Wand", "Wall")} hit={[6, 153, 154, 29]}>
+            <text x="83" y="172">
+              t = {fmt(g.wall)}
+            </text>
+          </Dimension>
         )}
         <rect x="182" y="55" width={width} height="46" className="design-metal" />
         <path d="M170 78H340" className="design-axis" />
-        <Measure x={182} end={182 + width} y={142} label="L" />
-        <text x="254" y="168">
-          {fmt(g.length)} mm
-        </text>
+        <Dimension
+          field={g.byMass ? undefined : "material-weight-length"}
+          label={t("Lengte per stuk", "Length per part")}
+          hit={[170, 111, 172, 67]}
+        >
+          <Measure x={182} end={182 + width} y={142} label="L" />
+          <text x="254" y="168">
+            {fmt(g.length)} mm
+          </text>
+        </Dimension>
       </>
     );
   } else if (g.kind === "threads") {
@@ -230,7 +263,27 @@ export function DesignDrawing({
             depth = i && g.cone ? g.cone.depth * k : 0;
           return (
             <g key={i} transform={`translate(${i ? 265 : 95} 0)`}>
-              <text y="25">{i ? t("Doorgang", "Clearance") : t("Tapboor", "Tap drill")}</text>
+              <Dimension
+                field={
+                  i
+                    ? g.cone
+                      ? "threads-top"
+                      : undefined
+                    : g.reverse
+                      ? undefined
+                      : "threads-thread"
+                }
+                label={i ? t("Grootste Ø", "Major Ø") : t("Grove draad", "Coarse thread")}
+                hit={[-79, 3, 158, 33]}
+              >
+                <text y="25">
+                  {i
+                    ? g.cone
+                      ? "Ø" + fmt(g.cone.top)
+                      : t("Doorgang", "Clearance")
+                    : t("Tapboor", "Tap drill") + " M" + g.nominal}
+                </text>
+              </Dimension>
               {[-1, 1].map((s) => (
                 <path
                   key={s}
@@ -240,7 +293,13 @@ export function DesignDrawing({
                 />
               ))}
               <path className="design-axis" d="M0 32V130" />
-              <Measure x={-r} end={r} y={157} label={"Ø" + fmt(dia)} />
+              <Dimension
+                field={!i && g.reverse ? "threads-drill" : undefined}
+                label={t("Tapboor Ø", "Tap drill Ø")}
+                hit={[-66, 130, 132, 46]}
+              >
+                <Measure x={-r} end={r} y={157} label={"Ø" + fmt(dia)} />
+              </Dimension>
             </g>
           );
         })}
@@ -260,10 +319,16 @@ export function DesignDrawing({
     const sag = 40 * Math.min(1.3, g.deflection / g.limit);
     drawing = (
       <>
-        <text x="116" y="21">
-          F = {fmt(g.load)} N
-        </text>
-        <path d="M116 29V59l-5-9m5 9 5-9" className="design-dim" />
+        <Dimension
+          field={g.reverse ? undefined : "profile-selector-load"}
+          label={t("Middenlast", "Midspan load")}
+          hit={[9, 2, 214, 54]}
+        >
+          <text x="116" y="21">
+            F = {fmt(g.load)} N
+          </text>
+          <path d="M116 29V59l-5-9m5 9 5-9" className="design-dim" />
+        </Dimension>
         <rect x="14" y="60" width="204" height="10" className="design-metal" />
         <path d="M26 70l-10 15h20ZM206 70l-10 15h20ZM12 89H40M192 93H220" />
         <circle cx="200" cy="89" r="3" />
@@ -272,7 +337,13 @@ export function DesignDrawing({
           className="design-dim"
           d={`M26 70C56 ${70 + sag / 2} 86 ${70 + sag} 116 ${70 + sag}S176 ${70 + sag / 2} 206 70`}
         />
-        <Measure x={26} end={206} y={162} label={"L = " + fmt(g.span)} />
+        <Dimension
+          field="profile-selector-span"
+          label={t("Overspanning", "Span")}
+          hit={[9, 130, 213, 50]}
+        >
+          <Measure x={26} end={206} y={162} label={"L = " + fmt(g.span)} />
+        </Dimension>
         <g transform="translate(286 78)">
           {g.family === "box" ? (
             <Section width={g.width} height={g.height} wall={g.wall} />
@@ -283,9 +354,15 @@ export function DesignDrawing({
             </>
           )}
         </g>
-        <text x="286" y="151">
-          {g.family === "box" ? t("Koker", "Tube") : g.section}
-        </text>
+        <Dimension
+          field={g.reverse && g.family !== "box" ? "profile-selector-size" : undefined}
+          label={t("Profielmaat", "Section size")}
+          hit={[229, 131, 118, 43]}
+        >
+          <text x="286" y="151">
+            {g.family === "box" ? t("Koker", "Tube") : g.section}
+          </text>
+        </Dimension>
       </>
     );
   } else {
@@ -315,12 +392,27 @@ export function DesignDrawing({
           d={g.retract ? "M320 27H235l8-5m-8 5 8 5" : "M235 27H320l-8-5m8 5-8 5"}
           className="design-dim"
         />
-        <text x="108" y="31">
-          {fmt(g.pressure)} bar
-        </text>
-        <text x="180" y="163">
-          {t("Slag", "Stroke")} {fmt(g.stroke)} mm
-        </text>
+        <Dimension
+          field="pneumatic-flow-pressure"
+          label={t("Kamerdruk", "Chamber pressure")}
+          hit={[20, 5, 176, 35]}
+        >
+          <text x="108" y="29">
+            {fmt(g.pressure)} bar
+          </text>
+        </Dimension>
+        <Dimension
+          field="pneumatic-flow-stroke"
+          label={t("Slag", "Stroke")}
+          hit={[54, 140, 252, 42]}
+        >
+          <Measure
+            x={38}
+            end={242}
+            y={172}
+            label={t("Slag", "Stroke") + " " + fmt(g.stroke) + " mm"}
+          />
+        </Dimension>
       </>
     );
   }
@@ -329,16 +421,14 @@ export function DesignDrawing({
       <figcaption>
         {title} · {t("schematisch", "schematic")}
       </figcaption>
-      <svg
-        viewBox={`0 0 360 ${height}`}
-        role="img"
-        aria-label={title + " · " + description}
-        className="design-view"
-      >
+      <svg viewBox={`0 0 360 ${height}`} role="group" aria-label={title} className="design-view">
         {drawing}
       </svg>
+      <DrawingHint />
       <div className="design-readout">
-        <span>{description}</span>
+        <span role="img" aria-label={title + " · " + description}>
+          {description}
+        </span>
         <strong>
           {answer.label} · {answer.value}
         </strong>

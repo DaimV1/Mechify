@@ -105,10 +105,10 @@ export const nextSteps: Record<string, Step> = {
     en: "Compare sections for a simply supported beam with a central load.",
   },
   "shaft-diameter": {
-    tool: "combined-shaft",
-    guide: "overhangende-poelie",
-    nl: "Neem ook het buigmoment op de as mee.",
-    en: "Include the bending moment on the shaft.",
+    tool: "keyways",
+    guide: "spiebaan-toleranties-kiezen",
+    nl: "Zoek de spiemaat voor de gekozen asdiameter.",
+    en: "Find the key size for the chosen shaft diameter.",
   },
   "tolerance-stack": {
     tool: "thermal-expansion",

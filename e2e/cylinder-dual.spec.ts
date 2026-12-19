@@ -31,7 +31,7 @@ test("separate cylinder loads, supply check and explicit stock size selection", 
 });
 test("rapid inverse edits preserve every digit and the fragment after reload", async ({ page }) => {
   await page.goto("/en/calculators/shaft-diameter?solve=1#main", { waitUntil: "networkidle" });
-  const d = page.getByLabel(/Outside diameter/);
+  const d = page.getByRole("textbox", { name: /Outside diameter/ });
   await d.fill("");
   await d.pressSequentially("1234567", { delay: 4 });
   await expect(d).toHaveValue("1234567");
