@@ -1,3 +1,4 @@
+import { ShaftKeywayLink } from "./shaft-keyway-link";
 import { useId, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { advancedModels, evaluateAdvanced, fieldKeys } from "@/lib/calculators/advanced-tools";
@@ -381,6 +382,9 @@ export function AdvancedTool({ id }: { id: string }) {
                   </div>
                 ))}
               </dl>
+              {id === "combined-shaft" && inputs.includes("diameter") && params.has("diameter") && (
+                <ShaftKeywayLink diameter={raw.diameter} />
+              )}
               {id === "conveyor" && result.rpm <= 1e12 && result.power <= 1e12 && (
                 <Link
                   className="mt-4 inline-block text-accent underline"

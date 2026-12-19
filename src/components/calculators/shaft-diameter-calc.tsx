@@ -1,3 +1,4 @@
+import { ShaftKeywayLink } from "./shaft-keyway-link";
 import { ShaftDrawing } from "./direct-drawings";
 import { SolveFor } from "@/components/calculators/solve-for";
 import { useEffect, useMemo, useState } from "react";
@@ -344,6 +345,7 @@ function Forward() {
                 {t.combined} →
               </Link>
               <Note>{t.combinedHelp}</Note>
+              <ShaftKeywayLink diameter={dCheck} />
             </div>
           )}
         </>

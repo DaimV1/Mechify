@@ -9,6 +9,7 @@ import {
 } from "../src/lib/legacy-routes.ts";
 
 type VercelConfig = {
+  trailingSlash?: boolean;
   redirects?: Array<{ source: string; destination: string; permanent?: boolean }>;
   rewrites?: Array<{ source: string; destination: string }>;
 };
@@ -17,6 +18,13 @@ const config = JSON.parse(
   fs.readFileSync(new URL("../vercel.json", import.meta.url), "utf8"),
 ) as VercelConfig;
 const rawConfig = fs.readFileSync(new URL("../vercel.json", import.meta.url), "utf8");
+
+test("Vercel strips trailing slashes consistently with every canonical route", () => {
+  assert.equal(config.trailingSlash, false);
+  for (const path of getAllRoutes()) {
+    if (path !== "/") assert.ok(!path.endsWith("/"), path);
+  }
+});
 
 test("Vercel contains exactly the declared permanent legacy redirects", () => {
   const actual = Object.fromEntries(

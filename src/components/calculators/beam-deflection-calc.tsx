@@ -48,6 +48,13 @@ const BEAM_META: EngineeringSourceMeta = {
   },
 };
 
+// The profile selector accepts positive decimal inputs without exponent notation.
+function profileInput(value: number | null) {
+  return value != null && value >= 1e-9 && value <= 1e12
+    ? value.toLocaleString("en-GB", { useGrouping: false, maximumSignificantDigits: 17 })
+    : null;
+}
+
 const T = {
   nl: {
     heading: "Doorbuiging onder puntlast of verdeelde last",
@@ -115,6 +122,9 @@ const T = {
     guidelinesNote:
       "Generieke vuistregels — controleer de toepasselijke norm voor de specifieke toepassing. Vul hierboven desgewenst een eigen, projectspecifieke toelaatbare doorbuiging in.",
     chainToBuckling: "Controleer deze doorsnede/materiaal op knik →",
+    chainToProfiles: "Vergelijk profielen voor deze middenlast →",
+    profileNote:
+      "De profielkeuze neemt de overspanning (mm), middenlast (N), E-modulus (N/mm²) en eventuele doorbuigingsgrens (mm) over. Controleer de profielreeks en vul een ontbrekende grens in.",
     thRatio: "Verhouding",
     thUse: "Typische toepassing",
     source: "Engineering ToolBox — Beam deflection and stress",
@@ -188,6 +198,9 @@ const T = {
     guidelinesNote:
       "Generic rules of thumb — check the applicable standard for the specific application. Enter your own project-specific allowable deflection above if you have one.",
     chainToBuckling: "Check this section/material for buckling →",
+    chainToProfiles: "Compare sections for this midspan load →",
+    profileNote:
+      "The profile selector uses your span (mm), midspan load (N), Young’s modulus (N/mm²) and any deflection limit (mm) you entered. Check the profile family and enter a limit if missing.",
     thRatio: "Ratio",
     thUse: "Typical use",
     source: "Engineering ToolBox — Beam deflection and stress",
@@ -413,6 +426,24 @@ function Forward() {
   const allowableOk =
     result != null && !overYield && allowableRaw != null && allowableRaw > 0
       ? result.deflectionMax <= allowableRaw
+      : null;
+  const span = profileInput(Lraw);
+  const load = profileInput(Fraw);
+  const limit = allowable.trim() ? profileInput(allowableRaw) : "";
+  const profileQuery =
+    beamType === "opgelegd" &&
+    loadKind === "puntlast" &&
+    Lraw != null &&
+    posARaw === Lraw / 2 &&
+    result &&
+    Object.values(result).every(Number.isFinite) &&
+    Number.isFinite(section?.I) &&
+    Number.isFinite(sigma) &&
+    span &&
+    load &&
+    E != null &&
+    limit != null
+      ? new URLSearchParams({ solve: "section", span, load, e: String(E), limit })
       : null;
   const reactionALabel = isUDL || beamType === "opgelegd" ? t.reactionA : t.reactionFixed;
   const reactionBLabel = isUDL || beamType === "opgelegd" ? t.reactionB : t.reactionFree;
@@ -785,6 +816,17 @@ function Forward() {
               <CopyResult text={copy} />
               <CopyLink />
             </div>
+            {profileQuery && (
+              <div className="mt-3 text-sm">
+                <Link
+                  to={`/calculators/profile-selector?${profileQuery}`}
+                  className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4"
+                >
+                  {t.chainToProfiles}
+                </Link>
+                <p className="text-muted">{t.profileNote}</p>
+              </div>
+            )}
             <p className="mt-3 text-sm">
               <Link
                 to={`/calculators/buckling?section=${sectionKind}&D=${D}&dIn=${dIn}&b=${b}&h=${h}&a=${a}&t=${t2}&material=${materialId}`}

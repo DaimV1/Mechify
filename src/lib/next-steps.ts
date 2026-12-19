@@ -99,16 +99,16 @@ export const nextSteps: Record<string, Step> = {
     en: "Estimate the thermal travel needed at the non-locating bearing.",
   },
   "beam-deflection": {
-    tool: "profile-selector",
+    tool: "material-weight",
     guide: "doorbuiging-waar-zit-het-maximum",
-    nl: "Vergelijk profielen voor een vrij opgelegde balk met middenlast.",
-    en: "Compare sections for a simply supported beam with a central load.",
+    nl: "Bereken het eigengewicht van de balk.",
+    en: "Calculate the beam’s self-weight.",
   },
   "shaft-diameter": {
-    tool: "keyways",
+    tool: "bearing-fits",
     guide: "spiebaan-toleranties-kiezen",
-    nl: "Zoek de spiemaat voor de gekozen asdiameter.",
-    en: "Find the key size for the chosen shaft diameter.",
+    nl: "Kies de passing van een groefkogellager op de as.",
+    en: "Choose the shaft fit for a deep groove ball bearing.",
   },
   "tolerance-stack": {
     tool: "thermal-expansion",
@@ -141,10 +141,10 @@ export const nextSteps: Record<string, Step> = {
     en: "Compare extension and retraction forces.",
   },
   "combined-shaft": {
-    tool: "keyways",
+    tool: "fit-tolerances",
     guide: "overhangende-poelie",
-    nl: "Zoek de spiemaat voor de gekozen asdiameter.",
-    en: "Find the key size for the chosen shaft diameter.",
+    nl: "Controleer de speling of overmaat tussen as en naaf.",
+    en: "Check clearance or interference between the shaft and hub.",
   },
   spring: {
     tool: "tolerance-stack",
