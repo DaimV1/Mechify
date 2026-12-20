@@ -13,9 +13,10 @@ import {
 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/layout/page-shell";
+import { WorkshopSpindle } from "@/components/workshop-spindle";
 import { WorkshopLookup } from "@/components/workshop-lookup";
 import {
-  WorkshopQuickCheck,
+  WorkshopTaper,
   WorkshopMeasureCheck,
   WorkshopFitLookup,
   WorkshopThreadSize,
@@ -39,10 +40,33 @@ const groups = [
         icon: Drill,
       },
       {
-        id: "rpm",
-        label: ["Toerental", "Spindle speed"],
-        detail: ["Welk toerental stel ik in?", "What spindle speed should I set?"],
-        aliases: "rpm frees frezen draaien snijsnelheid feed milling turning",
+        id: "rpm-drill",
+        label: ["Toerental boren", "Drilling speed"],
+        detail: [
+          "Welk toerental stel ik in voor deze boor?",
+          "What spindle speed should I set for this drill?",
+        ],
+        aliases: "rpm snijsnelheid boren boor drill corodrill",
+        icon: Drill,
+      },
+      {
+        id: "rpm-mill",
+        label: ["Toerental frezen", "Milling speed"],
+        detail: [
+          "Welk toerental stel ik in voor deze frees?",
+          "What spindle speed should I set for this cutter?",
+        ],
+        aliases: "rpm frees frezen snijsnelheid milling coromill",
+        icon: Cog,
+      },
+      {
+        id: "rpm-turn",
+        label: ["Toerental draaien", "Turning speed"],
+        detail: [
+          "Welk toerental stel ik in op de draaibank?",
+          "What spindle speed should I set on the lathe?",
+        ],
+        aliases: "rpm draaien draaibank snijsnelheid turning lathe coroturn",
         icon: Cog,
       },
       {
@@ -114,7 +138,11 @@ function readSelection(): Card["id"][] {
     const raw: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
     if (Array.isArray(raw)) {
       return Array.from(
-        new Set(raw.filter((id): id is Card["id"] => cards.some((card) => card.id === id))),
+        new Set(
+          raw
+            .map((id) => (id === "rpm" ? "rpm-drill" : id))
+            .filter((id): id is Card["id"] => cards.some((card) => card.id === id)),
+        ),
       ).slice(0, max);
     }
   } catch {
@@ -157,7 +185,11 @@ function parseSearch(term: string) {
 function QuickCard({ id, favorite = false }: { id: Card["id"]; favorite?: boolean }) {
   if (id === "measure") return <WorkshopMeasureCheck />;
   if (id === "fits") return <WorkshopFitLookup favorite={favorite} />;
-  if (id === "rpm" || id === "taper") return <WorkshopQuickCheck key={id} mode={id} />;
+  if (id === "rpm-drill" || id === "rpm-mill" || id === "rpm-turn") {
+    const operation = id === "rpm-drill" ? "drill" : id === "rpm-mill" ? "mill" : "turn";
+    return <WorkshopSpindle key={id} operation={operation} />;
+  }
+  if (id === "taper") return <WorkshopTaper />;
   if (id === "thread-id") return <WorkshopThreadSize favorite={favorite} />;
   return <WorkshopLookup mode={id} favorite={favorite} />;
 }
@@ -192,7 +224,10 @@ export function Workshop() {
     return () => window.removeEventListener("storage", sync);
   }, []);
 
-  const mode = cards.find(({ id }) => id === params.get("mode"))?.id;
+  const requestedMode = params.get("mode");
+  const mode = cards.find(
+    ({ id }) => id === (requestedMode === "rpm" ? "rpm-drill" : requestedMode),
+  )?.id;
   const explicitView = params.get("view");
   const isFavorites =
     explicitView === "favorites" || (explicitView !== "all" && !mode && selection.length > 0);

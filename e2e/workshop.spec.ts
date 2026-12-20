@@ -123,7 +123,7 @@ test("only selected quick cards persist and can be reordered without touching to
   await page.getByRole("button", { name: "Kies je snelkaarten" }).click();
   for (const name of [
     "Boren & tappen",
-    "Toerental",
+    "Toerental boren",
     "Passingen",
     "Maat controleren",
     "Spiebanen",
@@ -133,12 +133,12 @@ test("only selected quick cards persist and can be reordered without touching to
   await page.getByRole("checkbox", { name: "Conushoek", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "al vijf favorieten" })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Conushoek" })).not.toBeChecked();
-  await page.getByRole("button", { name: "Omhoog: Toerental" }).click();
+  await page.getByRole("button", { name: "Omhoog: Toerental boren" }).click();
   await page.getByRole("checkbox", { name: "Maat controleren" }).uncheck();
   await page.getByRole("button", { name: "Klaar met kiezen" }).click();
   const group = page.getByRole("group", { name: "Vastgezette snelkaarten" });
   await expect(group.getByRole("button")).toHaveText([
-    "Toerental",
+    "Toerental boren",
     "Boren & tappen",
     "Passingen",
     "Spiebanen",
@@ -150,7 +150,7 @@ test("only selected quick cards persist and can be reordered without touching to
   );
   await expect(
     page.getByRole("group", { name: "Pinned quick cards" }).getByRole("button"),
-  ).toHaveText(["Spindle speed", "Drilling & tapping", "Fits", "Keyways"]);
+  ).toHaveText(["Drilling speed", "Drilling & tapping", "Fits", "Keyways"]);
   expect(await page.evaluate(() => localStorage.getItem("mechify.favorites"))).toBe(
     '["bearing-fits"]',
   );
@@ -184,12 +184,12 @@ test("inline spindle and measurement cards replace stale results on invalid inpu
 }) => {
   await page.goto("/workshop?mode=rpm", { waitUntil: "networkidle" });
   const card = page.locator(".workshop-lookup");
-  await card.getByLabel("Diameter (mm)", { exact: true }).fill("10");
+  await card.getByLabel("Boor-Ø (mm)", { exact: true }).fill("10");
   await card.getByLabel("Snijsnelheid (m/min)").fill("100");
   await expect(card.getByRole("status")).toContainText("3183,1 rpm");
   const full = card.getByRole("link");
-  await expect(full).toHaveAttribute("href", "/calculators/machining?d=10&vc=100");
-  await card.getByLabel("Diameter (mm)", { exact: true }).fill("0");
+  await expect(full).toHaveAttribute("href", "/calculators/machining?op=drill&d=10&vc=100");
+  await card.getByLabel("Boor-Ø (mm)", { exact: true }).fill("0");
   await expect(card.getByRole("status")).not.toContainText("rpm");
   await page.getByRole("button", { name: /Maat controleren Valt/ }).click();
   const tolerantie = card.getByLabel("Tolerantieklasse");
@@ -214,6 +214,71 @@ test("inline spindle and measurement cards replace stale results on invalid inpu
   await expect(result).toContainText("Geen betrouwbare grensmaten");
   await expect(result).not.toContainText("Binnen grensmaten");
 });
+
+test("former spindle favorites migrate to drilling without inserting extra cards", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("mechify.workshop.quick-favorites.v1", '["fits","rpm"]'),
+  );
+  await page.goto("/workshop", { waitUntil: "networkidle" });
+  await expect(
+    page.getByRole("group", { name: "Vastgezette snelkaarten" }).getByRole("button"),
+  ).toHaveText(["Passingen", "Toerental boren"]);
+  await page.getByRole("button", { name: "Alle taken", exact: true }).click();
+  await page.getByRole("button", { name: "Favoriet: Toerental frezen", exact: true }).click();
+  await page.getByRole("button", { name: "Favorieten", exact: true }).click();
+  await expect(
+    page.getByRole("group", { name: "Vastgezette snelkaarten" }).getByRole("button"),
+  ).toHaveText(["Passingen", "Toerental boren", "Toerental frezen"]);
+});
+
+test("drill catalog ignores unknown material and diameter outside the manufacturer table", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto("/workshop?mode=rpm-drill", { waitUntil: "networkidle" });
+  const card = page.locator(".workshop-lookup");
+  const diameter = card.getByLabel("Boor-Ø (mm)");
+  const status = card.getByRole("status");
+  await diameter.fill("20");
+  await card.getByRole("button", { name: "Fabrikantwaarde", exact: true }).click();
+  await expect(status).not.toContainText("rpm");
+  await card.getByLabel("Werkstukmateriaal").selectOption("P2.1.Z.AN");
+  await expect(status).toContainText("1750,7 rpm");
+  await expect(status).toContainText("110 m/min");
+  await expect(card.getByRole("link", { name: "Bron: startwaarden Sandvik" })).toHaveAttribute(
+    "href",
+    /corodrill-870-metric/,
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await diameter.fill("8");
+  await expect(status).toContainText("buiten de tabel");
+  await expect(status).not.toContainText("rpm");
+  await card.getByRole("button", { name: "Handmatig", exact: true }).click();
+  await card.getByLabel("Snijsnelheid (m/min)").fill("25");
+  await expect(status).toContainText("994,72 rpm");
+});
+
+for (const [mode, label, speed, op] of [
+  ["rpm-mill", "Effective cutting Ø (mm)", "355", "mill"],
+  ["rpm-turn", "Workpiece Ø at the cut (mm)", "405", "turn"],
+] as const) {
+  test(`${mode} uses its own diameter and keeps the right operation in the full calculator`, async ({
+    page,
+  }) => {
+    await page.goto(`/en/workshop?mode=${mode}`, { waitUntil: "networkidle" });
+    const card = page.locator(".workshop-lookup");
+    await card.getByLabel(label, { exact: true }).fill("50");
+    await card.getByRole("button", { name: "Manufacturer data", exact: true }).click();
+    await card.getByLabel("Workpiece material").selectOption("P2.1.Z.AN");
+    await expect(card.getByRole("status")).toContainText(`vc ${speed} m/min`);
+    await expect(card.getByRole("link", { name: /Open spindle speed and feed/ })).toHaveAttribute(
+      "href",
+      `/en/calculators/machining?op=${op}&d=50&vc=${speed}`,
+    );
+  });
+}
 
 test("measurement checks immediately and still supports a drawing-size override", async ({
   page,

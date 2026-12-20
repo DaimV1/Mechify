@@ -161,3 +161,16 @@
 .workshop-nominal-actions button:disabled {
   opacity: 0.45;
 }
+
+#workshop-rpm-material {
+  width: min(100%, 28rem);
+  min-width: 0;
+  font: inherit;
+}
+
+.workshop-spindle-source button {
+  min-width: 0;
+  padding-inline: 5px;
+  overflow-wrap: anywhere;
+  font: 600 14px/1.25 var(--font-body, system-ui);
+}

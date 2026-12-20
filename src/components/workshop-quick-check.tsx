@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { THREAD_CATALOG } from "@/lib/calculators/thread-id";
-import { machining, taper } from "@/lib/calculators/machining";
+import { taper } from "@/lib/calculators/machining";
 import {
   absoluteLimits,
   bandIndex,
@@ -14,17 +14,11 @@ import {
 } from "@/lib/calculators/iso286";
 import { NumInput } from "./calculators/calc-ui";
 
-const options = {
-  rpm: [
-    ["d", "Diameter (mm)", "Diameter (mm)"],
-    ["s", "Snijsnelheid (m/min)", "Cutting speed (m/min)"],
-  ],
-  taper: [
-    ["large", "Grote diameter (mm)", "Large diameter (mm)"],
-    ["small", "Kleine diameter (mm)", "Small diameter (mm)"],
-    ["len", "Axiale lengte (mm)", "Axial length (mm)"],
-  ],
-} as const;
+const taperFields = [
+  ["large", "Grote diameter (mm)", "Large diameter (mm)"],
+  ["small", "Kleine diameter (mm)", "Small diameter (mm)"],
+  ["len", "Axiale lengte (mm)", "Axial length (mm)"],
+] as const;
 
 function decimal(raw: string | undefined) {
   const clean = raw?.trim().replace(",", ".") ?? "";
@@ -33,36 +27,25 @@ function decimal(raw: string | undefined) {
     : null;
 }
 
-export function WorkshopQuickCheck({ mode }: { mode: keyof typeof options }) {
+export function WorkshopTaper() {
   const { locale } = useLocale();
   const t = (nl: string, en: string) => (locale === "nl" ? nl : en);
   const [values, setValues] = useState<Record<string, string>>({});
-  const fields = options[mode];
+  const fields = taperFields;
   const parsed = fields.map(([key]) => decimal(values[key]));
   const [a, b, c] = parsed;
   const complete = fields.every(([key]) => !!values[key]?.trim());
-  const rpm =
-    mode === "rpm" && a !== null && b !== null ? machining(a, b, false, null, false) : null;
-  const cone =
-    mode === "taper" && a !== null && b !== null && c !== null ? taper(a, b, c, null) : null;
-  const label = rpm
-    ? t("Berekend toerental", "Calculated spindle speed")
-    : cone
-      ? t("Halve hoek ten opzichte van de as", "Half-angle to the axis")
-      : "";
+  const cone = a !== null && b !== null && c !== null ? taper(a, b, c, null) : null;
   const number = (n: number) =>
     new Intl.NumberFormat(t("nl-NL", "en-GB"), {
       maximumSignificantDigits: 5,
       useGrouping: false,
     }).format(n);
-  const target = rpm
-    ? "/calculators/machining?" + new URLSearchParams({ d: String(a), vc: String(b) })
-    : cone
-      ? "/calculators/taper?" +
-        new URLSearchParams({ large: String(a), small: String(b), length: String(c) })
-      : mode === "taper"
-        ? "/calculators/taper"
-        : "/calculators/machining";
+  const target =
+    "/calculators/taper" +
+    (cone
+      ? "?" + new URLSearchParams({ large: String(a), small: String(b), length: String(c) })
+      : "");
   return (
     <div className="workshop-lookup workshop-lookup--compact">
       <div className="workshop-lookup__panel">
@@ -80,10 +63,10 @@ export function WorkshopQuickCheck({ mode }: { mode: keyof typeof options }) {
           ))}
         </div>
         <div role="status" aria-atomic="true" className="workshop-check-result">
-          {rpm || cone ? (
+          {cone ? (
             <>
-              <strong>{rpm ? number(rpm.rpm) + " rpm" : number(cone!.half) + "°"}</strong>
-              <p>{label}</p>
+              <strong>{number(cone.half)}°</strong>
+              <p>{t("Halve hoek ten opzichte van de as", "Half-angle to the axis")}</p>
             </>
           ) : (
             <p>
@@ -96,14 +79,12 @@ export function WorkshopQuickCheck({ mode }: { mode: keyof typeof options }) {
             </p>
           )}
         </div>
-        {mode === "taper" && (
-          <p>
-            {t(
-              "Totale tophoek is tweemaal de getoonde hoek.",
-              "The included angle is twice the displayed angle.",
-            )}
-          </p>
-        )}
+        <p>
+          {t(
+            "Totale tophoek is tweemaal de getoonde hoek.",
+            "The included angle is twice the displayed angle.",
+          )}
+        </p>
         <Link to={target}>
           {t("Open volledige tool", "Open full calculator")} <span aria-hidden="true">→</span>
         </Link>
