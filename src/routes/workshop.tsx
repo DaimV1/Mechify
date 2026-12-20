@@ -154,7 +154,7 @@ function readSelection(): Card["id"][] {
 function parseSearch(term: string) {
   const thread = /^m\s*(\d{1,2})$/i.exec(term)?.[1];
   if (thread && threads.some(([diameter]) => String(diameter) === thread))
-    return { id: "threads", fields: { thread } };
+    return { id: "threads", fields: { thread, tapRef: "" } };
   const fitMatch =
     /^[øØ]?\s*(\d{1,4}(?:[.,]\d{1,6})?)\s*(?:mm)?\s*([A-Za-z]+\d{1,2})(?:\s*\/\s*([a-z]+\d{1,2}))?$/.exec(
       term,
@@ -178,6 +178,7 @@ function parseSearch(term: string) {
       ? item.name === pipe[1].toUpperCase() + " " + pipe[2].replace(/\s/g, "")
       : metric && item.name === "M" + metric[1] + " × " + Number(metric[2].replace(",", ".")),
   );
+  if (row && metric) return { id: "threads", fields: { thread: String(row.od), tapRef: row.name } };
   if (row) return { id: "thread-id", fields: { size: row.name } };
   return null;
 }

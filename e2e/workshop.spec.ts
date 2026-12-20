@@ -40,6 +40,21 @@ test("all tasks opens M8 in place and the full tool keeps the chosen size", asyn
   await expect(page.locator("#threads-thread")).toHaveValue("8");
 });
 
+test("fine tap lookup never presents a cutting drill size in form tap mode", async ({ page }) => {
+  await page.goto("/workshop", { waitUntil: "networkidle" });
+  await page.getByRole("searchbox").fill("M8x1");
+  await page.getByRole("button", { name: /Boren & tappen Welke/ }).click();
+  const card = page.locator(".workshop-lookup");
+  const result = card.getByRole("status");
+  await expect(card.getByLabel("Draadmaat")).toHaveValue("M8 × 1");
+  await expect(result.locator("dd")).toHaveText(["7 mm", "1 mm"]);
+  await card.getByRole("button", { name: "Vormtap", exact: true }).click();
+  await expect(result).toContainText("snijtapmaat geldt hier niet");
+  await expect(result.locator("dd")).toHaveCount(0);
+  await card.getByRole("button", { name: "Snijtap", exact: true }).click();
+  await expect(result).toContainText("7 mm");
+});
+
 test("22 mm is included in the smaller key range and invalid input clears the handoff", async ({
   page,
 }) => {
@@ -49,6 +64,8 @@ test("22 mm is included in the smaller key range and invalid input clears the ha
   const result = lookup.getByRole("status");
   await expect(diameter).toHaveValue("22");
   await expect(result).toContainText(/6\s*×\s*6\s*mm/);
+  await expect(result).toContainText("Groefbreedte b");
+  await expect(lookup).toContainText("as-Ø >17 t/m 22 mm");
   await diameter.fill("23");
   await expect(result).toContainText(/8\s*×\s*7\s*mm/);
   await page.getByRole("button", { name: /Passingen Welke/ }).press("Space");
@@ -75,8 +92,38 @@ test("25 H7 prefills fit and fits within narrow viewport without overflow", asyn
   await expect(lookup.getByLabel("Tolerance class")).toHaveValue("H7");
   await expect(lookup.getByRole("status")).toContainText(/25(?:\.000)?\s*[…–-]\s*25\.021\s*mm/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await lookup.getByRole("link").click();
+  await lookup.getByRole("link", { name: /Open the fits tool/ }).click();
   await expect(page.locator("#fit-diameter")).toHaveValue("25");
+});
+
+test("fits hands a drawing nominal and class to measurement without re-entry", async ({ page }) => {
+  await page.goto("/workshop?mode=fits&fitSide=hole&fitClass=H7&fitD=25.02", {
+    waitUntil: "networkidle",
+  });
+  const card = page.locator(".workshop-lookup");
+  await card.getByRole("link", { name: /Controleer een gemeten maat/ }).click();
+  await expect(card.getByLabel("Tolerantieklasse")).toHaveValue("H7");
+  await expect(card).toContainText("Ø25,02 mm");
+  await card.getByLabel("Gemeten maat (mm)").fill("25,018");
+  const result = card.getByRole("status");
+  await expect(result).toContainText("Onder de ondergrens");
+  await expect(result).toContainText("2 µm onder de ondergrens");
+  await expect(result).not.toContainText("aangenomen");
+});
+
+test("unknown measured external thread shows indicative matches inline", async ({ page }) => {
+  await page.goto("/workshop?mode=thread-id", { waitUntil: "networkidle" });
+  const card = page.locator(".workshop-lookup");
+  await card.getByRole("button", { name: "Buitendraad meten" }).click();
+  await card.getByLabel("Buiten-Ø (mm)").fill("13,16");
+  await card.getByLabel("Eenheid spoed").selectOption("tpi");
+  await card.getByLabel("Gangen per inch (TPI)").fill("19");
+  await card.getByLabel("Draadvorm").selectOption("straight");
+  await expect(card.getByRole("status")).toContainText("G 1/4 · cilindrisch");
+  await expect(card.getByRole("status")).not.toContainText("R 1/4");
+  await expect(card.getByRole("status")).toContainText("Indicatie, geen bevestiging");
+  await card.getByLabel("Gangen per inch (TPI)").fill("0");
+  await expect(card.getByRole("status")).not.toContainText("G 1/4");
 });
 
 test("fits accepts the shaft, nominal and class from an empty card", async ({ page }) => {
@@ -278,7 +325,7 @@ for (const [mode, label, speed, op] of [
     await expect(card.getByRole("status")).toContainText(`vc ${speed} m/min`);
     await expect(card.getByRole("link", { name: /Open spindle speed and feed/ })).toHaveAttribute(
       "href",
-      `/en/calculators/machining?op=${op}&d=50&vc=${speed}${op === "mill" ? "&feed=none" : ""}`,
+      `/en/calculators/machining?op=${op}&d=50&vc=${speed}&feed=none`,
     );
   });
 }
@@ -332,6 +379,23 @@ test("milling computes table feed using effective teeth, feed per tooth and actu
   await expect(status).not.toContainText("mm/min");
 });
 
+test("turning shows actual cutting speed and feed per revolution at chosen rpm", async ({
+  page,
+}) => {
+  await page.goto("/en/workshop?mode=rpm-turn", { waitUntil: "networkidle" });
+  const card = page.locator(".workshop-lookup");
+  await card.getByLabel("Workpiece Ø at the cut (mm)").fill("50");
+  await card.getByLabel("Cutting speed (m/min)").fill("100");
+  await card.getByText("Machine setting and feed (optional)", { exact: true }).click();
+  await card.getByLabel("Set spindle speed (rpm)").fill("600");
+  await card.getByLabel("Feed per revolution (mm/rev)").fill("0.15");
+  const result = card.getByRole("status");
+  await expect(result).toContainText("90 mm/min");
+  await expect(result).toContainText("94.248 m/min");
+  await expect(result).toContainText("0.15 mm/rev");
+  await expect(card).toContainText("rpm increases at smaller diameters");
+});
+
 test("measurement checks immediately and still supports a drawing-size override", async ({
   page,
 }) => {
@@ -362,6 +426,7 @@ test("conus card shows the half-angle and transfers all three dimensions", async
   await card.getByLabel("Small diameter (mm)").fill("20");
   await card.getByLabel("Axial length (mm)").fill("80");
   await expect(card.getByRole("status")).toContainText("7.125°");
+  await expect(card.getByRole("status")).toContainText("Included angle: 14.25°");
   await expect(card.getByRole("link")).toHaveAttribute(
     "href",
     "/en/calculators/taper?large=40&small=20&length=80",

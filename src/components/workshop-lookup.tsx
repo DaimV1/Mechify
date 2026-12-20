@@ -1,15 +1,17 @@
 import { type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { threads } from "@/lib/calculators/design-tools";
-import { absoluteLimits, computeFit } from "@/lib/calculators/iso286";
+import { THREAD_CATALOG } from "@/lib/calculators/thread-id";
 import { lookupKeyway } from "@/lib/calculators/keyway";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { NumInput, parseWholeMm } from "./calculators/calc-ui";
 import { WorkshopDrawing } from "./workshop-drawing";
 import "./workshop-lookup.css";
 
-type Mode = "threads" | "keyways" | "fits";
-const fits = ["H7/g6", "H7/h6"];
+type Mode = "threads" | "keyways";
+const metricTaps = THREAD_CATALOG.filter(
+  (item) => item.family === "coarse" || item.family === "fine",
+);
 
 export function WorkshopLookup({ mode, favorite = false }: { mode: Mode; favorite?: boolean }) {
   return <Lookup key={mode} mode={mode} favorite={favorite} />;
@@ -24,23 +26,20 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
       maximumFractionDigits: 3,
     });
   const [search, setSearch] = useSearchParams();
-  const keyway = mode === "keyways";
-  const diameterKey = keyway ? "keyD" : "fitD";
-  const diameter = search.get(diameterKey) ?? (keyway ? "20" : "25");
-  function update(key: string, value: string) {
-    const next = new URLSearchParams(search);
+  const diameter = search.get("keyD") ?? "20";
+  function update(fields: Record<string, string>) {
+    const next = new URLSearchParams(window.location.search);
     next.set("mode", mode);
     if (favorite) next.set("view", "favorites");
-    next.set(key, value);
+    Object.entries(fields).forEach(([key, value]) => next.set(key, value));
     setSearch(next, { replace: true, preventScrollReset: true });
   }
-
   const size = search.get("thread") ?? "8";
-  const fit = search.get("fit") ?? fits[0];
-  const choices = mode === "threads" ? threads.map(([d]) => "M" + d) : fits;
-  const label = keyway
-    ? t("Asdiameter", "Shaft diameter")
-    : t("Nominale diameter", "Nominal diameter");
+  const tapRef = search.get("tapRef");
+  const tap = metricTaps.find((item) =>
+    tapRef ? item.name === tapRef : item.family === "coarse" && String(item.od) === size,
+  );
+  const isFormTap = search.get("tapMethod") === "form";
   let drawing: ReactNode;
   let rows: [string, string][] = [];
   let error = "";
@@ -50,47 +49,66 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
     action = "";
 
   if (mode === "threads") {
-    const row = threads.find(([d]) => String(d) === size);
-    if (row) {
-      const [, pitch, drill, clearance] = row;
-      rows = [
-        [t("Tapboor Ø", "Tap drill Ø"), fmt(drill)],
-        [t("Doorgang Ø · middel", "Clearance Ø · medium"), fmt(clearance)],
-        [t("Spoed", "Pitch"), fmt(pitch)],
-      ];
-      drawing = (
-        <WorkshopDrawing
-          mode="threads"
-          size={"M" + size}
-          drill={drill}
-          clearance={clearance}
-          pitch={pitch}
-        />
+    const coarse = tap?.family === "coarse" ? threads.find(([d]) => d === tap.od) : null;
+    if (isFormTap) {
+      error = t(
+        "Gebruik de voorboormaat van jouw vormtappenfabrikant. De snijtapmaat geldt hier niet.",
+        "Use the pre-drill size from your form tap maker. Cutting tap sizes do not apply.",
       );
-      href = "/calculators/threads?thread=" + size;
-      action = t("Ingrijplengte en verzinking", "Engagement and countersink");
+    } else if (tap?.drill) {
+      rows = [
+        [t("Tapboor Ø", "Tap drill Ø"), fmt(tap.drill)],
+        ...(coarse
+          ? [[t("Doorgang Ø · middel", "Clearance Ø · medium"), fmt(coarse[3])] as [string, string]]
+          : []),
+        [t("Spoed", "Pitch"), fmt(tap.pitch)],
+      ];
+      if (coarse) {
+        drawing = (
+          <WorkshopDrawing
+            mode="threads"
+            size={"M" + tap.od}
+            drill={tap.drill}
+            clearance={coarse[3]}
+            pitch={tap.pitch}
+          />
+        );
+        href = "/calculators/threads?thread=" + tap.od;
+        action = t("Ingrijplengte en verzinking", "Engagement and countersink");
+      } else {
+        href =
+          "/calculators/thread-id?" +
+          new URLSearchParams({
+            od: String(tap.od),
+            pitch: String(tap.pitch),
+            unit: "mm",
+            shape: "straight",
+          });
+        action = t("Open draadgegevens", "Open thread reference");
+      }
       note = t(
-        "Alleen voor snijtappen met grove metrische draad. Gebruik voor vormtappen de tabel van de fabrikant.",
-        "Metric coarse cutting taps only. For forming taps, use the manufacturer's chart.",
+        "Voor een metrische snijtap, niet voor een vormtap.",
+        "For a metric cutting tap, not a form tap.",
       );
     } else error = t("Kies een draadmaat.", "Select a thread size.");
-  } else if (keyway) {
+  } else {
     const parsed = parseWholeMm(diameter);
     const d = parsed.status === "ok" ? parsed.mm : NaN;
     const key = lookupKeyway(d);
     if (key) {
       const { b, h, t1, t2 } = key;
       rows = [
+        [t("Groefbreedte b", "Keyway width b"), fmt(b)],
+        [t("Asgroefdiepte t₁", "Shaft keyway depth t₁"), fmt(t1)],
+        [t("Naafgroefdiepte t₂", "Hub keyway depth t₂"), fmt(t2)],
         [t("Spie b × h", "Key b × h"), b + " × " + h],
-        [t("Asdiepte t₁", "Shaft depth t₁"), fmt(t1)],
-        [t("Naafdiepte t₂", "Hub depth t₂"), fmt(t2)],
       ];
       drawing = <WorkshopDrawing mode="keyways" d={d} b={b} h={h} t1={t1} t2={t2} />;
       href = "/tools/keyways?d=" + d;
       action = t("Spiebaan en toleranties", "Keyway and tolerances");
       note = t(
-        "Nominale maten voor een massieve as. Controleer toleranties en sterkte apart.",
-        "Nominal dimensions for a solid shaft. Check tolerances and strength separately.",
+        `DIN 6885-1 · as-Ø >${key.over} t/m ${key.to} mm. Nominale maten; controleer groeftoleranties op de tekening.`,
+        `DIN 6885-1 · shaft Ø >${key.over} up to ${key.to} mm. Nominal sizes; check drawing for keyway tolerances.`,
       );
     } else {
       diameterError = true;
@@ -99,35 +117,6 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
         "Enter a whole number from 7 to 110 mm.",
       );
     }
-  } else {
-    // Limit the nominal size to micrometre resolution so limits display without rounding.
-    const d = /^\d+(?:[.,]\d{1,3})?$/.test(diameter.trim())
-      ? Number(diameter.replace(",", "."))
-      : NaN;
-    diameterError = !(d > 3 && d <= 50);
-    const result = !diameterError && fits.includes(fit) ? computeFit(d, fit) : null;
-    if (result) {
-      const hole = absoluteLimits(d, result.ES, result.EI);
-      const shaft = absoluteLimits(d, result.es, result.ei);
-      const range = ({ min, max }: typeof hole) => fmt(min, 3) + " – " + fmt(max, 3);
-      rows = [
-        [t("Boring", "Bore") + " H7", range(hole)],
-        [t("As", "Shaft") + " " + result.fit.shaft, range(shaft)],
-      ];
-      drawing = <WorkshopDrawing mode="fits" d={d} fit={fit} hole={hole} shaft={shaft} />;
-      href = "/tools/fit-tolerances?" + new URLSearchParams({ d: String(d), fit });
-      action = t("Speling en afwijkingen", "Clearance and deviations");
-      note = t(
-        "ISO 286 · Onder- en bovengrens. Geen goed- of afkeur van een meting.",
-        "ISO 286 · Lower and upper limits only. No inspection verdict.",
-      );
-    } else
-      error = diameterError
-        ? t(
-            "Vul meer dan 3 t/m 50 mm in, met maximaal 3 decimalen.",
-            "Enter more than 3 and up to 50 mm, with at most 3 decimal places.",
-          )
-        : t("Kies een passing.", "Select a fit.");
   }
 
   return (
@@ -135,55 +124,74 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
       <div className="workshop-lookup__panel">
         {mode !== "threads" && (
           <div className="workshop-lookup__field">
-            <label htmlFor="workshop-diameter">{label} (mm)</label>
+            <label htmlFor="workshop-diameter">{t("Asdiameter", "Shaft diameter")} (mm)</label>
             <NumInput
               id="workshop-diameter"
               value={diameter}
               aria-invalid={diameterError}
               aria-describedby={diameterError ? "workshop-result" : undefined}
-              onChange={(v) => update(diameterKey, v)}
+              onChange={(keyD) => update({ keyD })}
             />
           </div>
         )}
-        {mode === "threads" ? (
-          <div className="workshop-lookup__field">
-            <label htmlFor="workshop-thread">{t("Draadmaat", "Thread size")}</label>
-            <select
-              id="workshop-thread"
-              value={choices.includes("M" + size) ? size : ""}
-              onChange={(event) => update("thread", event.target.value)}
-            >
-              {!choices.includes("M" + size) && (
-                <option value="" disabled>
-                  {t("Kies een maat", "Choose a size")}
-                </option>
-              )}
-              {choices.map((choice) => (
-                <option key={choice} value={choice.slice(1)}>
-                  {choice}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : (
-          !keyway && (
+        {mode === "threads" && (
+          <>
             <div
-              className="workshop-lookup__choices workshop-lookup__fits"
+              className="workshop-lookup__choices workshop-lookup__fits workshop-spindle-source"
               role="group"
-              aria-label={t("Passing", "Fit")}
+              aria-label={t("Soort tap", "Tap type")}
             >
-              {choices.map((choice) => (
-                <button
-                  key={choice}
-                  type="button"
-                  aria-pressed={choice === fit}
-                  onClick={() => update("fit", choice)}
-                >
-                  {choice}
-                </button>
-              ))}
+              <button
+                type="button"
+                aria-pressed={!isFormTap}
+                onClick={() => update({ tapMethod: "cut" })}
+              >
+                {t("Snijtap", "Cutting tap")}
+              </button>
+              <button
+                type="button"
+                aria-pressed={isFormTap}
+                onClick={() => update({ tapMethod: "form" })}
+              >
+                {t("Vormtap", "Form tap")}
+              </button>
             </div>
-          )
+            <div className="workshop-lookup__field">
+              <label htmlFor="workshop-thread">{t("Draadmaat", "Thread size")}</label>
+              <select
+                id="workshop-thread"
+                value={tap ? (tap.family === "coarse" ? String(tap.od) : tap.name) : ""}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  update(/^\d+$/.test(value) ? { thread: value, tapRef: "" } : { tapRef: value });
+                }}
+              >
+                {!tap && (
+                  <option value="" disabled>
+                    {t("Kies een maat", "Choose a size")}
+                  </option>
+                )}
+                <optgroup label={t("Metrisch grof", "Metric coarse")}>
+                  {metricTaps
+                    .filter((item) => item.family === "coarse")
+                    .map((item) => (
+                      <option key={item.name} value={item.od}>
+                        {item.name}
+                      </option>
+                    ))}
+                </optgroup>
+                <optgroup label={t("Metrisch fijn", "Metric fine")}>
+                  {metricTaps
+                    .filter((item) => item.family === "fine")
+                    .map((item) => (
+                      <option key={item.name} value={item.name}>
+                        {item.name}
+                      </option>
+                    ))}
+                </optgroup>
+              </select>
+            </div>
+          </>
         )}
         <div role="status" id="workshop-result" aria-atomic="true">
           {error ? (
@@ -201,6 +209,15 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
             </dl>
           )}
         </div>
+        {mode === "threads" && (
+          <a
+            href="https://voelkel.com/en/product-info/instructions-for-use/tap-drill-size-chart"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t("VÖLKEL: tapboortabel en uitleg", "VÖLKEL: tap drill chart and guidance")}
+          </a>
+        )}
         {href && (
           <>
             <p>{note}</p>

@@ -94,6 +94,7 @@ export const WORKSHOP_CUTTING_DATA: Record<MachiningOperation, ToolPreset> = {
         min: 375,
         start: 405,
         max: 450,
+        feed: 0.14,
       },
       {
         code: "K2.2.C.UT",
@@ -101,6 +102,7 @@ export const WORKSHOP_CUTTING_DATA: Record<MachiningOperation, ToolPreset> = {
         min: 220,
         start: 245,
         max: 280,
+        feed: 0.14,
       },
     ],
   },

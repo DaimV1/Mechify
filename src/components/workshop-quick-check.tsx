@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useLocale } from "@/lib/i18n/locale-context";
-import { THREAD_CATALOG } from "@/lib/calculators/thread-id";
+import { identifyThread, THREAD_CATALOG } from "@/lib/calculators/thread-id";
 import { taper } from "@/lib/calculators/machining";
 import {
   absoluteLimits,
@@ -67,6 +67,9 @@ export function WorkshopTaper() {
             <>
               <strong>{number(cone.half)}°</strong>
               <p>{t("Halve hoek ten opzichte van de as", "Half-angle to the axis")}</p>
+              <p>
+                {t("Tophoek (inbegrepen)", "Included angle")}: {number(cone.full)}°
+              </p>
             </>
           ) : (
             <p>
@@ -81,8 +84,8 @@ export function WorkshopTaper() {
         </div>
         <p>
           {t(
-            "Totale tophoek is tweemaal de getoonde hoek.",
-            "The included angle is twice the displayed angle.",
+            "Controleer vanaf welke richting de schaal van je machine meet.",
+            "Check how your machine’s angle scale is referenced.",
           )}
         </p>
         <Link to={target}>
@@ -231,6 +234,23 @@ export function WorkshopFitLookup({ favorite }: { favorite: boolean }) {
             </p>
           )}
         </div>
+        {limits && nominal !== null && (
+          <Link
+            className="workshop-card-handoff"
+            to={
+              "/workshop?" +
+              new URLSearchParams({
+                mode: "measure",
+                view: "all",
+                measureNominal: String(nominal),
+                measureClass: grade,
+              })
+            }
+          >
+            {t("Controleer een gemeten maat", "Check a measured size")}{" "}
+            <span aria-hidden="true">→</span>
+          </Link>
+        )}
         <Link to={href}>
           {t("Open de passingentool", "Open the fits tool")} <span aria-hidden="true">→</span>
         </Link>
@@ -242,10 +262,17 @@ export function WorkshopFitLookup({ favorite }: { favorite: boolean }) {
 export function WorkshopMeasureCheck() {
   const { locale } = useLocale();
   const t = (nl: string, en: string) => (locale === "nl" ? nl : en);
+  const [params] = useSearchParams();
   const [editing, setEditing] = useState(false);
-  const [manualNominal, setManualNominal] = useState<string | null>(null);
+  const [manualNominal, setManualNominal] = useState<string | null>(() => {
+    const input = decimal(params.get("measureNominal") ?? undefined);
+    return input !== null && bandIndex(input) >= 0 ? String(input) : null;
+  });
   const [measured, setMeasured] = useState("");
-  const [grade, setGrade] = useState("");
+  const [grade, setGrade] = useState(() => {
+    const input = params.get("measureClass") ?? "";
+    return HOLE_FIELDS.includes(input) || SHAFT_FIELDS.includes(input) ? input : "";
+  });
   const measuredNumber = decimal(measured);
   const validMeasured = measuredNumber !== null && measuredNumber > 0;
   const ready = validMeasured && Boolean(grade);
@@ -265,11 +292,19 @@ export function WorkshopMeasureCheck() {
       maximumFractionDigits: 6,
       useGrouping: false,
     });
-  const result =
+  const missed =
     limits && validMeasured
       ? nm(measuredNumber) < nm(limits.min)
-        ? t("Onder de ondergrens", "Below the lower limit")
+        ? nm(measuredNumber) - nm(limits.min)
         : nm(measuredNumber) > nm(limits.max)
+          ? nm(measuredNumber) - nm(limits.max)
+          : 0
+      : 0;
+  const result =
+    limits && validMeasured
+      ? missed < 0
+        ? t("Onder de ondergrens", "Below the lower limit")
+        : missed > 0
           ? t("Boven de bovengrens", "Above the upper limit")
           : t("Binnen grensmaten", "Within limits")
       : null;
@@ -330,7 +365,7 @@ export function WorkshopMeasureCheck() {
             </select>
           </div>
         </div>
-        {ready && (
+        {(ready || (manualNominal !== null && Boolean(grade))) && (
           <div className="workshop-nominal">
             <div className="workshop-nominal-actions">
               <p>
@@ -397,6 +432,18 @@ export function WorkshopMeasureCheck() {
         )}
         <div role="status" aria-atomic="true" className="workshop-check-result">
           {result ? <strong>{result}</strong> : <p>{hint}</p>}
+          {missed !== 0 && (
+            <p>
+              {(Math.abs(missed) / 1000).toLocaleString(locale, {
+                maximumFractionDigits: 3,
+                useGrouping: false,
+              })}{" "}
+              µm{" "}
+              {missed < 0
+                ? t("onder de ondergrens", "below the lower limit")
+                : t("boven de bovengrens", "above the upper limit")}
+            </p>
+          )}
           {result && assumed && (
             <p>
               {t("Op basis van aangenomen Ø", "Based on assumed Ø")}
@@ -430,8 +477,19 @@ export function WorkshopThreadSize({ favorite }: { favorite: boolean }) {
   const { locale } = useLocale();
   const t = (nl: string, en: string) => (locale === "nl" ? nl : en);
   const [params, setParams] = useSearchParams();
+  const [unknown, setUnknown] = useState(false);
+  const [outside, setOutside] = useState("");
+  const [pitch, setPitch] = useState("");
+  const [unit, setUnit] = useState("mm");
+  const [shape, setShape] = useState("unknown");
   const row = THREAD_CATALOG.find(({ name }) => name === params.get("size"));
   const format = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 3 });
+  const od = decimal(outside);
+  const measuredPitch = decimal(pitch);
+  const matches =
+    unknown && od !== null && measuredPitch !== null
+      ? identifyThread(od, measuredPitch, unit, shape)
+      : null;
   const href = row
     ? "/calculators/thread-id?" +
       new URLSearchParams({
@@ -441,36 +499,143 @@ export function WorkshopThreadSize({ favorite }: { favorite: boolean }) {
         shape: row.shape,
       })
     : "/calculators/thread-id";
+  const detailedHref =
+    unknown && od !== null && measuredPitch !== null
+      ? "/calculators/thread-id?" +
+        new URLSearchParams({ od: String(od), pitch: String(measuredPitch), unit, shape })
+      : href;
 
   return (
     <div className="workshop-lookup workshop-lookup--compact">
       <div className="workshop-lookup__panel">
-        <div className="workshop-lookup__field">
-          <label htmlFor="workshop-thread-reference">
-            {t("Bekende draadmaat", "Known thread size")}
-          </label>
-          <select
-            id="workshop-thread-reference"
-            value={row?.name ?? ""}
-            onChange={(event) => {
-              const next = new URLSearchParams(params);
-              if (event.target.value) next.set("size", event.target.value);
-              else next.delete("size");
-              next.set("mode", "thread-id");
-              if (favorite) next.set("view", "favorites");
-              setParams(next, { replace: true, preventScrollReset: true });
-            }}
-          >
-            <option value="">{t("Kies een maat", "Choose a size")}</option>
-            {THREAD_CATALOG.map((item) => (
-              <option key={item.name} value={item.name}>
-                {item.name}
-              </option>
-            ))}
-          </select>
+        <div
+          className="workshop-lookup__choices workshop-lookup__fits workshop-spindle-source"
+          role="group"
+          aria-label={t("Draad opzoeken of meten", "Look up or measure thread")}
+        >
+          <button type="button" aria-pressed={!unknown} onClick={() => setUnknown(false)}>
+            {t("Bekende maat", "Known size")}
+          </button>
+          <button type="button" aria-pressed={unknown} onClick={() => setUnknown(true)}>
+            {t("Buitendraad meten", "Measure external thread")}
+          </button>
         </div>
+        {unknown ? (
+          <div className="workshop-check-inputs workshop-thread-measure">
+            <div className="workshop-lookup__field">
+              <label htmlFor="workshop-thread-outside">
+                {t("Buiten-Ø (mm)", "Outside Ø (mm)")}
+              </label>
+              <NumInput
+                id="workshop-thread-outside"
+                value={outside}
+                onChange={setOutside}
+                aria-invalid={Boolean(outside.trim()) && (od === null || od <= 0)}
+              />
+            </div>
+            <div className="workshop-lookup__field">
+              <label htmlFor="workshop-thread-unit">{t("Eenheid spoed", "Pitch unit")}</label>
+              <select
+                id="workshop-thread-unit"
+                value={unit}
+                onChange={(event) => {
+                  setUnit(event.target.value);
+                  setPitch("");
+                }}
+              >
+                <option value="mm">mm</option>
+                <option value="tpi">TPI</option>
+              </select>
+            </div>
+            <div className="workshop-lookup__field">
+              <label htmlFor="workshop-thread-pitch">
+                {unit === "mm"
+                  ? t("Spoed (mm)", "Pitch (mm)")
+                  : t("Gangen per inch (TPI)", "Threads per inch (TPI)")}
+              </label>
+              <NumInput
+                id="workshop-thread-pitch"
+                value={pitch}
+                onChange={setPitch}
+                aria-invalid={
+                  Boolean(pitch.trim()) && (measuredPitch === null || measuredPitch <= 0)
+                }
+              />
+            </div>
+            <div className="workshop-lookup__field">
+              <label htmlFor="workshop-thread-shape">{t("Draadvorm", "Thread shape")}</label>
+              <select
+                id="workshop-thread-shape"
+                value={shape}
+                onChange={(event) => setShape(event.target.value)}
+              >
+                <option value="unknown">{t("Onbekend", "Unknown")}</option>
+                <option value="straight">{t("Cilindrisch", "Parallel")}</option>
+                <option value="taper">{t("Conisch", "Tapered")}</option>
+              </select>
+            </div>
+          </div>
+        ) : (
+          <div className="workshop-lookup__field">
+            <label htmlFor="workshop-thread-reference">
+              {t("Bekende draadmaat", "Known thread size")}
+            </label>
+            <select
+              id="workshop-thread-reference"
+              value={row?.name ?? ""}
+              onChange={(event) => {
+                const next = new URLSearchParams(params);
+                if (event.target.value) next.set("size", event.target.value);
+                else next.delete("size");
+                next.set("mode", "thread-id");
+                if (favorite) next.set("view", "favorites");
+                setParams(next, { replace: true, preventScrollReset: true });
+              }}
+            >
+              <option value="">{t("Kies een maat", "Choose a size")}</option>
+              {THREAD_CATALOG.map((item) => (
+                <option key={item.name} value={item.name}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div role="status" aria-atomic="true" className="workshop-check-result">
-          {row ? (
+          {unknown ? (
+            matches ? (
+              matches.length > 0 ? (
+                <>
+                  <strong>{t("Mogelijke matches", "Possible matches")}</strong>
+                  <ul className="workshop-thread-matches">
+                    {matches.map((candidate) => (
+                      <li key={candidate.name}>
+                        {candidate.name} ·{" "}
+                        {candidate.shape === "straight"
+                          ? t("cilindrisch", "parallel")
+                          : t("conisch", "tapered")}
+                      </li>
+                    ))}
+                  </ul>
+                  <p>
+                    {t(
+                      "Indicatie, geen bevestiging. Controleer het profiel en de specificatie.",
+                      "Indicative only. Check the profile and specification.",
+                    )}
+                  </p>
+                </>
+              ) : (
+                <p>
+                  {t(
+                    "Geen match in de tabel. Controleer meting, eenheid en vorm.",
+                    "No table match. Check the measurement, unit and shape.",
+                  )}
+                </p>
+              )
+            ) : (
+              <p>{t("Vul buiten-Ø en spoed in.", "Enter outside diameter and pitch.")}</p>
+            )
+          ) : row ? (
             <>
               <strong>{row.tpi ? row.tpi + " TPI" : format(row.pitch) + " mm"}</strong>
               <p>
@@ -494,7 +659,16 @@ export function WorkshopThreadSize({ favorite }: { favorite: boolean }) {
             </p>
           )}
         </div>
-        <Link to={href}>
+        {unknown && (
+          <a
+            href="https://cambridge.swagelok.com/downloads/webcatalogs/EN/ms-13-77.pdf#page=7"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t("Meetmethode (Swagelok)", "Measurement method (Swagelok)")}
+          </a>
+        )}
+        <Link to={detailedHref}>
           {t("Herken onbekende draad", "Identify an unknown thread")}{" "}
           <span aria-hidden="true">→</span>
         </Link>

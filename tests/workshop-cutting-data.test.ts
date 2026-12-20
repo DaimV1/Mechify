@@ -18,7 +18,8 @@ test("drill manufacturer feed uses the selected material and exact published dia
   assert.equal(workshopCatalogFeed(null, 10), null);
 });
 
-test("milling feed stays a per-tooth reference, with none for unsupported rows", () => {
+test("milling and turning use their own manufacturer feed bases", () => {
   assert.equal(workshopCatalogFeed(WORKSHOP_CUTTING_DATA.mill.materials[0], 40), 0.08);
-  assert.equal(workshopCatalogFeed(WORKSHOP_CUTTING_DATA.turn.materials[0], 40), null);
+  assert.equal(workshopCatalogFeed(WORKSHOP_CUTTING_DATA.turn.materials[0], 40), 0.14);
+  assert.equal(workshopCatalogFeed(null, 40), null);
 });

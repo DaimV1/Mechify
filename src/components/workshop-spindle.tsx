@@ -33,7 +33,7 @@ export function WorkshopSpindle({ operation }: { operation: MachiningOperation }
   const [feedInput, setFeedInput] = useState("");
   const [teethInput, setTeethInput] = useState("");
   const [useCatalogFeed, setUseCatalogFeed] = useState(false);
-  const canSetMachine = operation !== "turn";
+  const canSetMachine = true;
   const mill = operation === "mill";
   const feedUnit = mill ? t("mm/tand", "mm/tooth") : t("mm/omw", "mm/rev");
   const preset = WORKSHOP_CUTTING_DATA[operation];
@@ -197,8 +197,12 @@ export function WorkshopSpindle({ operation }: { operation: MachiningOperation }
               {feedResult?.rate != null && (
                 <>
                   <p>
-                    {mill ? t("Tafelvoeding", "Table feed") : t("Boorvoeding", "Drilling feed")}:{" "}
-                    <b>{format(feedResult.rate)} mm/min</b>
+                    {mill
+                      ? t("Tafelvoeding", "Table feed")
+                      : operation === "drill"
+                        ? t("Boorvoeding", "Drilling feed")
+                        : t("Draaivoeding", "Turning feed")}
+                    : <b>{format(feedResult.rate)} mm/min</b>
                   </p>
                   <p>
                     {format(step!)} {feedUnit} ·{" "}
@@ -315,8 +319,8 @@ export function WorkshopSpindle({ operation }: { operation: MachiningOperation }
           <p>
             {operation === "turn"
               ? t(
-                  "Controleer het maximum van machine, klauwplaat en opspanning.",
-                  "Check the machine, chuck and workholding speed limits.",
+                  "Bij constant vc neemt rpm toe bij kleinere Ø. Begrens het toerental volgens machine, klauwplaat en opspanning.",
+                  "With constant surface speed, rpm increases at smaller diameters. Limit spindle speed for the machine, chuck and workholding.",
                 )
               : t(
                   "Controleer de toerentallimiet van machine, houder en gereedschap.",

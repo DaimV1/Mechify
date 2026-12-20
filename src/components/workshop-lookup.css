@@ -80,7 +80,7 @@
 .workshop-lookup dl > div:first-child dd {
   color: var(--cyan);
 }
-.workshop-lookup dl > div:first-child:nth-last-child(3) dd {
+.workshop-lookup dl > div:first-child:nth-last-child(n + 3) dd {
   font-size: clamp(26px, 7.5cqw, 40px);
 }
 .workshop-lookup small {
@@ -190,4 +190,17 @@
 }
 .workshop-spindle-warning {
   color: #ffc189;
+}
+
+.workshop-lookup__panel a.workshop-card-handoff {
+  display: flex;
+  width: fit-content;
+}
+.workshop-thread-measure {
+  margin-top: 12px;
+}
+.workshop-thread-matches {
+  margin-block: 6px;
+  padding-inline-start: 1.15em;
+  list-style: disc;
 }
