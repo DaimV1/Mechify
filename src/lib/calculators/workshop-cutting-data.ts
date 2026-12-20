@@ -1,11 +1,21 @@
 export type MachiningOperation = "drill" | "mill" | "turn";
 
+const drillFeedBands = [
+  [10, 11.99],
+  [12, 13.99],
+  [14, 15.99],
+  [16, 20.99],
+  [21, 25.99],
+  [26, 33],
+] as const;
+
 type MaterialRow = {
   code: string;
   names: readonly [string, string];
   min: number;
   start: number;
   max: number;
+  feed?: number | readonly [number, number, number, number, number, number];
 };
 
 type ToolPreset = {
@@ -32,6 +42,7 @@ export const WORKSHOP_CUTTING_DATA: Record<MachiningOperation, ToolPreset> = {
         min: 80,
         start: 120,
         max: 160,
+        feed: [0.18, 0.2, 0.25, 0.32, 0.34, 0.34],
       },
       {
         code: "P2.1.Z.AN",
@@ -39,6 +50,7 @@ export const WORKSHOP_CUTTING_DATA: Record<MachiningOperation, ToolPreset> = {
         min: 80,
         start: 110,
         max: 140,
+        feed: [0.18, 0.2, 0.25, 0.32, 0.36, 0.4],
       },
     ],
   },
@@ -56,6 +68,7 @@ export const WORKSHOP_CUTTING_DATA: Record<MachiningOperation, ToolPreset> = {
         min: 350,
         start: 355,
         max: 360,
+        feed: 0.08,
       },
       {
         code: "M1.0.Z.AQ",
@@ -63,6 +76,7 @@ export const WORKSHOP_CUTTING_DATA: Record<MachiningOperation, ToolPreset> = {
         min: 315,
         start: 320,
         max: 325,
+        feed: 0.08,
       },
     ],
   },
@@ -91,3 +105,12 @@ export const WORKSHOP_CUTTING_DATA: Record<MachiningOperation, ToolPreset> = {
     ],
   },
 };
+
+// The source table lists recommended fn by drill diameter, and fz by mill insert and material.
+// Gaps in the published diameter bands deliberately produce no feed suggestion.
+export function workshopCatalogFeed(row: MaterialRow | null, diameter: number | null) {
+  if (!row?.feed || diameter === null) return null;
+  if (typeof row.feed === "number") return row.feed;
+  const band = drillFeedBands.findIndex(([min, max]) => diameter >= min && diameter <= max);
+  return row.feed[band] ?? null;
+}

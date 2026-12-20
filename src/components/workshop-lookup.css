@@ -174,3 +174,20 @@
   overflow-wrap: anywhere;
   font: 600 14px/1.25 var(--font-body, system-ui);
 }
+
+.workshop-spindle-settings {
+  margin-bottom: 8px;
+  min-width: 0;
+}
+.workshop-spindle-settings summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 10px;
+}
+.workshop-spindle-feed-button {
+  justify-self: start;
+  text-align: left;
+}
+.workshop-spindle-warning {
+  color: #ffc189;
+}

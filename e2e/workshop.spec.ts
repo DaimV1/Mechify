@@ -188,7 +188,10 @@ test("inline spindle and measurement cards replace stale results on invalid inpu
   await card.getByLabel("Snijsnelheid (m/min)").fill("100");
   await expect(card.getByRole("status")).toContainText("3183,1 rpm");
   const full = card.getByRole("link");
-  await expect(full).toHaveAttribute("href", "/calculators/machining?op=drill&d=10&vc=100");
+  await expect(full).toHaveAttribute(
+    "href",
+    "/calculators/machining?op=drill&d=10&vc=100&feed=none",
+  );
   await card.getByLabel("Boor-Ø (mm)", { exact: true }).fill("0");
   await expect(card.getByRole("status")).not.toContainText("rpm");
   await page.getByRole("button", { name: /Maat controleren Valt/ }).click();
@@ -275,10 +278,59 @@ for (const [mode, label, speed, op] of [
     await expect(card.getByRole("status")).toContainText(`vc ${speed} m/min`);
     await expect(card.getByRole("link", { name: /Open spindle speed and feed/ })).toHaveAttribute(
       "href",
-      `/en/calculators/machining?op=${op}&d=50&vc=${speed}`,
+      `/en/calculators/machining?op=${op}&d=50&vc=${speed}${op === "mill" ? "&feed=none" : ""}`,
     );
   });
 }
+
+test("drilling calculates the real cutting speed and machine feed from the selected speed step", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto("/workshop?mode=rpm-drill", { waitUntil: "networkidle" });
+  const card = page.locator(".workshop-lookup");
+  const status = card.getByRole("status");
+  await card.getByLabel("Boor-Ø (mm)").fill("20");
+  await card.getByRole("button", { name: "Fabrikantwaarde", exact: true }).click();
+  await card.getByLabel("Werkstukmateriaal").selectOption("P2.1.Z.AN");
+  await expect(status).toContainText("1750,7 rpm");
+  await expect(status).not.toContainText("mm/min");
+  await card.getByText("Machine-instelling en voeding (optioneel)", { exact: true }).click();
+  await card.getByLabel("Ingesteld toerental (rpm)").fill("1600");
+  await card.getByRole("button", { name: /Gebruik fabrikantwaarde: 0,32/ }).click();
+  await expect(status).toContainText("1600 rpm");
+  await expect(status).toContainText("100,53 m/min");
+  await expect(status).toContainText("512 mm/min");
+  await card.getByLabel("Ingesteld toerental (rpm)").fill("1000");
+  await expect(status).toContainText("320 mm/min");
+  await expect(status).toContainText("buiten het getoonde tabelbereik");
+  await card.getByLabel("Ingesteld toerental (rpm)").fill("0");
+  await expect(status).not.toContainText("mm/min");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test("milling computes table feed using effective teeth, feed per tooth and actual spindle speed", async ({
+  page,
+}) => {
+  await page.goto("/en/workshop?mode=rpm-mill", { waitUntil: "networkidle" });
+  const card = page.locator(".workshop-lookup");
+  const status = card.getByRole("status");
+  await card.getByLabel("Effective cutting Ø (mm)").fill("10");
+  await card.getByLabel("Cutting speed (m/min)").fill("100");
+  await card.getByText("Machine setting and feed (optional)", { exact: true }).click();
+  await card.getByLabel("Set spindle speed (rpm)").fill("3000");
+  await card.getByLabel("Feed per tooth (mm/tooth)").fill("0.05");
+  await expect(status).not.toContainText("mm/min");
+  await card.getByLabel("Effective teeth (z)").fill("4");
+  await expect(status).toContainText("600 mm/min");
+  await expect(status).toContainText("94.248 m/min");
+  await expect(card.getByRole("link", { name: /Open spindle speed and feed/ })).toHaveAttribute(
+    "href",
+    "/en/calculators/machining?op=mill&d=10&speed=rpm&rpm=3000&feed=step&fz=0.05&z=4",
+  );
+  await card.getByLabel("Effective teeth (z)").fill("4.5");
+  await expect(status).not.toContainText("mm/min");
+});
 
 test("measurement checks immediately and still supports a drawing-size override", async ({
   page,

@@ -4,6 +4,7 @@ import { useLocale } from "@/lib/i18n/locale-context";
 import { machining } from "@/lib/calculators/machining";
 import {
   WORKSHOP_CUTTING_DATA,
+  workshopCatalogFeed,
   type MachiningOperation,
 } from "@/lib/calculators/workshop-cutting-data";
 import { NumInput } from "./calculators/calc-ui";
@@ -28,6 +29,13 @@ export function WorkshopSpindle({ operation }: { operation: MachiningOperation }
   const [mode, setMode] = useState<"manual" | "catalog">("manual");
   const [manualVc, setManualVc] = useState("");
   const [material, setMaterial] = useState("");
+  const [rpmInput, setRpmInput] = useState("");
+  const [feedInput, setFeedInput] = useState("");
+  const [teethInput, setTeethInput] = useState("");
+  const [useCatalogFeed, setUseCatalogFeed] = useState(false);
+  const canSetMachine = operation !== "turn";
+  const mill = operation === "mill";
+  const feedUnit = mill ? t("mm/tand", "mm/tooth") : t("mm/omw", "mm/rev");
   const preset = WORKSHOP_CUTTING_DATA[operation];
   const row = mode === "catalog" ? preset.materials.find((entry) => entry.code === material) : null;
   const d = positiveDecimal(diameter);
@@ -39,12 +47,44 @@ export function WorkshopSpindle({ operation }: { operation: MachiningOperation }
   const result = d !== null && vc !== null ? machining(d, vc, false, null, false) : null;
   const format = (n: number) =>
     n.toLocaleString(locale, { maximumSignificantDigits: 5, useGrouping: false });
+  const rpmOverride = canSetMachine ? positiveDecimal(rpmInput) : null;
+  const invalidRpm = canSetMachine && Boolean(rpmInput.trim()) && rpmOverride === null;
+  const actual =
+    result && d !== null && rpmOverride !== null
+      ? machining(d, rpmOverride, true, null, false)
+      : null;
+  const catalogStep = canSetMachine && supported ? workshopCatalogFeed(row ?? null, d) : null;
+  const step = canSetMachine
+    ? useCatalogFeed && catalogStep !== null
+      ? catalogStep
+      : positiveDecimal(feedInput)
+    : null;
+  const teethValue = positiveDecimal(teethInput);
+  const teeth = mill
+    ? teethValue !== null && Number.isInteger(teethValue) && teethValue <= 1000
+      ? teethValue
+      : null
+    : 1;
+  const usedRpm = invalidRpm ? null : (actual?.rpm ?? result?.rpm ?? null);
+  const feedResult =
+    d !== null && usedRpm !== null && step !== null && teeth !== null
+      ? machining(d, usedRpm, true, step, false, teeth)
+      : null;
+  const outsideCatalog = actual && row && (actual.vc < row.min || actual.vc > row.max);
   const href =
     "/calculators/machining?" +
     new URLSearchParams({
       op: operation,
       ...(d !== null ? { d: String(d) } : {}),
-      ...(result ? { vc: String(vc) } : {}),
+      ...(actual ? { speed: "rpm", rpm: String(actual.rpm) } : result ? { vc: String(vc) } : {}),
+      ...(canSetMachine
+        ? feedResult && step !== null
+          ? {
+              feed: "step",
+              ...(mill ? { fz: String(step), z: String(teeth) } : { fn: String(step) }),
+            }
+          : { feed: "none" }
+        : {}),
     });
   const message =
     diameter && d === null
@@ -83,7 +123,10 @@ export function WorkshopSpindle({ operation }: { operation: MachiningOperation }
             <button
               type="button"
               aria-pressed={mode === "manual"}
-              onClick={() => setMode("manual")}
+              onClick={() => {
+                setMode("manual");
+                setUseCatalogFeed(false);
+              }}
             >
               {t("Handmatig", "Manual")}
             </button>
@@ -145,6 +188,34 @@ export function WorkshopSpindle({ operation }: { operation: MachiningOperation }
                   : t("Berekend toerental", "Calculated spindle speed")}{" "}
                 · vc {format(result.vc)} m/min
               </p>
+              {actual && (
+                <p>
+                  {t("Machine-instelling", "Machine setting")}: <b>{format(actual.rpm)} rpm</b> ·{" "}
+                  {t("werkelijke vc", "actual vc")} {format(actual.vc)} m/min
+                </p>
+              )}
+              {feedResult?.rate != null && (
+                <>
+                  <p>
+                    {mill ? t("Tafelvoeding", "Table feed") : t("Boorvoeding", "Drilling feed")}:{" "}
+                    <b>{format(feedResult.rate)} mm/min</b>
+                  </p>
+                  <p>
+                    {format(step!)} {feedUnit} ·{" "}
+                    {actual
+                      ? t("op ingesteld toerental", "at set speed")
+                      : t("op berekend toerental", "at calculated speed")}
+                  </p>
+                </>
+              )}
+              {outsideCatalog && (
+                <p className="workshop-spindle-warning">
+                  {t(
+                    "De werkelijke snijsnelheid valt buiten het getoonde tabelbereik.",
+                    "Actual cutting speed is outside the displayed catalog range.",
+                  )}
+                </p>
+              )}
               {row && (
                 <p>
                   {t("Tabelbereik", "Catalog range")}: {row.min}–{row.max} m/min
@@ -155,6 +226,86 @@ export function WorkshopSpindle({ operation }: { operation: MachiningOperation }
             <p>{message}</p>
           )}
         </div>
+        {canSetMachine && (
+          <details className="workshop-spindle-settings">
+            <summary>
+              {t(
+                "Machine-instelling en voeding (optioneel)",
+                "Machine setting and feed (optional)",
+              )}
+            </summary>
+            <div className="workshop-check-inputs">
+              <div className="workshop-lookup__field">
+                <label htmlFor="workshop-rpm-set">
+                  {t("Ingesteld toerental (rpm)", "Set spindle speed (rpm)")}
+                </label>
+                <NumInput
+                  id="workshop-rpm-set"
+                  value={rpmInput}
+                  onChange={setRpmInput}
+                  aria-invalid={invalidRpm}
+                />
+              </div>
+              <p>
+                {t(
+                  "Neem de beschikbare stand over van je machine. Zonder invoer rekenen we met het berekende toerental.",
+                  "Enter the available speed from your machine. Leave blank to use calculated speed.",
+                )}
+              </p>
+              <div className="workshop-lookup__field">
+                <label htmlFor="workshop-rpm-feed">
+                  {mill
+                    ? t("Voeding per tand (mm/tand)", "Feed per tooth (mm/tooth)")
+                    : t("Voeding per omwenteling (mm/omw)", "Feed per revolution (mm/rev)")}
+                </label>
+                <NumInput
+                  id="workshop-rpm-feed"
+                  value={useCatalogFeed && catalogStep !== null ? format(catalogStep) : feedInput}
+                  onChange={(value) => {
+                    setUseCatalogFeed(false);
+                    setFeedInput(value);
+                  }}
+                  aria-invalid={
+                    !(useCatalogFeed && catalogStep !== null) &&
+                    Boolean(feedInput.trim()) &&
+                    positiveDecimal(feedInput) === null
+                  }
+                />
+              </div>
+              {catalogStep !== null && (
+                <button
+                  type="button"
+                  className="workshop-action workshop-spindle-feed-button"
+                  aria-pressed={useCatalogFeed}
+                  onClick={() => setUseCatalogFeed(!useCatalogFeed)}
+                >
+                  {t("Gebruik fabrikantwaarde", "Use manufacturer feed")}: {format(catalogStep)}{" "}
+                  {feedUnit}
+                </button>
+              )}
+              {mill ? (
+                <div className="workshop-lookup__field">
+                  <label htmlFor="workshop-rpm-teeth">
+                    {t("Effectieve tanden (z)", "Effective teeth (z)")}
+                  </label>
+                  <NumInput
+                    id="workshop-rpm-teeth"
+                    value={teethInput}
+                    onChange={setTeethInput}
+                    aria-invalid={Boolean(teethInput.trim()) && teeth === null}
+                  />
+                </div>
+              ) : (
+                <p>
+                  {t(
+                    "Voeding invullen als je machine de voeding kan instellen. Laat dit bij handvoeding gerust leeg.",
+                    "Enter feed if your machine has a feed setting. Leave it blank for hand feed.",
+                  )}
+                </p>
+              )}
+            </div>
+          </details>
+        )}
         {mode === "catalog" && (
           <a href={preset.source} target="_blank" rel="noopener noreferrer">
             {t("Bron: startwaarden Sandvik", "Source: Sandvik starting values")}
