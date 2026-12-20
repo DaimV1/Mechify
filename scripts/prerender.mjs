@@ -51,7 +51,7 @@ async function main() {
     }
     const html = await renderPage(route);
     const before = fs.readFileSync(filePath, "utf8");
-    const after = before.replace('<div id="root"></div>', `<div id="root">${html}</div>`);
+    const after = before.replace('<div id="root"></div>', () => `<div id="root">${html}</div>`);
     if (after === before) {
       throw new Error(`[prerender] ${route}: root placeholder not found in ${filePath}`);
     }

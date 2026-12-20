@@ -54,6 +54,7 @@ function Drawing({
       <figcaption>
         <b>{title}</b>
         {rows.map(([name, value, symbol, field], i) => {
+          const width = (max ? 100 * (value / max) : 0) + "%";
           const content = (
             <>
               <span>{name}</span>{" "}
@@ -80,7 +81,11 @@ function Drawing({
               )}
               <div className="direct-scale" aria-hidden="true">
                 <div
-                  style={{ width: (max ? 100 * (value / max) : 0) + "%" }}
+                  data-width={width}
+                  ref={(bar) => {
+                    // CSSOM keeps older browsers without typed attr() working under CSP.
+                    if (bar) bar.style.width = width;
+                  }}
                   className={i === 0 ? "is-key" : ""}
                 />
               </div>
@@ -223,10 +228,7 @@ export function BoltDrawing({
           ))}
           {[0, 180].map((angle) => (
             <g key={angle} transform={"rotate(" + angle + " 120 90)"}>
-              <g
-                className="direct-plate"
-                style={{ transform: open ? "translateY(-6px)" : "translateY(0)" }}
-              >
+              <g className={open ? "direct-plate is-open" : "direct-plate"}>
                 <path
                   className="bp-profile"
                   pathLength="1"

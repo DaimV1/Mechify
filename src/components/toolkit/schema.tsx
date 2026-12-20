@@ -477,9 +477,8 @@ export function CirclipSection({
 
   return (
     <svg
-      className="tool-blueprint mx-auto w-full max-w-xl text-ink"
+      className="tool-blueprint mx-auto w-full max-w-xl text-ink [--dimension-color:currentColor]"
       viewBox="-8 0 476 260"
-      style={{ "--dimension-color": "currentColor" } as React.CSSProperties}
       role="img"
       aria-label={
         asShaft

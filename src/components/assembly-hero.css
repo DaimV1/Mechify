@@ -78,6 +78,10 @@
   padding: 0;
   display: block;
   background-image: linear-gradient(var(--cyan), var(--cyan)), linear-gradient(#516268, #516268);
+  /* Prerendered diameter 25 mm in the 16–40 mm range. */
+  background-size:
+    37.5% 3px,
+    100% 3px;
   background-repeat: no-repeat;
   background-position: left center;
   accent-color: var(--cyan);

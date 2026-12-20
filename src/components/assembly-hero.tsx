@@ -64,7 +64,12 @@ export function AssemblyHero() {
           value={diameter}
           aria-valuetext={diameter + " mm"}
           onChange={(e) => resize(e.currentTarget.valueAsNumber)}
-          style={{ backgroundSize: ((diameter - MIN) / (MAX - MIN)) * 100 + "% 3px, 100% 3px" }}
+          ref={(input) => {
+            if (input) {
+              const progress = ((diameter - MIN) / (MAX - MIN)) * 100;
+              input.style.backgroundSize = `${progress}% 3px, 100% 3px`;
+            }
+          }}
         />
         <div className="shaft-line">
           <span>

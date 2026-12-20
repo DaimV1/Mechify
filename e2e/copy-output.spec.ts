@@ -53,7 +53,7 @@ test.describe("Copy result and copy link report clipboard denial", () => {
     await page.goto("/tools/keyways", { waitUntil: "networkidle" });
     await page.fill("#key-diameter", "20");
     await page.getByRole("button", { name: "Kopieer resultaat" }).click();
-    await expect(page.getByRole("status")).toHaveText(
+    await expect(page.getByRole("status").filter({ hasText: "Kopiëren" })).toHaveText(
       "Kopiëren niet toegestaan. Selecteer de tekst om handmatig te kopiëren.",
     );
   });
@@ -61,7 +61,7 @@ test.describe("Copy result and copy link report clipboard denial", () => {
   test("copy link shows a denial message", async ({ page }) => {
     await page.goto("/tools/keyways", { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Kopieer link" }).click();
-    await expect(page.getByRole("status")).toHaveText(
+    await expect(page.getByRole("status").filter({ hasText: "Kopiëren" })).toHaveText(
       "Kopiëren niet toegestaan. Selecteer de tekst om handmatig te kopiëren.",
     );
   });

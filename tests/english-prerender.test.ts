@@ -6,6 +6,22 @@ import { TOOLS, toolHref } from "../src/lib/tools.ts";
 import { getAllRoutes } from "../src/lib/all-routes.ts";
 
 test(
+  "every prerendered route has complete content without inline reveal scripts or styles",
+  { skip: !process.env.REQUIRE_PRERENDER && !existsSync("dist/en.html") },
+  () => {
+    for (const route of getAllRoutes()) {
+      const file = route === "/" ? "dist/index.html" : `dist${route}.html`;
+      const html = readFileSync(file, "utf8");
+      assert.doesNotMatch(html, /<!--\$[?!]-->|id="[BS]:/, route);
+      assert.doesNotMatch(html, /<[a-z][^>]*\sstyle\s*=/i, route);
+      for (const [tag] of html.matchAll(/<script\b[^>]*>/gi)) {
+        assert.match(tag, /\s(?:src=|type="application\/ld\+json")/, route);
+      }
+    }
+  },
+);
+
+test(
   "built English URLs expose translated HTML and reciprocal discovery metadata",
   { skip: !process.env.REQUIRE_PRERENDER && !existsSync("dist/en.html") },
   () => {
@@ -15,7 +31,6 @@ test(
       assert.ok(html.includes(`rel="canonical" href="https://www.mechify.nl${route}"`), route);
       assert.ok(html.includes('hreflang="en"'), route);
       assert.ok(html.includes('hreflang="nl"'), route);
-      assert.ok(!html.includes("<!--$!-->"), route);
       assert.ok(!html.includes("Technisch schema"), route);
     }
     const fit = readFileSync("dist/en/tools/fit-tolerances.html", "utf8");
