@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { threads } from "@/lib/calculators/design-tools";
 import { absoluteLimits, computeFit } from "@/lib/calculators/iso286";
@@ -11,12 +11,11 @@ import "./workshop-lookup.css";
 type Mode = "threads" | "keyways" | "fits";
 const fits = ["H7/g6", "H7/h6"];
 
-export function WorkshopLookup({ mode }: { mode: Mode }) {
-  // Remount the editable field when switching between the two independent diameters.
-  return <Lookup key={mode} mode={mode} />;
+export function WorkshopLookup({ mode, favorite = false }: { mode: Mode; favorite?: boolean }) {
+  return <Lookup key={mode} mode={mode} favorite={favorite} />;
 }
 
-function Lookup({ mode }: { mode: Mode }) {
+function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
   const { locale } = useLocale();
   const t = (nl: string, en: string) => (locale === "nl" ? nl : en);
   const fmt = (n: number, precision = 0) =>
@@ -27,10 +26,11 @@ function Lookup({ mode }: { mode: Mode }) {
   const [search, setSearch] = useSearchParams();
   const keyway = mode === "keyways";
   const diameterKey = keyway ? "keyD" : "fitD";
-  const [diameter, setDiameter] = useState(() => search.get(diameterKey) ?? (keyway ? "20" : "25"));
+  const diameter = search.get(diameterKey) ?? (keyway ? "20" : "25");
   function update(key: string, value: string) {
     const next = new URLSearchParams(search);
     next.set("mode", mode);
+    if (favorite) next.set("view", "favorites");
     next.set(key, value);
     setSearch(next, { replace: true, preventScrollReset: true });
   }
@@ -141,32 +141,49 @@ function Lookup({ mode }: { mode: Mode }) {
               value={diameter}
               aria-invalid={diameterError}
               aria-describedby={diameterError ? "workshop-result" : undefined}
-              onChange={(v) => {
-                setDiameter(v);
-                update(diameterKey, v);
-              }}
+              onChange={(v) => update(diameterKey, v)}
             />
           </div>
         )}
-        {!keyway && (
-          <div
-            className={"workshop-lookup__choices workshop-lookup__" + mode}
-            role="group"
-            aria-label={mode === "threads" ? t("Draadmaat", "Thread size") : t("Passing", "Fit")}
-          >
-            {choices.map((choice) => (
-              <button
-                key={choice}
-                type="button"
-                aria-pressed={choice === (mode === "threads" ? "M" + size : fit)}
-                onClick={() =>
-                  mode === "threads" ? update("thread", choice.slice(1)) : update("fit", choice)
-                }
-              >
-                {choice}
-              </button>
-            ))}
+        {mode === "threads" ? (
+          <div className="workshop-lookup__field">
+            <label htmlFor="workshop-thread">{t("Draadmaat", "Thread size")}</label>
+            <select
+              id="workshop-thread"
+              value={choices.includes("M" + size) ? size : ""}
+              onChange={(event) => update("thread", event.target.value)}
+            >
+              {!choices.includes("M" + size) && (
+                <option value="" disabled>
+                  {t("Kies een maat", "Choose a size")}
+                </option>
+              )}
+              {choices.map((choice) => (
+                <option key={choice} value={choice.slice(1)}>
+                  {choice}
+                </option>
+              ))}
+            </select>
           </div>
+        ) : (
+          !keyway && (
+            <div
+              className="workshop-lookup__choices workshop-lookup__fits"
+              role="group"
+              aria-label={t("Passing", "Fit")}
+            >
+              {choices.map((choice) => (
+                <button
+                  key={choice}
+                  type="button"
+                  aria-pressed={choice === fit}
+                  onClick={() => update("fit", choice)}
+                >
+                  {choice}
+                </button>
+              ))}
+            </div>
+          )
         )}
         <div role="status" id="workshop-result" aria-atomic="true">
           {error ? (
@@ -193,7 +210,12 @@ function Lookup({ mode }: { mode: Mode }) {
           </>
         )}
       </div>
-      {drawing && <div className="workshop-lookup__drawing">{drawing}</div>}
+      {drawing && (
+        <details className="workshop-lookup__drawing">
+          <summary>{t("Bekijk de schets", "View drawing")}</summary>
+          {drawing}
+        </details>
+      )}
     </div>
   );
 }

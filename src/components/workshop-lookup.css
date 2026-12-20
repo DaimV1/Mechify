@@ -114,3 +114,36 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   }
 }
+
+.workshop-lookup--compact {
+  grid-template-columns: minmax(0, 1fr);
+}
+.workshop-lookup__field select {
+  min-height: 44px;
+  min-width: 5.5em;
+  border: 1px solid #68777b;
+  border-radius: var(--radius);
+  background: var(--panel2);
+  color: inherit;
+  font: 20px var(--mono);
+  padding-inline: 8px;
+}
+.workshop-lookup__drawing summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 10px;
+}
+.workshop-check-inputs {
+  display: grid;
+  gap: 8px;
+}
+.workshop-check-result {
+  margin: 12px 0 8px;
+  border-block: 1px solid var(--line);
+  padding-block: 8px;
+}
+.workshop-check-result strong {
+  display: block;
+  font: clamp(20px, 8cqw, 38px)/1.2 var(--mono);
+  color: var(--cyan);
+}

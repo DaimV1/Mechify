@@ -3,7 +3,11 @@ import { test, expect } from "./support/fixtures.ts";
 test("G1/4 search opens the matching straight pipe thread with its pitch", async ({ page }) => {
   await page.goto("/en/workshop", { waitUntil: "networkidle" });
   await page.getByRole("searchbox").fill("G1/4");
-  await page.locator('.workshop-task a[href*="/thread-id"]').click();
+  await page.getByRole("button", { name: /Look up thread size What/ }).click();
+  const lookup = page.locator(".workshop-lookup");
+  await expect(lookup.getByRole("combobox")).toHaveValue("G 1/4");
+  await expect(lookup.getByRole("status")).toContainText("19 TPI");
+  await lookup.getByRole("link").click();
   await expect(page).toHaveURL(/[?&]pitch=19(&|$)/);
   await expect(page.locator(".calc-workbench")).toContainText(/G\s*1\/4/);
 });
