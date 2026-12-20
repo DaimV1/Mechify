@@ -170,6 +170,36 @@ export const nextSteps: Record<string, Step> = {
     nl: "Controleer hoeveel ruimte maattoleranties overlaten.",
     en: "Check how much travel remains after dimensional tolerances.",
   },
+  machining: {
+    tool: "bolt-circle",
+    guide: "tapgat-en-boordiepte",
+    nl: "Bepaal de boorposities op een steekcirkel.",
+    en: "Find the drilling positions on a bolt circle.",
+  },
+  "bolt-circle": {
+    tool: "machining",
+    guide: "twee-paspennen-een-sleuf",
+    nl: "Bereken het toerental en de voeding voor het boren.",
+    en: "Calculate spindle speed and feed for drilling.",
+  },
+  taper: {
+    tool: "machining",
+    guide: "algemene-toleranties-iso-2768",
+    nl: "Bepaal het toerental voor de gekozen snijdiameter.",
+    en: "Determine spindle speed for the chosen cutting diameter.",
+  },
+  "thread-id": {
+    tool: "bolt-length",
+    guide: "tapgat-en-boordiepte",
+    nl: "Bepaal de boutlengte voor de montage.",
+    en: "Find the bolt length for assembly.",
+  },
+  "bolt-length": {
+    tool: "bolted-joint",
+    guide: "boutverbinding-controleren",
+    nl: "Controleer de boutverbinding onder belasting.",
+    en: "Check the bolted joint under load.",
+  },
   "cad-resources": {
     tool: "macros",
     guide: "step-export-controleren",

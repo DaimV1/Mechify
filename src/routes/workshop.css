@@ -45,14 +45,14 @@
 .workshop-directory {
   margin-top: clamp(32px, 4vw, 56px);
 }
-.workshop-directory h2 {
+.workshop-page h2 {
   font-size: clamp(25px, 3vw, 32px);
 }
 .workshop-directory-search {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: min(100%, 360px);
+  width: min(100%, 590px);
   padding-left: 14px;
   border: 1px solid var(--color-line-strong);
   border-radius: 5px;
@@ -61,6 +61,8 @@
 }
 .workshop-directory-search input {
   flex: 1;
+  min-width: 0;
+  font-size: 16px;
   background: transparent;
   min-height: 46px;
   color: inherit;
@@ -87,13 +89,31 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  border-bottom: 1px solid var(--color-line);
   padding-block: 14px;
 }
 .workshop-tasks h3 {
+  border-bottom: 1px solid var(--color-line-strong);
   font-size: 20px;
 }
+.workshop-task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--color-line);
+}
+.workshop-task button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  min-height: 44px;
+  border-radius: 6px;
+}
+.workshop-task button:hover {
+  background: var(--color-elevated);
+}
 .workshop-tasks a {
+  flex: 1;
+  overflow-wrap: anywhere;
   justify-content: space-between;
   line-height: 1.4;
 }
@@ -101,12 +121,52 @@
   flex-shrink: 0;
   color: var(--color-muted);
 }
+.workshop-task button[aria-pressed="true"] svg,
+.workshop-task button:hover svg,
+.workshop-task strong,
 .workshop-tasks h3 svg,
 .workshop-tasks a:hover,
 .workshop-tasks a:hover svg {
   color: var(--color-accent);
 }
+.workshop-views {
+  display: flex;
+  gap: clamp(6px, 1vw, 12px);
+  flex-wrap: wrap;
+  margin-bottom: clamp(18px, 3vw, 32px);
+  border-bottom: 1px solid var(--color-line);
+}
+.workshop-views button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  padding-inline: clamp(4px, 1.3vw, 16px);
+  border-bottom: 2px solid transparent;
+  color: var(--color-muted);
+}
+.workshop-views button:hover {
+  color: var(--color-ink);
+}
+.workshop-views button[aria-pressed="true"] {
+  color: var(--color-accent);
+  border-color: currentColor;
+}
+.workshop-views + .workshop-directory {
+  margin-top: 0;
+}
+.workshop-storage,
+.workshop-directory-empty {
+  margin-top: 1.5rem;
+  color: var(--color-muted);
+  font-size: 0.925rem;
+}
+.workshop-directory-search:focus-within {
+  border-color: var(--color-accent);
+}
 @media (max-width: 960px) {
+  .workshop-directory-search,
   .workshop-modes {
     width: 100%;
   }
@@ -120,7 +180,17 @@
     overflow-wrap: anywhere;
   }
 }
+@media (max-width: 450px) {
+  .workshop-views button {
+    flex: 1;
+    flex-direction: column;
+    font-size: 14px;
+    padding-block: 6px;
+  }
+}
 @media print {
+  .workshop-directory-search,
+  .workshop-views,
   .workshop-directory,
   .workshop-modes button[aria-pressed="false"] {
     display: none;

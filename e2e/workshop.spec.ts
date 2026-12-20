@@ -114,3 +114,29 @@ test("task search matches Dutch terms in English and keyboard reset restores lin
   await expect(units).toBeVisible();
   await expect(bearing).toBeVisible();
 });
+
+test("size search passes the selected size and remembers the task across languages", async ({
+  page,
+}) => {
+  await page.goto("/workshop", { waitUntil: "networkidle" });
+  const search = page.getByRole("searchbox");
+  await search.fill("25 H7");
+  await expect(page.locator('.workshop-task a[href*="/tools/fit-tolerances"]')).toHaveAttribute(
+    "href",
+    /[?&]d=25(&|$)/,
+  );
+  await search.fill("M12");
+  const task = page
+    .locator(".workshop-task")
+    .filter({ has: page.locator('a[href*="/bolt-length"]') });
+  await task.getByRole("button").click();
+  await expect(task.getByRole("button")).toHaveAttribute("aria-pressed", "true");
+  await task.getByRole("link").click();
+  await expect(page.locator("#bolt-length-thread")).toHaveValue("12");
+  await page.goto("/en/workshop", { waitUntil: "networkidle" });
+  for (const name of ["Favorites", "Recent"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await expect(task.getByRole("link")).toHaveAttribute("href", "/en/calculators/bolt-length");
+    await expect(task.getByRole("button")).toHaveAttribute("aria-pressed", "true");
+  }
+});

@@ -39,6 +39,11 @@ test("design and analysis tools are reachable through Dutch and English searches
     ["spring", "drukveer", "compression spring"],
     ["weld", "hoeklas", "fillet weld"],
     ["conveyor", "transportband", "belt conveyor"],
+    ["machining", "snijsnelheid", "spindle speed"],
+    ["bolt-circle", "steekcirkel", "pitch circle"],
+    ["taper", "conushoek", "taper"],
+    ["thread-id", "fijnmetrisch", "fine pitch"],
+    ["bolt-length", "klemlengte", "bolt length"],
     ["thermal-expansion", "uitzettingscoefficient", "thermal expansion"],
   ]) {
     for (const query of [nl, en]) {

@@ -108,6 +108,21 @@ export const CALCULATOR_REGISTRY: Record<string, ComponentType> = {
     ),
     ["combined-shaft", "spring", "weld", "conveyor", "thermal-expansion"],
   ),
+  machining: lazy(() =>
+    import("@/components/calculators/machining").then((m) => ({ default: m.Machining })),
+  ),
+  "bolt-circle": lazy(() =>
+    import("@/components/calculators/machining").then((m) => ({ default: m.BoltCircle })),
+  ),
+  taper: lazy(() =>
+    import("@/components/calculators/machining").then((m) => ({ default: m.Taper })),
+  ),
+  "thread-id": lazy(() =>
+    import("@/components/calculators/thread-id").then((m) => ({ default: m.ThreadId })),
+  ),
+  "bolt-length": lazy(() =>
+    import("@/components/calculators/bolt-length").then((m) => ({ default: m.BoltLength })),
+  ),
   "cad-resources": CadResourcesCalc,
   macros: MacrosCalc,
 };
