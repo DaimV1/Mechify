@@ -51,6 +51,7 @@ function sitemapPlugin() {
           article = articles.find((a) => "/topics/" + a.slug === baseRoute);
         const labels = {
           "/toolkit": "Engineeringtoolkit",
+          "/workshop": "Werkplaats",
           "/topics": "Engineeringtopics",
           "/cad-workflows": "CAD-workflows",
           "/about": "Over Mechify",
@@ -67,6 +68,7 @@ function sitemapPlugin() {
             ? {
                 "/": "Mechify",
                 "/toolkit": "Engineering toolkit",
+                "/workshop": "Workshop",
                 "/topics": "Engineering topics",
                 "/cad-workflows": "CAD workflows",
                 "/about": "About Mechify",
@@ -82,6 +84,10 @@ function sitemapPlugin() {
         const rawDescription =
           tool?.blurb[locale] ||
           article?.intro[locale] ||
+          (baseRoute === "/workshop" &&
+            (locale === "en"
+              ? "Look up drill sizes, keyway dimensions and fit limits for fabrication and assembly."
+              : "Zoek boormaten, spiebaanmaten en passingsgrenzen op voor fabricage en montage.")) ||
           (locale === "en"
             ? "Practical engineering knowledge and calculators for machine designers."
             : "Praktische engineeringkennis en rekentools voor machinebouwers.");

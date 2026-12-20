@@ -22,6 +22,7 @@ export type CommonStrings = {
   skipToContent: string;
   navTopics: string;
   navToolkit: string;
+  navWorkshop: string;
   navCadWorkflows: string;
   navAbout: string;
   headerCta: string;
@@ -64,6 +65,7 @@ export const COMMON: Record<Locale, CommonStrings> = {
     skipToContent: "Naar inhoud",
     navTopics: "Engineeringtopics",
     navToolkit: "Toolkit",
+    navWorkshop: "Werkplaats",
     navCadWorkflows: "CAD-workflows",
     navAbout: "Over Mechify",
     headerCta: "Open de toolkit",
@@ -103,6 +105,7 @@ export const COMMON: Record<Locale, CommonStrings> = {
     skipToContent: "Skip to content",
     navTopics: "Engineering topics",
     navToolkit: "Toolkit",
+    navWorkshop: "Workshop",
     navCadWorkflows: "CAD workflows",
     navAbout: "About Mechify",
     headerCta: "Open the toolkit",

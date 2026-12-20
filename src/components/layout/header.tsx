@@ -41,6 +41,7 @@ export function Header() {
         >
           <NavLink to="/topics">{t.navTopics}</NavLink>
           <NavLink to="/toolkit">{t.navToolkit}</NavLink>
+          <NavLink to="/workshop">{t.navWorkshop}</NavLink>
           <NavLink to="/cad-workflows">{t.navCadWorkflows}</NavLink>
           <NavLink to="/about">{t.navAbout}</NavLink>
         </nav>

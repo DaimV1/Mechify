@@ -119,6 +119,10 @@
       "destination": "/toolkit.html"
     },
     {
+      "source": "/workshop",
+      "destination": "/workshop.html"
+    },
+    {
       "source": "/topics",
       "destination": "/topics.html"
     },
@@ -173,6 +177,10 @@
     {
       "source": "/en/toolkit",
       "destination": "/en/toolkit.html"
+    },
+    {
+      "source": "/en/workshop",
+      "destination": "/en/workshop.html"
     },
     {
       "source": "/en/topics",

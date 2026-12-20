@@ -1,0 +1,116 @@
+.workshop-lookup {
+  display: grid;
+  align-items: center;
+  gap: clamp(16px, 3vw, 48px);
+  padding: clamp(14px, 2.4vw, 32px);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.workshop-lookup__panel,
+.workshop-lookup__drawing {
+  min-width: 0;
+}
+.workshop-lookup__panel {
+  container-type: inline-size;
+}
+.workshop-lookup__field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.workshop-lookup__field input {
+  width: 7em;
+  font: 22px var(--mono);
+  text-align: right;
+  border-color: #68777b;
+}
+.workshop-lookup__field input[aria-invalid="true"] {
+  border-color: #ffc189;
+}
+.workshop-lookup__choices {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.workshop-lookup__fits {
+  margin-top: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.workshop-lookup__choices button {
+  min-height: 46px;
+  background: var(--panel2);
+  border: 1px solid #657579;
+  border-radius: var(--radius);
+  font: 18px var(--mono);
+  padding: 0;
+}
+.workshop-lookup__choices button:hover {
+  border-color: var(--cyan);
+}
+.workshop-lookup__choices button[aria-pressed="true"] {
+  color: var(--bg);
+  background: var(--cyan);
+  border-color: var(--cyan);
+  font-weight: bold;
+}
+.workshop-lookup dl {
+  margin: 16px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.workshop-lookup dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.workshop-lookup dt {
+  font-size: 15px;
+}
+.workshop-lookup dd {
+  margin: 0 0 0 auto;
+  font: clamp(18px, 5.4cqw, 27px)/1.3 var(--mono);
+  letter-spacing: -0.035em;
+}
+.workshop-lookup dl > div:first-child dd {
+  color: var(--cyan);
+}
+.workshop-lookup dl > div:first-child:nth-last-child(3) dd {
+  font-size: clamp(26px, 7.5cqw, 40px);
+}
+.workshop-lookup small {
+  color: var(--muted);
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.workshop-lookup__panel p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.workshop-lookup__panel p.workshop-lookup__error {
+  margin-top: 16px;
+  color: #ffc189;
+}
+.workshop-lookup__panel a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 15px;
+  color: var(--cyan);
+}
+.workshop-lookup__panel a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (min-width: 850px) {
+  .workshop-lookup {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  }
+}

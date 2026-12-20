@@ -144,7 +144,7 @@ em {
   height: 94px;
   display: flex;
   align-items: center;
-  gap: 40px;
+  gap: clamp(24px, 2vw, 40px);
   padding: 0 52px;
   border-bottom: 1px solid #ffffff12;
   position: sticky;
@@ -2326,7 +2326,7 @@ footer {
     display: none;
   }
 }
-@media screen and (max-width: 880px) {
+@media screen and (max-width: 940px) {
   .header {
     padding-inline: 16px;
     gap: 10px;

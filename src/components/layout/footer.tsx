@@ -14,6 +14,7 @@ export function Footer() {
         <Link to="/toolkit">{t.footerWorkLink} ↗</Link>
       </div>
       <div className="footer-links">
+        <Link to="/workshop">{t.navWorkshop}</Link>
         <Link to="/tables">{t.footerTablesNorms}</Link>
         <Link to="/materials">{t.footerMaterials}</Link>
         <Link to="/cad/resources">{t.footerCadLibraries}</Link>

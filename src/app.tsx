@@ -1,4 +1,5 @@
 import { Toolkit } from "@/routes/toolkit";
+import { Workshop } from "@/routes/workshop";
 import { Topics, TopicArticle } from "@/routes/topics";
 import { CadWorkflows } from "@/routes/cad-workflows";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
@@ -17,6 +18,7 @@ export function App() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/toolkit" element={<Toolkit />} />
+      <Route path="/workshop" element={<Workshop />} />
       <Route path="/topics" element={<Topics />} />
       <Route path="/topics/:slug" element={<TopicArticle />} />
       <Route path="/cad-workflows" element={<CadWorkflows />} />

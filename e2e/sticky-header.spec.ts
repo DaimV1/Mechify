@@ -37,9 +37,10 @@ test("short mobile viewport can scroll every menu link and restore focus", async
   await toggle.click();
   const nav = page.locator("#navigation");
   await expect(nav).toBeVisible();
-  for (let index = 0; index < 4; index++) {
+  const links = nav.locator("a");
+  await expect(links).toHaveCount(5);
+  for (const link of await links.all()) {
     await page.keyboard.press("Tab");
-    const link = nav.locator("a").nth(index);
     await expect(link).toBeFocused();
     const box = await link.boundingBox();
     expect(box?.y).toBeGreaterThanOrEqual(76);
