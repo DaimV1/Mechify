@@ -196,36 +196,26 @@ test("inline spindle and measurement cards replace stale results on invalid inpu
   await tolerantie.selectOption("H7");
   const measured = card.getByLabel("Gemeten maat (mm)");
   const result = card.getByRole("status");
-  const confirm25 = card.getByRole("button", { name: "Bevestig Ø25 mm", exact: true });
   await measured.fill("25,021");
-  await expect(result).not.toContainText("Binnen grensmaten");
-  await expect(result).not.toContainText("25,021 mm");
-  await confirm25.click();
   await expect(result).toContainText("Binnen grensmaten");
+  await expect(result).toContainText("Op basis van aangenomen Ø25 mm");
   await expect(result).toContainText("25,000 – 25,021 mm");
   await measured.fill("25,021001");
-  await expect(result).not.toContainText("Binnen grensmaten");
-  await confirm25.click();
   await expect(result).toContainText("Boven de bovengrens");
   await measured.fill("24,999");
-  await confirm25.click();
   await expect(result).toContainText("Onder de ondergrens");
   await tolerantie.selectOption("h6");
-  await expect(result).not.toContainText("Onder de ondergrens");
-  await confirm25.click();
   await expect(result).toContainText("24,987 – 25,000 mm");
   await expect(result).toContainText("Binnen grensmaten");
   await tolerantie.selectOption("JS7");
-  await confirm25.click();
   await expect(result).toContainText("24,9895 – 25,0105 mm");
   await measured.fill("2");
   await tolerantie.selectOption("p6");
-  await card.getByRole("button", { name: "Bevestig Ø2 mm", exact: true }).click();
   await expect(result).toContainText("Geen betrouwbare grensmaten");
   await expect(result).not.toContainText("Binnen grensmaten");
 });
 
-test("measurement suggestion is editable and no result is shown until drawing size is confirmed", async ({
+test("measurement checks immediately and still supports a drawing-size override", async ({
   page,
 }) => {
   await page.goto("/workshop?mode=measure", { waitUntil: "networkidle" });
@@ -233,17 +223,19 @@ test("measurement suggestion is editable and no result is shown until drawing si
   const result = card.getByRole("status");
   await card.getByLabel("Gemeten maat (mm)").fill("25,018");
   await card.getByLabel("Tolerantieklasse").selectOption("H7");
-  await expect(result).toContainText("Bevestig eerst");
-  await card.getByRole("button", { name: "Andere maat" }).click();
+  await expect(result).toContainText("Binnen grensmaten");
+  await expect(result).toContainText("aangenomen Ø25 mm");
+  await expect(card.getByRole("button", { name: /Bevestig/ })).toHaveCount(0);
+  await card.getByRole("button", { name: "Wijzig maat" }).click();
   await card.getByLabel("Nominale maat (mm)").fill("25,02");
-  await expect(result).not.toContainText("Onder de ondergrens");
-  await card.getByRole("button", { name: "Bevestig nominale maat" }).click();
   await expect(result).toContainText("Onder de ondergrens");
   await expect(result).toContainText("25,020 – 25,041 mm");
-  await card.getByRole("button", { name: "Wijzig maat" }).click();
+  await expect(result).not.toContainText("aangenomen");
   await card.getByLabel("Nominale maat (mm)").fill("0");
-  await expect(card.getByRole("button", { name: "Bevestig nominale maat" })).toBeDisabled();
   await expect(result).not.toContainText("Onder de ondergrens");
+  await card.getByRole("button", { name: "Gebruik schatting" }).click();
+  await expect(result).toContainText("Binnen grensmaten");
+  await expect(card.getByRole("button", { name: "Wijzig maat" })).toBeVisible();
 });
 
 test("conus card shows the half-angle and transfers all three dimensions", async ({ page }) => {
