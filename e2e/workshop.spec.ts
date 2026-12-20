@@ -68,14 +68,46 @@ test("25 H7 prefills fit and fits within narrow viewport without overflow", asyn
   await page.getByRole("searchbox").fill("25 H7");
   await page.getByRole("button", { name: /Fits What/ }).click();
   const lookup = page.locator(".workshop-lookup");
-  await expect(lookup.getByRole("button", { name: "H7/g6", exact: true })).toHaveAttribute(
+  await expect(lookup.getByRole("button", { name: "Hole", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
+  await expect(lookup.getByLabel("Tolerance class")).toHaveValue("H7");
   await expect(lookup.getByRole("status")).toContainText(/25(?:\.000)?\s*[…–-]\s*25\.021\s*mm/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await lookup.getByRole("link").click();
   await expect(page.locator("#fit-diameter")).toHaveValue("25");
+});
+
+test("fits accepts the shaft, nominal and class from an empty card", async ({ page }) => {
+  await page.goto("/workshop?mode=fits", { waitUntil: "networkidle" });
+  const card = page.locator(".workshop-lookup");
+  await card.getByRole("button", { name: "As", exact: true }).click();
+  await card.getByLabel("Nominale maat (mm)").fill("25");
+  await card.getByLabel("Tolerantieklasse").selectOption("h6");
+  await expect(card.getByRole("status")).toContainText("24,987 – 25,000 mm");
+});
+
+test("fits shows only classes for the selected part and preserves their case in search", async ({
+  page,
+}) => {
+  await page.goto("/workshop", { waitUntil: "networkidle" });
+  await page.getByRole("searchbox").fill("25 h6");
+  await page.getByRole("button", { name: /Passingen Welke/ }).click();
+  const card = page.locator(".workshop-lookup");
+  const grade = card.getByLabel("Tolerantieklasse");
+  await expect(card.getByRole("button", { name: "As", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(grade).toHaveValue("h6");
+  await expect(card.getByRole("status")).toContainText("24,987 – 25,000 mm");
+  await card.getByRole("button", { name: "Gat", exact: true }).click();
+  await expect(grade.getByRole("option", { name: "h6", exact: true })).toHaveCount(0);
+  await expect(grade).toHaveValue("");
+  await expect(card.getByRole("status")).not.toContainText("24,987");
+  await grade.selectOption("H7");
+  await expect(card.getByRole("status")).toContainText("25,000 – 25,021 mm");
 });
 
 test("only selected quick cards persist and can be reordered without touching toolkit favorites", async ({
@@ -160,14 +192,58 @@ test("inline spindle and measurement cards replace stale results on invalid inpu
   await card.getByLabel("Diameter (mm)", { exact: true }).fill("0");
   await expect(card.getByRole("status")).not.toContainText("rpm");
   await page.getByRole("button", { name: /Maat controleren Valt/ }).click();
-  await card.getByLabel("Gemeten maat (mm)").fill("25,021");
-  await card.getByLabel("Ondergrens (mm)").fill("25");
-  await card.getByLabel("Bovengrens (mm)").fill("25,021");
-  await expect(card.getByRole("status")).toContainText("Binnen grensmaten");
-  await card.getByLabel("Gemeten maat (mm)").fill("25,022");
-  await expect(card.getByRole("status")).toContainText("Buiten grensmaten");
-  await card.getByLabel("Ondergrens (mm)").fill("26");
-  await expect(card.getByRole("status")).toContainText("Controleer de ingevoerde waarden");
+  const tolerantie = card.getByLabel("Tolerantieklasse");
+  await tolerantie.selectOption("H7");
+  const measured = card.getByLabel("Gemeten maat (mm)");
+  const result = card.getByRole("status");
+  const confirm25 = card.getByRole("button", { name: "Bevestig Ø25 mm", exact: true });
+  await measured.fill("25,021");
+  await expect(result).not.toContainText("Binnen grensmaten");
+  await expect(result).not.toContainText("25,021 mm");
+  await confirm25.click();
+  await expect(result).toContainText("Binnen grensmaten");
+  await expect(result).toContainText("25,000 – 25,021 mm");
+  await measured.fill("25,021001");
+  await expect(result).not.toContainText("Binnen grensmaten");
+  await confirm25.click();
+  await expect(result).toContainText("Boven de bovengrens");
+  await measured.fill("24,999");
+  await confirm25.click();
+  await expect(result).toContainText("Onder de ondergrens");
+  await tolerantie.selectOption("h6");
+  await expect(result).not.toContainText("Onder de ondergrens");
+  await confirm25.click();
+  await expect(result).toContainText("24,987 – 25,000 mm");
+  await expect(result).toContainText("Binnen grensmaten");
+  await tolerantie.selectOption("JS7");
+  await confirm25.click();
+  await expect(result).toContainText("24,9895 – 25,0105 mm");
+  await measured.fill("2");
+  await tolerantie.selectOption("p6");
+  await card.getByRole("button", { name: "Bevestig Ø2 mm", exact: true }).click();
+  await expect(result).toContainText("Geen betrouwbare grensmaten");
+  await expect(result).not.toContainText("Binnen grensmaten");
+});
+
+test("measurement suggestion is editable and no result is shown until drawing size is confirmed", async ({
+  page,
+}) => {
+  await page.goto("/workshop?mode=measure", { waitUntil: "networkidle" });
+  const card = page.locator(".workshop-lookup");
+  const result = card.getByRole("status");
+  await card.getByLabel("Gemeten maat (mm)").fill("25,018");
+  await card.getByLabel("Tolerantieklasse").selectOption("H7");
+  await expect(result).toContainText("Bevestig eerst");
+  await card.getByRole("button", { name: "Andere maat" }).click();
+  await card.getByLabel("Nominale maat (mm)").fill("25,02");
+  await expect(result).not.toContainText("Onder de ondergrens");
+  await card.getByRole("button", { name: "Bevestig nominale maat" }).click();
+  await expect(result).toContainText("Onder de ondergrens");
+  await expect(result).toContainText("25,020 – 25,041 mm");
+  await card.getByRole("button", { name: "Wijzig maat" }).click();
+  await card.getByLabel("Nominale maat (mm)").fill("0");
+  await expect(card.getByRole("button", { name: "Bevestig nominale maat" })).toBeDisabled();
+  await expect(result).not.toContainText("Onder de ondergrens");
 });
 
 test("conus card shows the half-angle and transfers all three dimensions", async ({ page }) => {

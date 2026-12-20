@@ -14,11 +14,16 @@ import {
 import { useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/layout/page-shell";
 import { WorkshopLookup } from "@/components/workshop-lookup";
-import { WorkshopQuickCheck, WorkshopThreadSize } from "@/components/workshop-quick-check";
+import {
+  WorkshopQuickCheck,
+  WorkshopMeasureCheck,
+  WorkshopFitLookup,
+  WorkshopThreadSize,
+} from "@/components/workshop-quick-check";
 import { tx, useLocale } from "@/lib/i18n/locale";
 import { THREAD_CATALOG } from "@/lib/calculators/thread-id";
 import { threads } from "@/lib/calculators/design-tools";
-import { computeFit } from "@/lib/calculators/iso286";
+import { bandIndex, computeFit, HOLE_FIELDS, SHAFT_FIELDS } from "@/lib/calculators/iso286";
 import { useDocumentMeta } from "@/lib/use-document-meta";
 import "./workshop.css";
 
@@ -122,13 +127,21 @@ function parseSearch(term: string) {
   const thread = /^m\s*(\d{1,2})$/i.exec(term)?.[1];
   if (thread && threads.some(([diameter]) => String(diameter) === thread))
     return { id: "threads", fields: { thread } };
-  const fitMatch = /^[øØ]?\s*(\d{1,4}(?:[.,]\d{1,3})?)\s*(?:mm)?\s*h7(?:\s*\/\s*(h6|g6))?$/i.exec(
-    term,
-  );
+  const fitMatch =
+    /^[øØ]?\s*(\d{1,4}(?:[.,]\d{1,6})?)\s*(?:mm)?\s*([A-Za-z]+\d{1,2})(?:\s*\/\s*([a-z]+\d{1,2}))?$/.exec(
+      term,
+    );
   if (fitMatch) {
     const fitD = fitMatch[1].replace(",", ".");
-    const fit = "H7/" + (fitMatch[2] ?? "g6").toLowerCase();
-    if (computeFit(Number(fitD), fit)) return { id: "fits", fields: { fitD, fit } };
+    const fitClass = fitMatch[2];
+    const fitSide = HOLE_FIELDS.includes(fitClass)
+      ? "hole"
+      : SHAFT_FIELDS.includes(fitClass)
+        ? "shaft"
+        : "";
+    const fit = fitMatch[3] ? fitClass + "/" + fitMatch[3] : "";
+    if (fitSide && bandIndex(Number(fitD)) >= 0 && (!fit || computeFit(Number(fitD), fit)))
+      return { id: "fits", fields: { fitD, fitClass, fitSide, fit } };
   }
   const pipe = /^([gr])\s*(\d(?:\s*\/\s*\d)?)$/i.exec(term);
   const metric = /^m\s*(\d{1,2})\s*[x×]\s*(\d(?:[.,]\d{1,3})?)$/i.exec(term);
@@ -142,8 +155,9 @@ function parseSearch(term: string) {
 }
 
 function QuickCard({ id, favorite = false }: { id: Card["id"]; favorite?: boolean }) {
-  if (id === "rpm" || id === "measure" || id === "taper")
-    return <WorkshopQuickCheck key={id} mode={id} />;
+  if (id === "measure") return <WorkshopMeasureCheck />;
+  if (id === "fits") return <WorkshopFitLookup favorite={favorite} />;
+  if (id === "rpm" || id === "taper") return <WorkshopQuickCheck key={id} mode={id} />;
   if (id === "thread-id") return <WorkshopThreadSize favorite={favorite} />;
   return <WorkshopLookup mode={id} favorite={favorite} />;
 }
@@ -184,7 +198,7 @@ export function Workshop() {
     explicitView === "favorites" || (explicitView !== "all" && !mode && selection.length > 0);
   const activeFavorite = mode && selection.includes(mode) ? mode : selection[0];
   const term = query.trim().toLowerCase();
-  const preset = parseSearch(term);
+  const preset = parseSearch(query.trim());
   const filtered = groups.map((group) => ({
     ...group,
     items: group.cards.filter(
@@ -250,7 +264,7 @@ export function Workshop() {
       next.delete("mode");
     else {
       next.set("mode", id);
-      for (const [key, value] of fields) if (value) next.set(key, value);
+      for (const [key, value] of fields) if (value !== undefined) next.set(key, value);
     }
     setParams(next, { replace: true, preventScrollReset: true });
   }

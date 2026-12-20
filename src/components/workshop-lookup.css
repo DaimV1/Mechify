@@ -147,3 +147,17 @@
   font: clamp(20px, 8cqw, 38px)/1.2 var(--mono);
   color: var(--cyan);
 }
+
+.workshop-nominal {
+  margin-top: 12px;
+}
+.workshop-nominal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 4px;
+}
+.workshop-nominal-actions button:disabled {
+  opacity: 0.45;
+}
