@@ -1,3 +1,4 @@
+import { solvedInput } from "@/lib/calculators/solved-input";
 import { BlueprintPaints } from "../blueprint-paints";
 import { useId, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams, useLocation, useNavigate } from "react-router-dom";
@@ -8,6 +9,7 @@ import {
   effectiveForce,
   extendForce,
   cylinderSelection,
+  minimumCylinderBore,
   cylinderPressure,
   retractForce,
 } from "@/lib/calculators/pneumatic";
@@ -101,7 +103,7 @@ const T = {
     sourceWiki: "Wikipedia — Pneumatic cylinder",
     copyLoad: (F: string, p: string) => `Last ${F} N bij ${p} bar`,
     copyBore: (bore: number, series: string) => `Aanbevolen boring: Ø${bore} mm (${series})`,
-    copyRod: (rod?: number) => `Zuigerstang Ø${rod} mm`,
+    copyRod: (rod: string) => `Zuigerstang Ø${rod} mm`,
     copyExtend: (n: string) => `Uittrekkracht ${n} N`,
     copyBuckling: (fcr: string, s: string) =>
       `Uitknik zuigerstang (o.b.v. F_uit, geblokkeerd geval): F_cr = ${fcr} N, S = ${s}`,
@@ -165,7 +167,7 @@ const T = {
     sourceWiki: "Wikipedia — Pneumatic cylinder",
     copyLoad: (F: string, p: string) => `Load ${F} N at ${p} bar`,
     copyBore: (bore: number, series: string) => `Recommended bore: Ø${bore} mm (${series})`,
-    copyRod: (rod?: number) => `Rod Ø${rod} mm`,
+    copyRod: (rod: string) => `Rod Ø${rod} mm`,
     copyExtend: (n: string) => `Extend force ${n} N`,
     copyBuckling: (fcr: string, s: string) =>
       `Rod buckling (based on F_uit, blocked case): F_cr = ${fcr} N, S = ${s}`,
@@ -220,7 +222,11 @@ export function PneumaticCylinderCalc() {
   const areaId = useId();
   const [direction, setDirection] = useState(search.get("dir") ?? "extend");
   const [diameter, setDiameter] = useState(search.get("D") ?? "50");
-  const [shaft, setShaft] = useState(search.get("d") ?? "20");
+  const [shaft, setShaft] = useState(search.get("d") ?? "");
+  const [rodSource, setRodSource] = useState(
+    search.get("rodSource") === "assumed" ? "assumed" : search.has("d") ? "input" : "auto",
+  );
+  const [keepLoads, setKeepLoads] = useState(search.get("keepLoads") === "1");
   const sizing = mode === "bore";
   const solvingPressure = mode === "pressure";
   const solvingForce = mode === "force";
@@ -239,7 +245,12 @@ export function PneumaticCylinderCalc() {
     set("mode", mode);
     set("dir", direction);
     set("D", diameter);
-    set("d", shaft);
+    if (rodSource === "auto") next.delete("d");
+    else set("d", shaft);
+    if (rodSource === "assumed") set("rodSource", rodSource);
+    else next.delete("rodSource");
+    if (keepLoads) set("keepLoads", "1");
+    else next.delete("keepLoads");
     set("f", force);
     if (both || returnForce) set("fr", returnForce);
     else next.delete("fr");
@@ -267,11 +278,19 @@ export function PneumaticCylinderCalc() {
     direction,
     diameter,
     shaft,
+    rodSource,
+    keepLoads,
   ]);
 
   const etaVal = parseNum(efficiency);
-  const D = parseNum(diameter),
-    d = parseNum(shaft);
+  const D = parseNum(diameter);
+  const defaultRod = ALL_BORES.find((row) => row.bore >= (D ?? 0))?.rods[0];
+  const d =
+    rodSource === "auto"
+      ? D != null && defaultRod != null && D > defaultRod
+        ? defaultRod
+        : null
+      : parseNum(shaft);
   const validGeometry =
     D != null && d != null && D > d && d > 0 && Number.isFinite(extendForce(D, 1));
   const F = solvingForce ? null : parseNum(force);
@@ -337,20 +356,103 @@ export function PneumaticCylinderCalc() {
   const rod = recommended?.rod;
   const validMode =
     (solvingForce || solvingPressure || sizing) && (retract || both || direction === "extend");
+  const candidateRod = rodSource === "auto" ? (selection?.rod ?? null) : d;
+  const minimum =
+    sizing && !invalidReturn && F != null && pressureForCalculation != null && etaVal != null
+      ? minimumCylinderBore(
+          F,
+          pressureForCalculation,
+          etaVal,
+          candidateRod,
+          retract,
+          both ? returnN! : undefined,
+        )
+      : null;
+  const extensionOnly = !retract && !both;
+  const rodFits =
+    candidateRod != null && candidateRod > 0 && (minimum == null || candidateRod < minimum);
+  const sizingRod = rodSource !== "input" && !rodFits ? null : candidateRod;
+  const rodError = sizing && !extensionOnly && !rodFits;
+  const displayedRod = sizing ? sizingRod : d;
+  const rodNote = (sizing ? !rodFits : !validGeometry)
+    ? nl
+      ? "Vul de werkelijke stangdiameter in, kleiner dan de boring. De uittrekkracht hangt alleen van de volle zuigeroppervlakte af bij gelijke druk en rendement."
+      : "Enter the actual rod diameter, smaller than the bore. At fixed pressure and efficiency, extension force depends only on the full piston area."
+    : rodSource === "input"
+      ? nl
+        ? "Ingevoerde stang"
+        : "Entered rod"
+      : nl
+        ? "Aangenomen stang uit de tabel. Vul de werkelijke maat in."
+        : "Assumed rod from the table. Enter the actual diameter.";
+  const minimumLabel = nl ? "Theoretische minimumboring" : "Theoretical minimum bore";
+  const stockNote = nl
+    ? "Vergelijking met standaardmaat. De stang is een tabelaanname, controleer het fabrikantblad."
+    : "Standard size comparison. The rod is assumed from the table. Check the manufacturer’s data sheet.";
+  const margin = (inside: boolean) => {
+    const target = inside && both ? returnN : F;
+    if (!selection || p == null || target == null || etaVal == null) return "";
+    const capacity =
+      (inside ? retractForce(selection.bore, selection.rod, p) : extendForce(selection.bore, p)) *
+      etaVal;
+    const reserve = Math.max(0, capacity - target);
+    const percent = (reserve / target) * 100;
+    return (
+      (nl ? "Krachtreserve" : "Force margin") +
+      " · " +
+      (inside ? t.retractForce : t.extendForce) +
+      " " +
+      fmt(reserve) +
+      " N" +
+      (Number.isFinite(percent) ? " (" + fmt(percent) + "%)" : "")
+    );
+  };
+  const margins = selection ? (both ? [false, true] : [retract]).map(margin).join(" · ") : "";
   function changeMode(next: string) {
-    if (recommended && p != null && etaVal != null && etaVal > 0 && etaVal <= 1) {
-      if (solvingForce && both)
-        setReturnForce(String(retractForce(recommended.bore, recommended.rod, p) * etaVal));
-      if (solvingPressure) setPressure(String(p));
-      if (solvingForce)
-        setForce(
-          String(
-            (retract
-              ? retractForce(recommended.bore, recommended.rod, p)
-              : extendForce(recommended.bore, p)) * etaVal,
-          ),
-        );
+    if (sizing) {
+      setDiameter(minimum != null && !rodError ? solvedInput(minimum, diameter, locale) : "");
+      if (rodSource !== "input") {
+        setShaft(sizingRod == null ? "" : solvedInput(sizingRod, shaft, locale));
+        setRodSource("assumed");
+      }
     }
+    if (!sizing && rodSource === "auto" && d != null) {
+      setShaft(solvedInput(d, shaft, locale));
+      setRodSource("assumed");
+    }
+    if (solvingPressure) setPressure(p == null ? "" : solvedInput(p, pressure, locale));
+    if (solvingForce && !keepLoads) {
+      const valid = recommended && p != null && etaVal != null && etaVal > 0 && etaVal <= 1;
+      if (both)
+        setReturnForce(
+          valid
+            ? solvedInput(
+                retractForce(recommended.bore, recommended.rod, p) * etaVal,
+                returnForce,
+                locale,
+              )
+            : "",
+        );
+      setForce(
+        valid
+          ? solvedInput(
+              (retract
+                ? retractForce(recommended.bore, recommended.rod, p)
+                : extendForce(recommended.bore, p)) * etaVal,
+              force,
+              locale,
+            )
+          : "",
+      );
+    }
+    // A non-controlling load can be smaller than capacity. Keep it until the point is edited.
+    setKeepLoads(
+      next === "force" &&
+        both &&
+        !invalidReturn &&
+        !rodError &&
+        (sizing ? minimum != null : p != null),
+    );
     setMode(next);
   }
   const label = (x: { label: string; labelEn: string }) => (locale === "nl" ? x.label : x.labelEn);
@@ -483,10 +585,24 @@ export function PneumaticCylinderCalc() {
           ]
         : [F != null ? t.copyLoad(fmt(F), fmt(p, 4)) : fmt(p, 4) + " bar"]),
       ...(pressureNote ? [pressureNote] : []),
+      ...(sizing && minimum != null
+        ? [
+            minimumLabel +
+              " Ø" +
+              fmt(minimum, 4) +
+              " mm · " +
+              (!extensionOnly && sizingRod != null
+                ? t.rod + " Ø" + fmt(sizingRod, 4) + " mm · "
+                : "") +
+              rodNote,
+            stockNote,
+            margins,
+          ]
+        : [rodNote]),
       sizing
         ? t.copyBore(recommended.bore, recommended.series)
         : "Ø" + fmt(recommended.bore) + " mm",
-      t.copyRod(rod),
+      t.copyRod(fmt(recommended.rod, 4)),
       t.copyExtend(fmt(extend)),
     ];
     if (buckling) {
@@ -498,7 +614,11 @@ export function PneumaticCylinderCalc() {
     }
     if (efficiencyResult) {
       lines.push(
-        t.copyEfficiency(efficiency, fmt(efficiencyResult.effUit), fmt(efficiencyResult.effIn)),
+        t.copyEfficiency(
+          fmt(etaVal!, 8),
+          fmt(efficiencyResult.effUit),
+          fmt(efficiencyResult.effIn),
+        ),
       );
     }
     if (airResult) {
@@ -515,13 +635,20 @@ export function PneumaticCylinderCalc() {
     buckling,
     efficiencyResult,
     airResult,
-    efficiency,
+    etaVal,
     locale,
     directionLabel,
     sizing,
     both,
     pressureNote,
     returnN,
+    minimum,
+    sizingRod,
+    extensionOnly,
+    rodNote,
+    stockNote,
+    minimumLabel,
+    margins,
   ]);
 
   return (
@@ -541,30 +668,60 @@ export function PneumaticCylinderCalc() {
             </SelectInput>
           </Field>
           <Field label={nl ? "Richting" : "Direction"}>
-            <SelectInput id="pneu-dir" value={direction} onChange={setDirection}>
+            <SelectInput
+              id="pneu-dir"
+              value={direction}
+              onChange={(value) => {
+                setDirection(value);
+                setKeepLoads(false);
+              }}
+            >
               <option value="extend">{t.extendForce}</option>
               <option value="retract">{t.retractForce}</option>
               <option value="both">{nl ? "Beide richtingen" : "Both directions"}</option>
             </SelectInput>
           </Field>
           {!sizing && (
-            <>
-              <ValidatedNumField
-                label={t.thBore + " D (mm)"}
-                id="pneu-bore"
-                value={diameter}
-                onChange={setDiameter}
-                error={D == null || D <= 0 ? t.positiveNumber : undefined}
-              />
-              <ValidatedNumField
-                label={t.rod + " d (mm)"}
-                id="pneu-rod"
-                value={shaft}
-                onChange={setShaft}
-                error={!validGeometry ? "0 < d < D" : undefined}
-              />
-            </>
+            <ValidatedNumField
+              label={t.thBore + " D (mm)"}
+              id="pneu-bore"
+              value={diameter}
+              onChange={(value) => {
+                setDiameter(value);
+                setKeepLoads(false);
+              }}
+              error={D == null || D <= 0 ? t.positiveNumber : undefined}
+            />
           )}
+          <div>
+            <ValidatedNumField
+              label={t.rod + " d (mm)"}
+              id="pneu-rod"
+              value={
+                rodSource !== "input"
+                  ? displayedRod == null
+                    ? ""
+                    : solvedInput(displayedRod, null, locale)
+                  : shaft
+              }
+              onChange={(value) => {
+                setShaft(value);
+                setRodSource("input");
+                setKeepLoads(false);
+              }}
+              validateInitially={search.has("d")}
+              error={
+                sizing
+                  ? !rodFits
+                    ? "0 < d < D"
+                    : undefined
+                  : !validGeometry
+                    ? "0 < d < D"
+                    : undefined
+              }
+            />
+            <p className="mt-1 text-xs text-muted">{rodNote}</p>
+          </div>
           {!solvingForce && (
             <ValidatedNumField
               label={both ? t.extendForce + " (N)" : t.forceLabel}
@@ -606,6 +763,7 @@ export function PneumaticCylinderCalc() {
               validateInitially={search.has("p")}
               value={pressure}
               onChange={(v) => {
+                setKeepLoads(false);
                 setPressure(v);
                 setAvailable(v);
               }}
@@ -623,12 +781,16 @@ export function PneumaticCylinderCalc() {
             id="pneu-efficiency"
             validateInitially={search.has("eta")}
             value={efficiency}
-            onChange={setEfficiency}
+            onChange={(value) => {
+              setEfficiency(value);
+              setKeepLoads(false);
+            }}
             error={efficiencyError}
           />
         </div>
         {!validMode ||
         invalidReturn ||
+        rodError ||
         efficiencyError ||
         (!sizing && (!validGeometry || !recommended)) ||
         (!solvingForce && (F == null || F <= 0)) ||
@@ -641,15 +803,25 @@ export function PneumaticCylinderCalc() {
               : invalidReturn
                 ? t.positiveNumber
                 : (efficiencyError ??
-                  (!sizing && !validGeometry ? "0 < d < D" : t.fillForcePressure))}
+                  (rodError || (!sizing && !validGeometry) ? "0 < d < D" : t.fillForcePressure))}
           </p>
         ) : !recommended ? (
           <p className="mt-5 text-sm text-muted" role="status">
-            {t.noBore(String(p))}
+            {minimum != null && (
+              <>
+                {minimumLabel} Ø{fmt(minimum, 4)} mm ·{" "}
+              </>
+            )}
+            {t.noBore(fmt(pressureForCalculation, 4))}
           </p>
         ) : (
           <>
             <p className="mt-5 text-sm text-muted">
+              {selection && (
+                <>
+                  {stockNote} <br />
+                </>
+              )}
               {recommended.series} · Ø{fmt(recommended.bore)} mm · {t.rod} Ø{fmt(recommended.rod)}{" "}
               mm
             </p>
@@ -698,8 +870,11 @@ export function PneumaticCylinderCalc() {
                   ? [
                       { label: t.recommendedBore, value: "Ø" + selection.bore + " mm" },
                       {
-                        label: (nl ? "Minimum bij stang Ø" : "Minimum with rod Ø") + selection.rod,
-                        value: "Ø" + fmt(selection.lower, 4) + " mm",
+                        label:
+                          extensionOnly || sizingRod == null
+                            ? minimumLabel
+                            : minimumLabel + " · " + t.rod + " Ø" + fmt(sizingRod, 4) + " mm",
+                        value: minimum == null ? "—" : "Ø" + fmt(minimum, 4) + " mm",
                       },
                     ]
                   : []),
@@ -728,6 +903,7 @@ export function PneumaticCylinderCalc() {
                 },
               ]}
             />
+            {margins && <p className="mt-3 text-sm">{margins}</p>}
             {pressureNote && (
               <p role="status" className="my-3 text-sm">
                 {pressureNote}
@@ -740,7 +916,8 @@ export function PneumaticCylinderCalc() {
                 onClick={() => {
                   setDiameter(String(selection.bore));
                   setShaft(String(selection.rod));
-                  changeMode("pressure");
+                  setRodSource("assumed");
+                  setMode("pressure");
                 }}
               >
                 {nl ? "Bereken druk met adviesmaat" : "Use recommended size for pressure"} Ø
@@ -758,6 +935,13 @@ export function PneumaticCylinderCalc() {
                   {nl ? "Benodigd luchtdebiet" : "Required air flow"}
                 </h3>
                 <p className="mt-1 text-sm leading-relaxed text-muted">
+                  {selection &&
+                    (nl ? "Standaardmaat" : "Standard size") +
+                      " Ø" +
+                      selection.bore +
+                      "/" +
+                      selection.rod +
+                      " mm. "}
                   {nl
                     ? `Boring en stang gaan mee. Controleer de slag (${fmt(Number(flowInputs.stroke))} mm) en de kamerdruk (${fmt(pressureForCalculation, 4)} bar overdruk). Vul de gewenste snelheid in.`
                     : `Bore and rod carry over. Check the stroke (${fmt(Number(flowInputs.stroke))} mm) and chamber pressure (${fmt(pressureForCalculation, 4)} bar gauge). Enter the desired speed.`}

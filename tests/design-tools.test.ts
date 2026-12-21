@@ -72,3 +72,20 @@ test("cylinder swept volume at 1.013 bar absolute reference", () => {
   assert.equal(strokeFlow(50, 50, true, 200, 6, "speed", 100), null);
   assert.equal(strokeFlow(50, 20, true, 200, 6, "speed", 0), null);
 });
+
+test("decimal stack preserves exact closure and the sign of very small gaps", () => {
+  const terms = [
+    { size: 0.3, tolerance: 0.1 },
+    { size: -0.1, tolerance: 0.2 },
+    { size: -0.2, tolerance: 0 },
+  ];
+  assert.equal(stack(terms)!.nominal, 0);
+  assert.equal(stack(terms)!.worst, 0.3);
+  assert.equal(stack(terms, 0.3)!.last, 0);
+  assert.equal(stack(terms, 0.2999999999999999), null);
+  assert.equal(stack(terms, 0.3000000000000001)!.last, 1e-16);
+  terms.push({ size: -1e-12, tolerance: 0 });
+  assert.equal(stack(terms)!.nominal, -1e-12);
+  terms[0].size = 0.6;
+  assert.equal(stack(terms)!.min, -1e-12);
+});

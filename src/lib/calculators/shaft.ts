@@ -32,6 +32,21 @@ export function shaftTorsionStress(T: number, d: number): number | null {
   return (16 * T_Nmm) / (Math.PI * d ** 3);
 }
 
+/** First 0.01 mm solid size that passes the same check as the entered diameter. */
+export function shaftMinimumHundredth(T: number, tauAllow: number): number | null {
+  const diameter = shaftDiameterForTorque(T, tauAllow);
+  if (diameter == null || !Number.isFinite(diameter) || diameter <= 0) return null;
+  // A root on the grid can land a few ulps either side. Check both grid points.
+  const lower = Math.floor(diameter * 100);
+  for (const step of [lower, lower + 1]) {
+    if (!Number.isSafeInteger(step)) return null;
+    const candidate = step / 100;
+    const stress = shaftTorsionStress(T, candidate);
+    if (stress != null && stress > 0 && stress <= tauAllow) return candidate;
+  }
+  return null;
+}
+
 export type ShaftStatus = "fail" | "caution" | "ok";
 
 /**
@@ -64,6 +79,10 @@ export function hollowShaftTorsionStress(
     inner >= outer
   )
     return null;
+  if (inner === 0) {
+    const solid = shaftTorsionStress(torque, outer);
+    return solid != null && Number.isFinite(solid) && solid > 0 ? solid : null;
+  }
   const fourthDifference = (outer - inner) * (outer + inner) * (outer * outer + inner * inner);
   const stress = (16 * torque * 1000 * outer) / (Math.PI * fourthDifference);
   return Number.isFinite(stress) && stress > 0 ? stress : null;

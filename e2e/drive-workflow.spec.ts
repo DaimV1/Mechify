@@ -44,7 +44,8 @@ test.describe("connected drive workflow", () => {
 
     await page.locator("#shaft-tau-allow").fill("40");
     await expect(page.getByText("Minimum solid diameter d_min")).toBeVisible();
-    await expect(page.getByText(/13[,.]45 mm/)).toBeVisible();
+    await expect(page.locator("dd").filter({ hasText: /^13[,.]45 mm$/ })).toBeVisible();
+    await expect(page.locator("figcaption")).toContainText(/Minimum Ø\s*13[,.]45 mm/);
   });
 
   test("motor sizing passes drum torque, not efficiency-adjusted power, to the shaft check", async ({

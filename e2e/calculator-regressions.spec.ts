@@ -86,10 +86,12 @@ test("bearing numerical result and warnings survive copy", async ({ page, contex
   await page.goto("/en/calculators/bearing-life?C=4&P=2&n=12000&C0=1&P0=2");
   await page.getByRole("button", { name: "Copy result", exact: true }).click();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toMatch(/^L10 = 8(?:[,.]00)? x 10\^6 rev \(11 h\)$/m);
+  expect(copied).toMatch(/^L10 = 8(?:[,.]00)? x 10\^6 rev \(11\.11 h\)$/m);
   expect(copied).toMatch(/S0 = C0\/P0 = 0[,.]5(?:0)?/);
   expect(copied).toMatch(/speed|Speed/);
-  expect(copied).toContain("static load exceeds the recommended lower bound");
+  const warning = "The equivalent static load P0 exceeds the static load rating C0.";
+  await expect(page.getByText(warning, { exact: false })).toBeVisible();
+  expect(copied).toContain(warning);
 });
 
 test("cylinder copy retains calculated force and column-capacity limitation", async ({
@@ -838,7 +840,7 @@ for (const locale of ["nl", "en"] as const) {
       await select.selectOption("95");
       await expect(select).not.toHaveAttribute("aria-invalid");
       await expect(copy).toBeVisible();
-      await expect(page.getByText(locale === "en" ? /77\.5 × 10⁶/ : /77,5 × 10⁶/)).toBeVisible();
+      await expect(page.getByText(/80 × 10⁶/)).toBeVisible();
       await expect.poll(() => new URL(page.url()).searchParams.get("rel")).toBe("95");
     });
   }

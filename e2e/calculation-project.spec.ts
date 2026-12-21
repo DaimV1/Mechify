@@ -121,7 +121,17 @@ test("comparison hides unconfirmed measurement verdicts and preserves explicit i
   await expect(comparison).toContainText("verdict 4");
 });
 
-for (const tool of ["motor-specification", "bolted-joint"]) {
+for (const tool of [
+  "motor-specification",
+  "bolted-joint",
+  "bearing-life",
+  "shaft-diameter",
+  "units",
+  "pneumatic-cylinder",
+  "drive-power",
+  "taper",
+  "tolerance-stack",
+]) {
   test(`older ${tool} versions prompt a recheck without removing results`, async ({ page }) => {
     await page.goto("/en/calculators/" + tool, { waitUntil: "networkidle" });
     await page.evaluate(
@@ -131,6 +141,7 @@ for (const tool of ["motor-specification", "bolted-joint"]) {
           JSON.stringify([
             {
               tool,
+              revision: ["motor-specification", "bolted-joint"].includes(tool) ? undefined : 2,
               project: "Legacy",
               locale: "en",
               inputs: [],

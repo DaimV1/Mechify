@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   hollowShaftTorsionStress,
-  shaftDiameterForTorque,
+  shaftMinimumHundredth,
   shaftSafetyStatus,
   shaftTorsionStress,
 } from "@/lib/calculators/shaft";
@@ -61,7 +61,7 @@ const T = {
     torque: "Koppel T (N·m)",
     tauAllow: "Toelaatbare schuifspanning τ_toel (N/mm²)",
     resultsSection: "Resultaat",
-    resultDiameter: "Minimale massieve diameter d_min",
+    resultDiameter: "Minimale massieve diameter d_min (naar boven op 0,01 mm)",
     combined: "Controleer de massieve as op buiging en torsie",
     combinedHelp:
       "Het koppel en de gekozen massieve diameter gaan mee. Controleer het piekkoppel en vul het gelijktijdige buigmoment in voor dezelfde doorsnede.",
@@ -99,7 +99,7 @@ const T = {
     torque: "Torque T (N·m)",
     tauAllow: "Allowable shear stress τ_allow (N/mm²)",
     resultsSection: "Result",
-    resultDiameter: "Minimum solid diameter d_min",
+    resultDiameter: "Minimum solid diameter d_min (rounded up to 0.01 mm)",
     combined: "Check the solid shaft for bending and torsion",
     combinedHelp:
       "Torque and the chosen solid diameter carry over. Verify peak torque and enter the simultaneous bending moment at the same section.",
@@ -123,7 +123,11 @@ const T = {
 };
 
 export function ShaftDiameterCalc() {
-  return <SolveFor tool="shaft"><Forward /></SolveFor>;
+  return (
+    <SolveFor tool="shaft">
+      <Forward />
+    </SolveFor>
+  );
 }
 
 function Forward() {
@@ -164,8 +168,19 @@ function Forward() {
   const tauVal = parseNum(tauAllow);
   const dCheckVal = parseNum(dCheck);
 
+  // Show enough digits to keep the value on the same side of each limit.
+  const nearLimit = (value: number, digits: number, limits: number[]) => {
+    for (let precision = digits; precision <= 8; precision++) {
+      const shown = fmt(value, precision);
+      if (limits.every((limit) => value === limit || shown !== fmt(limit, precision))) return shown;
+    }
+    return String(value).replace(".", locale === "nl" ? "," : ".");
+  };
+  const reserveText = (value: number) => nearLimit(value, 2, [0, 1, 1.2]);
+  const stressText = (value: number, digits: number) => nearLimit(value, digits, [0, tauVal ?? 0]);
+
   const dMin =
-    torqueVal != null && tauVal != null ? shaftDiameterForTorque(torqueVal, tauVal) : null;
+    torqueVal != null && tauVal != null ? shaftMinimumHundredth(torqueVal, tauVal) : null;
 
   const checkStress =
     torqueVal != null && dCheckVal != null && dCheckVal > 0
@@ -178,10 +193,18 @@ function Forward() {
   const checkStatus = checkSF != null ? shaftSafetyStatus(checkSF) : null;
 
   const canCheckCombined =
-    torqueVal != null && torqueVal >= 1e-12 && torqueVal <= 1e12 &&
-    dCheckVal != null && dCheckVal >= 1e-12 && dCheckVal <= 1e12 &&
-    dMin != null && Number.isFinite(dMin) && dMin > 0 &&
-    checkSF != null && Number.isFinite(checkSF) && checkSF > 0;
+    torqueVal != null &&
+    torqueVal >= 1e-12 &&
+    torqueVal <= 1e12 &&
+    dCheckVal != null &&
+    dCheckVal >= 1e-12 &&
+    dCheckVal <= 1e12 &&
+    dMin != null &&
+    Number.isFinite(dMin) &&
+    dMin > 0 &&
+    checkSF != null &&
+    Number.isFinite(checkSF) &&
+    checkSF > 0;
 
   const outerVal = parseNum(outer);
   const innerVal = parseNum(inner);
@@ -210,7 +233,7 @@ function Forward() {
       lines.splice(
         1,
         0,
-        t.copyCheck(dCheck, fmt(checkStress, 1), fmt(checkSF)),
+        t.copyCheck(dCheck, stressText(checkStress, 1), reserveText(checkSF)),
         t.reserveHelp,
         checkStatus === "fail" ? t.sfFail : checkStatus === "caution" ? t.sfCaution : t.sfOk,
       );
@@ -223,7 +246,7 @@ function Forward() {
       );
       if (hollowStress != null && hollowReserve != null) {
         lines.push(
-          `Dₒ=${outer} mm, Dᵢ=${inner} mm: τ=${fmt(hollowStress, 2)} N/mm², R=${fmt(hollowReserve)}`,
+          `Dₒ=${outer} mm, Dᵢ=${inner} mm: τ=${stressText(hollowStress, 2)} N/mm², R=${reserveText(hollowReserve)}`,
           t.reserveHelp,
           hollowVerdict,
         );
@@ -299,20 +322,18 @@ function Forward() {
           }
         />
       </div>
-      {dMin != null && Number.isFinite(dMin) && dMin > 0 &&
+      {dMin != null &&
+        Number.isFinite(dMin) &&
+        dMin > 0 &&
         (dCheck.trim() === "" || (checkSF != null && Number.isFinite(checkSF))) && (
-          <ShaftDrawing
-            diameter={dCheckVal ?? dMin}
-            selected={dCheckVal != null}
-            minimum={dMin}
-          />
+          <ShaftDrawing diameter={dCheckVal ?? dMin} selected={dCheckVal != null} minimum={dMin} />
         )}
       {checkStress != null && checkSF != null ? (
         <>
           <ResultGrid
             items={[
-              { label: t.resultStress, value: `${fmt(checkStress, 1)} N/mm²` },
-              { label: t.resultSF, value: fmt(checkSF) },
+              { label: t.resultStress, value: `${stressText(checkStress, 1)} N/mm²` },
+              { label: t.resultSF, value: reserveText(checkSF) },
             ]}
           />
           <Note>{t.reserveHelp}</Note>
@@ -400,8 +421,8 @@ function Forward() {
           <>
             <ResultGrid
               items={[
-                { label: t.hollowResult, value: `${fmt(hollowStress, 2)} N/mm²` },
-                { label: t.resultSF, value: fmt(hollowReserve) },
+                { label: t.hollowResult, value: `${stressText(hollowStress, 2)} N/mm²` },
+                { label: t.resultSF, value: reserveText(hollowReserve) },
               ]}
             />
             {outerVal != null && innerVal != null && (

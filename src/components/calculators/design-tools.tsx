@@ -177,6 +177,12 @@ export function DesignTool({ id }: { id: string }) {
       "Lineaire keten, symmetrische toleranties. RSS veronderstelt onafhankelijke, gecentreerde afwijkingen met dezelfde σ-factor. Gebruik worst case voor gegarandeerde grenzen.",
       "Linear stack with symmetric tolerances. RSS assumes independent centred variations at equal sigma multiples. Use worst case for guaranteed limits.",
     );
+    if (reverse && a?.last === 0)
+      note =
+        t(
+          "Er blijft geen tolerantie over voor de laatste maat. ",
+          "No tolerance remains for the last dimension. ",
+        ) + note;
   } else if (id === "material-weight") {
     const shape = choice("shape", t("Vorm", "Shape"), [
       ["plate", t("Plaat / blok", "Plate / block")],

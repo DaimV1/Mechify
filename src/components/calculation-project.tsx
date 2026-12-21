@@ -8,7 +8,7 @@ import "./calculation-project.css";
 
 const key = "mechify-projects-v1";
 type Snapshot = {
-  revision?: 2;
+  revision?: 2 | 3;
   tool: string;
   project: string;
   time: number;
@@ -17,6 +17,25 @@ type Snapshot = {
   inputs: string[];
   results: string[];
 };
+
+const changedInRevision3 = new Set([
+  "bearing-life",
+  "shaft-diameter",
+  "units",
+  "pneumatic-cylinder",
+  "drive-power",
+  "taper",
+  "tolerance-stack",
+]);
+
+function needsRecheck(s: Snapshot) {
+  if (changedInRevision3.has(s.tool)) return s.revision !== 3;
+  return (
+    s.revision !== 2 &&
+    s.revision !== 3 &&
+    (s.tool === "motor-specification" || s.tool === "bolted-joint")
+  );
+}
 
 // Suppress the old inferred p6 result in comparisons without rewriting stored history.
 function disputedFit(s: Snapshot) {
@@ -122,7 +141,7 @@ function capture(tool: Tool, project: string, locale: Snapshot["locale"]): Snaps
   }
   if (!results.length) return null;
   return {
-    revision: 2,
+    revision: 3,
     tool: tool.id,
     project: project.trim(),
     locale,
@@ -316,15 +335,14 @@ export function CalculationProject({ tool, children }: { tool: Tool; children: R
                       {s.locale.toUpperCase()}
                     </strong>
                     <div lang={s.locale}>
-                      {s.revision !== 2 &&
-                        (s.tool === "motor-specification" || s.tool === "bolted-joint") && (
-                          <p lang={locale}>
-                            {t(
-                              "Oudere berekening. Heropen de versie en controleer de invoer en uitkomsten vóór gebruik.",
-                              "Older calculation. Reopen this version and check the inputs and results before use.",
-                            )}
-                          </p>
-                        )}
+                      {needsRecheck(s) && (
+                        <p lang={locale}>
+                          {t(
+                            "Oudere berekening. Heropen de versie en controleer de invoer en uitkomsten vóór gebruik.",
+                            "Older calculation. Reopen this version and check the inputs and results before use.",
+                          )}
+                        </p>
+                      )}
                       {unconfirmedMeasurement(s) ? (
                         <p lang={locale}>
                           {t(

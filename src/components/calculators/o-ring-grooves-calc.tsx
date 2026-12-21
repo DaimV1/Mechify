@@ -28,6 +28,11 @@ import {
 import { SourceMetaBadge } from "@/components/calculators/source-meta";
 import { metaCopyLine, type EngineeringSourceMeta } from "@/lib/engineering-meta";
 
+function formatFill(locale: "nl" | "en", fill: number) {
+  const shown = numberFor(locale, fmtOring, fill, 2);
+  return shown === "100" && fill !== 100 ? (fill > 100 ? ">100" : "<100") : shown;
+}
+
 /**
  * M-02 (audit, 17 sept 2026): the tool registry badged this whole tool
  * "ISO 3601-1", which only actually governs the standard cord diameters.
@@ -329,7 +334,7 @@ export function OringGroovesCalc() {
         depthLabel,
         numberFor(locale, fmtOring, result.depth),
         numberFor(locale, fmtOring, result.width),
-        numberFor(locale, fmtOring, result.fillPercent, 2),
+        formatFill(locale, result.fillPercent),
       ),
       t.estimate,
       ...(outOfRange
@@ -494,7 +499,7 @@ export function OringGroovesCalc() {
           <>
             {result.overfilled ? (
               <p className="mt-3 text-sm font-medium leading-relaxed text-danger" role="alert">
-                {t.overfilled(numberFor(locale, fmtOring, result.fillPercent, 2))}
+                {t.overfilled(formatFill(locale, result.fillPercent))}
               </p>
             ) : outOfRange ? (
               <p className="mt-3 text-sm leading-relaxed text-muted" role="status">
@@ -511,7 +516,7 @@ export function OringGroovesCalc() {
                 { label: t.grooveWidth, value: `${numberFor(locale, fmtOring, result.width)} mm` },
                 {
                   label: t.fillPercent,
-                  value: `${numberFor(locale, fmtOring, result.fillPercent, 2)} %`,
+                  value: `${formatFill(locale, result.fillPercent)} %`,
                 },
               ]}
             />
@@ -574,7 +579,7 @@ export function OringGroovesCalc() {
                       <td>{r ? `${numberFor(locale, fmtOring, r.width)} mm` : "—"}</td>
                       <td className={r?.overfilled ? "text-danger" : undefined}>
                         {r
-                          ? `${numberFor(locale, fmtOring, r.fillPercent, 2)} %${r.overfilled ? " ⚠" : ""}`
+                          ? `${formatFill(locale, r.fillPercent)} %${r.overfilled ? " ⚠" : ""}`
                           : "—"}
                       </td>
                     </tr>

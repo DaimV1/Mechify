@@ -46,7 +46,7 @@ test("Every converter pair roundtrips signed values", () => {
   for (const c of CATEGORIES)
     for (const a of c.units)
       for (const b of c.units)
-        for (const v of [-40, 0, 1, 123.45])
+        for (const v of a.symbol === "K" ? [0, 1, 123.45] : [-40, 0, 1, 123.45])
           close(convert(convert(v, a, b), b, a), v);
 });
 test("180 degree bending is excluded; regular cases unchanged", () => {

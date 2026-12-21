@@ -1,6 +1,6 @@
 import { ArrowLeftRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearch } from "@/lib/reference-router";
+import { useNavigate } from "@/lib/reference-router";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { tx, useLocale } from "@/lib/i18n/locale";
@@ -11,7 +11,7 @@ import {
   factorLine,
   formatQty,
   parseQty,
-  unitById,
+  belowAbsoluteZero,
   type CategoryId,
 } from "@/lib/toolkit/units";
 import { CalcEyebrow, CalcPanel, CopyLink, CopyResult, Field, Note, SelectInput } from "./calc-ui";
@@ -36,17 +36,18 @@ const controlClass =
 
 export function EenhedenCalc() {
   const { locale } = useLocale();
-  const search = useSearch({ from: "/toolkit/eenheden" });
-  // Restore exponent notation and malformed values verbatim so reload never invents a default.
+  // Keep invalid selections visible until corrected. Never convert under a guessed unit.
   const [params] = useSearchParams();
-  const initialValue = params.get("val");
+  const read = (key: string) => (params.getAll(key).length > 1 ? "" : params.get(key));
+  const initialValue = read("val");
   const navigate = useNavigate({ from: "/toolkit/eenheden" });
-  const initialSide: "from" | "to" = search.side === "to" ? "to" : "from";
-  const [catId, setCatId] = useState<CategoryId>((search.cat as CategoryId) ?? "lengte");
-  const [fromId, setFromId] = useState(search.from ?? "in");
-  const [toId, setToId] = useState(search.to ?? "mm");
+  const initialSide = read("side") ?? "from";
+  const [catId, setCatId] = useState(read("cat") ?? "lengte");
+  const category = CATEGORIES.find((item) => item.id === catId);
+  const [fromId, setFromId] = useState(read("from") ?? category?.defaultFrom ?? "");
+  const [toId, setToId] = useState(read("to") ?? category?.defaultTo ?? "");
   const [rawFrom, setRawFrom] = useState(initialSide === "from" ? (initialValue ?? "80") : "");
-  const [edited, setEdited] = useState<"from" | "to">(initialSide);
+  const [edited, setEdited] = useState(initialSide);
   const [rawToEdit, setRawToEdit] = useState(initialSide === "to" ? (initialValue ?? "") : "");
 
   useEffect(() => {
@@ -65,18 +66,26 @@ export function EenhedenCalc() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catId, fromId, toId, edited, rawFrom, rawToEdit]);
 
-  const category = categoryById(catId);
-  const note = tx(locale, category.note, category.noteEn);
-  const from = unitById(category, fromId);
-  const to = unitById(category, toId);
-
-  const fromValue = parseQty(rawFrom);
-  const toTyped = parseQty(rawToEdit);
-
+  const note = category ? tx(locale, category.note, category.noteEn) : "";
+  const from = category?.units.find((unit) => unit.id === fromId);
+  const to = category?.units.find((unit) => unit.id === toId);
+  const validSide = edited === "from" || edited === "to";
+  const typed = parseQty(edited === "from" ? rawFrom : rawToEdit);
+  const sourceUnit = edited === "from" ? from : to;
+  const tooCold = typed != null && sourceUnit && belowAbsoluteZero(typed, sourceUnit);
+  const sourceValue = validSide && from && to && !tooCold ? typed : null;
   const fromShown =
-    edited === "from" ? fromValue : toTyped == null ? null : convert(toTyped, to, from);
+    sourceValue == null || !from || !to
+      ? null
+      : edited === "from"
+        ? sourceValue
+        : convert(sourceValue, to, from);
   const toShown =
-    edited === "to" ? toTyped : fromValue == null ? null : convert(fromValue, from, to);
+    sourceValue == null || !from || !to
+      ? null
+      : edited === "to"
+        ? sourceValue
+        : convert(sourceValue, from, to);
 
   const rawFromDisplay =
     edited === "from" ? rawFrom : fromShown == null ? "" : formatQty(fromShown, locale);
@@ -103,6 +112,7 @@ export function EenhedenCalc() {
   }
 
   function swap() {
+    if (!from || !to || !validSide) return;
     setFromId(to.id);
     setToId(from.id);
     if (edited === "from") {
@@ -114,12 +124,9 @@ export function EenhedenCalc() {
     }
   }
 
-  const sourceValue = edited === "from" ? fromValue : toTyped;
-  const sourceUnit = edited === "from" ? from : to;
-
   const table = useMemo(() => {
-    if (sourceValue == null) return [];
-    return category.units.map((unit) => ({
+    if (!category || !sourceUnit || sourceValue == null) return [];
+    return category?.units.map((unit) => ({
       unit,
       value: convert(sourceValue, sourceUnit, unit),
     }));
@@ -127,6 +134,8 @@ export function EenhedenCalc() {
 
   const copy = useMemo(() => {
     if (
+      !from ||
+      !to ||
       fromShown == null ||
       toShown == null ||
       !Number.isFinite(fromShown) ||
@@ -154,14 +163,23 @@ export function EenhedenCalc() {
         <Note>
           {tx(
             locale,
-            "SI, metrisch en imperial. Temperatuur via kelvin; de rest lineair. Komma en punt mogen allebei. Typ links of rechts; de andere kant volgt.",
-            "SI, metric and imperial. Temperature via kelvin; the rest is linear. Comma and point both work. Type left or right; the other side follows.",
+            "SI, metrisch en imperial. Temperatuur vanaf 0 K. Komma en punt mogen allebei. Typ links of rechts; de andere kant volgt.",
+            "SI, metric and imperial. Temperatures start at 0 K. Comma and point both work. Type left or right; the other side follows.",
           )}
         </Note>
 
         <div className="mt-6">
           <Field label={tx(locale, "Grootheid", "Quantity")}>
-            <SelectInput value={catId} onChange={(v) => pickCategory(v as CategoryId)}>
+            <SelectInput
+              value={category?.id ?? ""}
+              aria-invalid={!category || undefined}
+              onChange={(v) => pickCategory(v as CategoryId)}
+            >
+              {!category && (
+                <option value="" disabled>
+                  {tx(locale, "Kies een grootheid", "Choose a quantity")}
+                </option>
+              )}
               {CATEGORIES.map((cat) => (
                 <option key={cat.id} value={cat.id}>
                   {locale === "en" ? CAT_EN[cat.id] : cat.label}
@@ -174,18 +192,35 @@ export function EenhedenCalc() {
         <div className="mt-4 grid gap-6 sm:grid-cols-2 sm:gap-4">
           <div className="flex flex-col gap-4">
             <Field label={tx(locale, "Van", "From")}>
-              <SelectInput value={from.id} onChange={pickFrom}>
-                {category.units.map((unit) => (
+              <SelectInput
+                value={from?.id ?? ""}
+                disabled={!category}
+                aria-invalid={!from || undefined}
+                onChange={pickFrom}
+              >
+                {!from && (
+                  <option value="" disabled>
+                    {tx(locale, "Kies een eenheid", "Choose a unit")}
+                  </option>
+                )}
+                {category?.units.map((unit) => (
                   <option key={unit.id} value={unit.id}>
                     {unit.symbol} — {tx(locale, unit.name, unit.nameEn)}
                   </option>
                 ))}
               </SelectInput>
             </Field>
-            <Field label={tx(locale, `Waarde (${from.symbol})`, `Value (${from.symbol})`)}>
+            <Field
+              label={tx(
+                locale,
+                `Waarde (${from?.symbol ?? "—"})`,
+                `Value (${from?.symbol ?? "—"})`,
+              )}
+            >
               <QtyInput
                 value={rawFromDisplay}
-                unit={from.symbol}
+                unit={from?.symbol ?? ""}
+                invalid={edited === "from" && !copy}
                 onChange={(v) => {
                   setEdited("from");
                   setRawFrom(v);
@@ -195,18 +230,31 @@ export function EenhedenCalc() {
           </div>
           <div className="flex flex-col gap-4">
             <Field label={tx(locale, "Naar", "To")}>
-              <SelectInput value={to.id} onChange={pickTo}>
-                {category.units.map((unit) => (
+              <SelectInput
+                value={to?.id ?? ""}
+                disabled={!category}
+                aria-invalid={!to || undefined}
+                onChange={pickTo}
+              >
+                {!to && (
+                  <option value="" disabled>
+                    {tx(locale, "Kies een eenheid", "Choose a unit")}
+                  </option>
+                )}
+                {category?.units.map((unit) => (
                   <option key={unit.id} value={unit.id}>
                     {unit.symbol} — {tx(locale, unit.name, unit.nameEn)}
                   </option>
                 ))}
               </SelectInput>
             </Field>
-            <Field label={tx(locale, `Waarde (${to.symbol})`, `Value (${to.symbol})`)}>
+            <Field
+              label={tx(locale, `Waarde (${to?.symbol ?? "—"})`, `Value (${to?.symbol ?? "—"})`)}
+            >
               <QtyInput
                 value={rawToDisplay}
-                unit={to.symbol}
+                unit={to?.symbol ?? ""}
+                invalid={edited === "to" && !copy}
                 onChange={(v) => {
                   setEdited("to");
                   setRawToEdit(v);
@@ -217,13 +265,18 @@ export function EenhedenCalc() {
         </div>
 
         <div className="mt-4 print:hidden">
-          <Button type="button" variant="secondary" onClick={swap}>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={!from || !to || !validSide}
+            onClick={swap}
+          >
             <ArrowLeftRight className="size-4" />
             {tx(locale, "Wissel van/naar", "Swap from/to")}
           </Button>
         </div>
 
-        {copy ? (
+        {copy && from && to ? (
           <>
             {factorLine(from, to, locale) ? (
               <p className="mt-4 font-mono text-sm text-muted">{factorLine(from, to, locale)}</p>
@@ -236,81 +289,95 @@ export function EenhedenCalc() {
             </div>
           </>
         ) : (
-          <p className="mt-5 text-sm text-muted">
-            {tx(
-              locale,
-              "Voer een geldig getal in, bijvoorbeeld 1e-3.",
-              "Enter a valid number, e.g. 1e-3.",
-            )}
+          <p className="mt-5 text-sm text-muted" role="alert" id="conversion-error">
+            {!category || !from || !to
+              ? tx(
+                  locale,
+                  "Kies een geldige grootheid en twee bijbehorende eenheden.",
+                  "Choose a valid quantity and two matching units.",
+                )
+              : tooCold
+                ? tx(
+                    locale,
+                    "De temperatuur mag niet lager zijn dan 0 K (−273,15 °C of −459,67 °F).",
+                    "Temperature cannot be below 0 K (−273.15 °C or −459.67 °F).",
+                  )
+                : tx(
+                    locale,
+                    "Voer een geldig getal in, bijvoorbeeld 1e-3.",
+                    "Enter a valid number, e.g. 1e-3.",
+                  )}
           </p>
         )}
       </CalcPanel>
 
-      <section className="mt-12">
-        <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
-          {tx(
-            locale,
-            `Alle eenheden in ${category.label.toLowerCase()}`,
-            `All units in ${CAT_EN[category.id].toLowerCase()}`,
-          )}
-        </h2>
-        <p className="mt-2 text-sm text-muted">{note}</p>
-        <div className="table-scroll mt-4" tabIndex={0}>
-          <table className="ref-table">
-            <thead>
-              <tr>
-                <th>{tx(locale, "Eenheid", "Unit")}</th>
-                <th>{tx(locale, "Systeem", "System")}</th>
-                <th>{tx(locale, "Waarde", "Value")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {category.units.map((unit) => {
-                const shown = sourceValue == null ? null : convert(sourceValue, sourceUnit, unit);
-                const active = unit.id === to.id || unit.id === from.id;
-                return (
-                  <tr key={unit.id} className={active ? "is-active" : ""}>
-                    <th scope="row">
-                      {unit.symbol}
-                      <span className="ml-2 font-sans font-normal text-muted">
-                        {tx(locale, unit.name, unit.nameEn)}
-                      </span>
-                    </th>
-                    <td>{systemLabel(unit.system, locale)}</td>
-                    <td>{shown == null ? "—" : formatQty(shown, locale)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-4 text-xs leading-relaxed text-subtle">
-          {tx(locale, "Factoren:", "Factors:")}{" "}
-          <a
-            href="https://www.nist.gov/publications/international-system-units-si-2019-edition"
-            className="text-accent hover:underline"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {tx(locale, "BIPM SI-brochure (NIST SP 330)", "BIPM SI brochure (NIST SP 330)")}
-          </a>
-          ,{" "}
-          <a
-            href="https://physics.nist.gov/cuu/pdf/sp811.pdf"
-            className="text-accent hover:underline"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            NIST SP 811
-          </a>
-          .{" "}
-          {tx(
-            locale,
-            "Inch = 25,4 mm exact. Geen vervanging van een meetrapport of ijkcertificaat.",
-            "Inch = 25.4 mm exact. No substitute for a measurement report or calibration certificate.",
-          )}
-        </p>
-      </section>
+      {category && (
+        <section className="mt-12">
+          <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
+            {tx(
+              locale,
+              `Alle eenheden in ${category.label.toLowerCase()}`,
+              `All units in ${CAT_EN[category.id].toLowerCase()}`,
+            )}
+          </h2>
+          <p className="mt-2 text-sm text-muted">{note}</p>
+          <div className="table-scroll mt-4" tabIndex={0}>
+            <table className="ref-table">
+              <thead>
+                <tr>
+                  <th>{tx(locale, "Eenheid", "Unit")}</th>
+                  <th>{tx(locale, "Systeem", "System")}</th>
+                  <th>{tx(locale, "Waarde", "Value")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {category.units.map((unit, index) => {
+                  const shown = table[index]?.value;
+                  const active = unit.id === to?.id || unit.id === from?.id;
+                  return (
+                    <tr key={unit.id} className={active ? "is-active" : ""}>
+                      <th scope="row">
+                        {unit.symbol}
+                        <span className="ml-2 font-sans font-normal text-muted">
+                          {tx(locale, unit.name, unit.nameEn)}
+                        </span>
+                      </th>
+                      <td>{systemLabel(unit.system, locale)}</td>
+                      <td>{shown == null ? "—" : formatQty(shown, locale)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-4 text-xs leading-relaxed text-subtle">
+            {tx(locale, "Factoren:", "Factors:")}{" "}
+            <a
+              href="https://www.nist.gov/publications/international-system-units-si-2019-edition"
+              className="text-accent hover:underline"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {tx(locale, "BIPM SI-brochure (NIST SP 330)", "BIPM SI brochure (NIST SP 330)")}
+            </a>
+            ,{" "}
+            <a
+              href="https://physics.nist.gov/cuu/pdf/sp811.pdf"
+              className="text-accent hover:underline"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              NIST SP 811
+            </a>
+            .{" "}
+            {tx(
+              locale,
+              "Inch = 25,4 mm exact. Geen vervanging van een meetrapport of ijkcertificaat.",
+              "Inch = 25.4 mm exact. No substitute for a measurement report or calibration certificate.",
+            )}
+          </p>
+        </section>
+      )}
     </>
   );
 }
@@ -318,16 +385,20 @@ export function EenhedenCalc() {
 function QtyInput({
   value,
   unit,
+  invalid,
   onChange,
 }: {
   value: string;
   unit: string;
+  invalid: boolean;
   onChange: (v: string) => void;
 }) {
   return (
     <div className="relative">
       <input
         type="text"
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? "conversion-error" : undefined}
         inputMode="decimal"
         autoComplete="off"
         spellCheck={false}

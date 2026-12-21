@@ -1,3 +1,4 @@
+import { solvedInput } from "@/lib/calculators/solved-input";
 import { useId, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { machining, boltCircle, taper } from "@/lib/calculators/machining";
@@ -37,8 +38,12 @@ function ShopTool({ tool }: { tool: "machining" | "bolt-circle" | "taper" }) {
   const { search, hash } = useLocation();
   const navigate = useNavigate();
   const [values, setValues] = useState(() => new URLSearchParams(search));
+  const solvedFields: Record<string, string> = {};
   function edit(key: string, raw: string) {
     const next = new URLSearchParams(values);
+    if (key === "solve" || key === "angle") {
+      for (const [field, value] of Object.entries(solvedFields)) next.set(field, value);
+    }
     next.set(key, raw);
     setValues(next);
     navigate({ search: next.toString(), hash }, { replace: true, preventScrollReset: true });
@@ -94,9 +99,12 @@ function ShopTool({ tool }: { tool: "machining" | "bolt-circle" | "taper" }) {
     integer = false,
   ) {
     const raw = values.get(key) ?? (initial === null ? "" : format(initial));
-    const n = /^[+-]?(?:\d+(?:[.,]\d{0,6})?|[.,]\d{1,6})$/.test(raw.trim())
-      ? Number(raw.replace(",", "."))
-      : NaN;
+    // Taper results can become inputs again. Accept their unrounded decimal strings.
+    const decimal =
+      tool === "taper"
+        ? /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/
+        : /^[+-]?(?:\d+(?:[.,]\d{0,6})?|[.,]\d{1,6})$/;
+    const n = decimal.test(raw.trim()) ? Number(raw.replace(",", ".")) : NaN;
     const bad = !(n >= min && n <= max) || (integer && !Number.isInteger(n));
     const error = id + "-" + key;
     if (bad) invalid = true;
@@ -112,7 +120,9 @@ function ShopTool({ tool }: { tool: "machining" | "bolt-circle" | "taper" }) {
           <span className="text-ink" id={error}>
             {integer
               ? t("Geheel getal", "Integer")
-              : t("Max. 6 decimalen", "Max. 6 decimal places")}{" "}
+              : tool === "taper"
+                ? t("Getal", "Number")
+                : t("Max. 6 decimalen", "Max. 6 decimal places")}{" "}
             · {format(min)} – {format(max)}
           </span>
         )}
@@ -307,6 +317,12 @@ function ShopTool({ tool }: { tool: "machining" | "bolt-circle" | "taper" }) {
           ? num("half", half + " (°)", 5, 0.000001, 89.999999)
           : num("full", full + " (°)", 10, 0.000001, 179.999999) / 2;
     const a = taper(D, d, L, angle);
+    const carry = (field: "large" | "small" | "length" | "half" | "full") => {
+      solvedFields[field] = invalid || !a ? "" : solvedInput(a[field], values.get(field), locale);
+    };
+    if (mode === "large" || mode === "small" || mode === "length") carry(mode);
+    if (mode === "angle" || values.get("angle") === "full") carry("half");
+    if (mode === "angle" || values.get("angle") !== "full") carry("full");
     if (a) {
       if (mode === "large") add(large, a.large, "mm");
       if (mode === "small") add(small, a.small, "mm");

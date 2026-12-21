@@ -624,10 +624,16 @@ export const articles = [
     ],
   },
   {
-    reviewedDate: { nl: "23 sept 2026", en: "23 Sept 2026" },
-    reviewedDateIso: "2026-09-23",
+    reviewedDate: { nl: "21 dec 2026", en: "21 Dec 2026" },
+    reviewedDateIso: "2026-12-21",
     slug: "lagerlevensduur-berekenen",
     standards: [
+      {
+        label: "SKF Rolling bearings 17000/1 EN",
+        url: "https://www.skf.com/binaries/pub12/Images/0901d196802809de-Rolling-bearings---17000_1-EN_tcm_12-121486.pdf#page=92",
+        nl: "Tabel 3, p. 90, betrouwbaarheidsfactor a1",
+        en: "Table 3, p. 90, reliability factor a1",
+      },
       {
         label: "ISO 281:2007",
         url: "https://www.iso.org/standard/38102.html",
@@ -642,8 +648,8 @@ export const articles = [
       },
     ],
     basis: {
-      nl: "ISO 281 — basis dynamische kentallevensduur L10/L10h en de a1-betrouwbaarheidsfactor, norm. Neemt draaggetal C en equivalente belasting P als gegeven aan; geen a_ISO-smerings-/verontreinigingsfactor en geen X/Y-belastingsomrekening.",
-      en: "ISO 281 — basic dynamic rating life L10/L10h and the a1 reliability factor, standard. Takes the dynamic load rating C and equivalent load P as given; no a_ISO lubrication/contamination factor and no X/Y load conversion.",
+      nl: "ISO 281 voor de dynamische basislevensduur L10/L10h en SKF tabel 3 voor de betrouwbaarheidsfactor a1. Neemt draaggetal C en equivalente belasting P als gegeven aan; geen a_ISO-smerings-/verontreinigingsfactor en geen X/Y-belastingsomrekening.",
+      en: "ISO 281 for basic dynamic rating life L10/L10h and SKF Table 3 for the reliability factor a1. Takes the dynamic load rating C and equivalent load P as given; no a_ISO lubrication/contamination factor and no X/Y load conversion.",
     },
     category: "Aandrijftechniek",
     title: {
@@ -679,10 +685,10 @@ export const articles = [
         },
       ],
       [
-        { nl: "Betrouwbaarheid boven 90% kost levensduur", en: "Reliability above 90% costs life" },
+        { nl: "Levensduur bij 95% betrouwbaarheid", en: "Life at 95% reliability" },
         {
-          nl: "De a1-factor schaalt L10 naar een hogere betrouwbaarheid: a1 = 0,62 bij 95%. Voor dit voorbeeld geeft dat L5h ≈ 5.425 · 0,62 ≈ 3.364 uur. Het lager verandert niet; de rapportage wordt strenger. Kies de betrouwbaarheid op basis van de gevolgen van een storing, niet standaard de hoogste waarde.",
-          en: "The a1 factor scales L10 to a higher reliability: a1 = 0.62 at 95%. For this example that gives L5h ≈ 5,425 · 0.62 ≈ 3,364 hours. The bearing itself doesn't change; the reporting gets stricter. Choose the reliability level based on the consequences of a failure, not by default the highest value.",
+          nl: "Bij 95% betrouwbaarheid is de uitvalkans 5%. Volgens SKF (tabel 3) is a1 dan 0,64. Alleen met deze factor wordt de schatting a1 × L10h ≈ 3.472 uur. Smering en verontreiniging zijn hierin niet verwerkt.",
+          en: "At 95% reliability, the probability of failure is 5%. SKF Table 3 gives a1 = 0.64. Applying this factor alone gives an estimate of a1 × L10h ≈ 3,472 hours. This excludes lubrication and contamination effects.",
         },
       ],
       [

@@ -1,6 +1,22 @@
 // Inputs in mm, N and s unless a unit is part of the variable name.
 const positive = (...values: number[]) => values.every((x) => Number.isFinite(x) && x > 0);
 
+// Align the decimal representations before adding so cancellation is exact,
+// without discarding tiny genuine gaps or overruns via an absolute epsilon.
+function decimalSum(values: number[]) {
+  const parts = values.map((value) => {
+    const [mantissa, exponent = "0"] = String(value).split("e");
+    const [whole, fraction = ""] = mantissa.split(".");
+    return { coefficient: BigInt(whole + fraction), power: Number(exponent) - fraction.length };
+  });
+  const power = Math.min(...parts.map((part) => part.power));
+  const sum = parts.reduce(
+    (total, part) => total + part.coefficient * 10n ** BigInt(part.power - power),
+    0n,
+  );
+  return Number(`${sum}e${power}`);
+}
+
 export function stack(terms: { size: number; tolerance: number }[], budget?: number) {
   if (
     terms.length < 2 ||
@@ -10,22 +26,22 @@ export function stack(terms: { size: number; tolerance: number }[], budget?: num
     )
   )
     return null;
-  const nominal = terms.reduce((s, t) => s + t.size, 0);
-  const used = terms.reduce(
-    (s, t, i) => (budget !== undefined && i === terms.length - 1 ? s : s + t.tolerance),
-    0,
-  );
-  if (!Number.isFinite(nominal) || !Number.isFinite(used)) return null;
-  const remainder = budget === undefined ? undefined : budget - used;
-  if (
-    remainder !== undefined &&
-    (!Number.isFinite(remainder) || remainder < -4 * Number.EPSILON * used)
-  )
-    return null;
-  const last = remainder === undefined ? terms[terms.length - 1].tolerance : Math.max(0, remainder);
-  const worst = budget ?? used;
+  if (budget !== undefined && !Number.isFinite(budget)) return null;
+  const sizes = terms.map((term) => term.size);
+  const tolerances = terms.map((term) => term.tolerance);
+  const nominal = decimalSum(sizes);
+  const last =
+    budget === undefined
+      ? tolerances[tolerances.length - 1]
+      : decimalSum([budget, ...tolerances.slice(0, -1).map((value) => -value)]);
+  if (last < 0) return null;
+  const limits = budget === undefined ? tolerances : [budget];
+  const worst = budget ?? decimalSum(limits);
+  const min = decimalSum([...sizes, ...limits.map((value) => -value)]);
+  const max = decimalSum([...sizes, ...limits]);
+  if (![nominal, worst, min, max].every(Number.isFinite)) return null;
   const rss = Math.hypot(...terms.slice(0, -1).map((t) => t.tolerance), last);
-  return { nominal, worst, rss, last, min: nominal - worst, max: nominal + worst };
+  return { nominal, worst, rss, last, min, max };
 }
 
 export function sectionArea(shape: string, b: number, h: number, t: number) {

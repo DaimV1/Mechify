@@ -1,3 +1,4 @@
+import { solvedInput } from "@/lib/calculators/solved-input";
 import { SolveFor } from "@/components/calculators/solve-for";
 import { CalculationVisual } from "./calculation-visual";
 import { useEffect, useState } from "react";
@@ -176,7 +177,12 @@ function ForwardDrive({ compact = false, kind = "drive" }: { compact?: boolean; 
               key={id}
               aria-pressed={target === id}
               onClick={() => {
-                setTarget(id);
+                if (id !== target) {
+                  // The previous result becomes an input. Never substitute a stale example.
+                  const raw = error ? "" : solvedInput(results[0][1], v[target], locale);
+                  setV({ ...v, [target]: raw });
+                  setTarget(id);
+                }
                 setStatus("");
               }}
             >

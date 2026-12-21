@@ -1,5 +1,5 @@
 {
-  "source": "ISO 281 bearing life (L10/L10h) reference formulas",
+  "source": "ISO 281 bearing life (L10/L10h) reference formulas, SKF Rolling bearings 17000/1 EN p. 90 table 3",
   "ballBearing": {
     "C": 10,
     "P": 2,
@@ -13,6 +13,6 @@
     "tolerance": 1e-3
   },
   "reliability95": {
-    "a1": 0.62
+    "a1": 0.64
   }
 }

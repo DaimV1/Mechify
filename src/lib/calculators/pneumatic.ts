@@ -133,21 +133,21 @@ export function cylinderSelection(
   if (returnLoad !== undefined && (retract || !Number.isFinite(returnLoad) || returnLoad <= 0))
     return null;
   if (![load, pressure, eta].every((x) => Number.isFinite(x) && x > 0) || eta > 1) return null;
+  // Allow the last floating-point bits from a pressure → force round trip.
+  const fits = (capacity: number, target: number) =>
+    Number.isFinite(capacity) && target - capacity <= 4 * Number.EPSILON * target;
   for (const row of ALL_BORES) {
     for (const rod of row.rods) {
       const capacity =
         (retract ? retractForce(row.bore, rod, pressure) : extendForce(row.bore, pressure)) * eta;
-      if (returnLoad !== undefined && !(retractForce(row.bore, rod, pressure) * eta >= returnLoad))
+      if (
+        returnLoad !== undefined &&
+        !fits(retractForce(row.bore, rod, pressure) * eta, returnLoad)
+      )
         continue;
-      if (Number.isFinite(capacity) && capacity >= load) {
-        const lower = Math.sqrt(
-          (40 / Math.PI) * (load / pressure / eta) + (retract ? rod ** 2 : 0),
-        );
-        const returnLower =
-          returnLoad === undefined
-            ? 0
-            : Math.sqrt((40 / Math.PI) * (returnLoad / pressure / eta) + rod ** 2);
-        return { ...row, rod, lower: Math.max(lower, returnLower) };
+      if (fits(capacity, load)) {
+        const lower = minimumCylinderBore(load, pressure, eta, rod, retract, returnLoad);
+        if (lower != null) return { ...row, rod, lower };
       }
     }
   }
@@ -165,4 +165,29 @@ export function cylinderPressure(
     return null;
   const pressure = load / ((retract ? retractForce(bore, rod, 1) : extendForce(bore, 1)) * eta);
   return pressure > 0 && Number.isFinite(pressure) ? pressure : null;
+}
+
+/** Continuous bore at a given rod diameter, independent of catalogue availability. */
+export function minimumCylinderBore(
+  load: number,
+  pressure: number,
+  eta: number,
+  rod: number | null,
+  retract: boolean,
+  returnLoad?: number,
+) {
+  if (![load, pressure, eta].every((n) => Number.isFinite(n) && n > 0) || eta > 1) return null;
+  if (returnLoad !== undefined && (retract || !Number.isFinite(returnLoad) || returnLoad <= 0))
+    return null;
+  if ((retract || returnLoad !== undefined) && (rod == null || !Number.isFinite(rod) || rod <= 0))
+    return null;
+  const diameterSquared = (force: number) => (40 / Math.PI) * (force / pressure / eta);
+  const primary = diameterSquared(load) + (retract ? rod! ** 2 : 0);
+  const secondary = returnLoad === undefined ? 0 : diameterSquared(returnLoad) + rod! ** 2;
+  const bore = Math.sqrt(Math.max(primary, secondary));
+  return bore > 0 &&
+    Number.isFinite(extendForce(bore, pressure)) &&
+    ((!retract && returnLoad === undefined) || bore > rod!)
+    ? bore
+    : null;
 }

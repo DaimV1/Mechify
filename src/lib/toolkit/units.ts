@@ -616,11 +616,15 @@ export const CATEGORIES: Category[] = [
 ];
 
 export function categoryById(id: CategoryId) {
-  return CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[0];
+  const category = CATEGORIES.find((c) => c.id === id);
+  if (!category) throw new RangeError("Unknown quantity");
+  return category;
 }
 
 export function unitById(category: Category, id: string) {
-  return category.units.find((u) => u.id === id) ?? category.units[0];
+  const unit = category.units.find((u) => u.id === id);
+  if (!unit) throw new RangeError("Unknown unit for this quantity");
+  return unit;
 }
 
 export function toBase(value: number, unit: Unit) {
@@ -632,7 +636,17 @@ export function fromBase(base: number, unit: Unit) {
 }
 
 export function convert(value: number, from: Unit, to: Unit) {
+  if (!Number.isFinite(value)) return NaN;
+  if (belowAbsoluteZero(value, from)) return NaN;
+  if (from === to) return value;
+  // Direct NIST equations avoid cancellation at 32 °F and preserve tiny °C values.
+  if (from.symbol === "°F" && to.symbol === "°C") return (value - 32) / 1.8;
+  if (from.symbol === "°C" && to.symbol === "°F") return value * 1.8 + 32;
   return fromBase(toBase(value, from), to);
+}
+
+export function belowAbsoluteZero(value: number, unit: Unit) {
+  return (unit.offset != null || unit.symbol === "K") && value < -(unit.offset ?? 0);
 }
 
 export function parseQty(raw: string): number | null {

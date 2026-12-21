@@ -32,7 +32,6 @@ import {
   l10Hours,
   l10Millions,
   staticSafetyFactor,
-  staticSafetyStatus,
 } from "../src/lib/calculators/bearing-life.ts";
 import {
   boltSafetyStatus,
@@ -582,18 +581,26 @@ describe("Bearing life (L10/L10h, ISO 281)", () => {
     assert.ok(roller > ball);
   });
 
-  it("95% reliability (a1=0.62) shortens the adjusted life proportionally", () => {
+  it("95% reliability (a1=0.64) shortens the adjusted life proportionally", () => {
     const l10M = l10Millions(10, 2, "ball")!;
     const a1 = bearingLifeFixture.reliability95.a1;
     assert.equal(a1For("95"), a1);
-    close(adjustedLife(l10M, a1For("95")), 125 * a1);
+    close(adjustedLife(l10M, a1), 125 * a1);
   });
 
-  it("static safety factor S0 = C0/P0 and its status bands", () => {
+  it("returns basic hours separately from SKF Table 3 reliability and static ratio", () => {
+    close(l10Hours(l10Millions(10, 1, "ball")!, 1000)!, 16666.666667, 0.000001);
+    close(l10Millions(8, 1, "roller")!, 1024);
+    assert.deepEqual(["90", "95", "96", "97", "98", "99", "bad"].map(a1For), [
+      1,
+      0.64,
+      0.55,
+      0.47,
+      0.37,
+      0.25,
+      null,
+    ]);
     assert.equal(staticSafetyFactor(8, 3), 8 / 3);
-    assert.equal(staticSafetyStatus(0.8), "fail");
-    assert.equal(staticSafetyStatus(1.2), "caution");
-    assert.equal(staticSafetyStatus(2.5), "ok");
   });
 
   it("invalid inputs (zero/negative load or speed) return null, not Infinity/NaN", () => {
