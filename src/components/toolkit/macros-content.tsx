@@ -12,7 +12,6 @@ import swExportStep from "../../../public/macros/solidworks-export-step.bas?raw"
 import swBatchPdf from "../../../public/macros/solidworks-batch-pdf.bas?raw";
 import swShowProperties from "../../../public/macros/solidworks-show-properties.bas?raw";
 import swSaveAll from "../../../public/macros/solidworks-save-all.bas?raw";
-import swFlatPatternDxf from "../../../public/macros/solidworks-flat-pattern-dxf.bas?raw";
 import invExportStep from "../../../public/macros/inventor-export-step.bas?raw";
 import invSaveAll from "../../../public/macros/inventor-save-all.bas?raw";
 import invShowIproperties from "../../../public/macros/inventor-show-iproperties.bas?raw";
@@ -67,16 +66,6 @@ function groups(locale: Locale) {
             locale,
             "Slaat gewijzigde documenten met een bestandspad op. Dit wijzigt de originele bestanden.",
             "Saves changed documents with a file path. This modifies the original files.",
-          ),
-        },
-        {
-          file: "/macros/solidworks-flat-pattern-dxf.bas",
-          code: swFlatPatternDxf,
-          name: tx(locale, "Exporteer vlak patroon naar DXF", "Export flat pattern to DXF"),
-          note: tx(
-            locale,
-            "Slaat het vlakke patroon van een plaatwerk-part op als .dxf.",
-            "Saves a sheet metal part's flat pattern as .dxf.",
           ),
         },
       ],
@@ -280,6 +269,12 @@ export function MacroDownloads() {
         {tr(
           "De doelversie verwijst naar API-documentatie. Werking in die versie is niet bevestigd. Maak een back-up en test in een aparte map met uitsluitend kopieën geopend.",
           "The target version refers to API documentation. Compatibility is unconfirmed. Back up your files and test in a separate folder with only copies open.",
+        )}
+      </p>
+      <p className="mt-2 text-sm">
+        {tr(
+          "SolidWorks DXF is tijdelijk niet beschikbaar. De eerdere macro kan het model uitgevouwen achterlaten. Gebruik eerdere downloads niet. We testen eerst het modelherstel en de DXF-uitvoer in SolidWorks.",
+          "SolidWorks DXF is temporarily unavailable. The previous macro may leave the model unfolded. Do not use earlier downloads. Model restoration and DXF output must first be tested in SolidWorks.",
         )}
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-3">

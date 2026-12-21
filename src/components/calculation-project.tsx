@@ -3,10 +3,12 @@ import { flushSync } from "react-dom";
 import { FolderOpen, Printer } from "lucide-react";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { TOOLS, toolHref, type Tool } from "@/lib/tools";
+import { drawingLimits, parseDimension } from "@/lib/calculators/measurement";
 import "./calculation-project.css";
 
 const key = "mechify-projects-v1";
 type Snapshot = {
+  revision?: 2;
   tool: string;
   project: string;
   time: number;
@@ -15,6 +17,27 @@ type Snapshot = {
   inputs: string[];
   results: string[];
 };
+
+// Suppress the old inferred p6 result in comparisons without rewriting stored history.
+function disputedFit(s: Snapshot) {
+  if (s.tool !== "fit-tolerances") return false;
+  const query = new URLSearchParams(s.query);
+  const d = Number(query.get("d")?.replace(",", "."));
+  return query.get("fit") === "H7/p6" && query.get("mode") !== "clearance" && d > 0 && d <= 3;
+}
+
+// Old versions silently supplied Ø25 and H7 when those query fields were absent.
+function unconfirmedMeasurement(s: Snapshot) {
+  if (s.tool !== "measurement") return false;
+  const query = new URLSearchParams(s.query);
+  const number = (key: string) => parseDimension(query.get(key) ?? "");
+  return (
+    query.has("assumed") ||
+    query.getAll("d").length !== 1 ||
+    query.getAll("mode").length !== 1 ||
+    !drawingLimits(query.get("mode") ?? "", number("d"), number("lower"), number("upper"))
+  );
+}
 
 function readProjects(): Snapshot[] {
   const data = JSON.parse(localStorage.getItem(key) ?? "[]");
@@ -99,6 +122,7 @@ function capture(tool: Tool, project: string, locale: Snapshot["locale"]): Snaps
   }
   if (!results.length) return null;
   return {
+    revision: 2,
     tool: tool.id,
     project: project.trim(),
     locale,
@@ -292,11 +316,36 @@ export function CalculationProject({ tool, children }: { tool: Tool; children: R
                       {s.locale.toUpperCase()}
                     </strong>
                     <div lang={s.locale}>
-                      {s.results.map((r, i) => (
-                        <div key={i} className="project-result">
-                          {r}
-                        </div>
-                      ))}
+                      {s.revision !== 2 &&
+                        (s.tool === "motor-specification" || s.tool === "bolted-joint") && (
+                          <p lang={locale}>
+                            {t(
+                              "Oudere berekening. Heropen de versie en controleer de invoer en uitkomsten vóór gebruik.",
+                              "Older calculation. Reopen this version and check the inputs and results before use.",
+                            )}
+                          </p>
+                        )}
+                      {unconfirmedMeasurement(s) ? (
+                        <p lang={locale}>
+                          {t(
+                            "Oude maatcontrole geblokkeerd. Heropen en bevestig de nominale maat en tolerantie van de tekening.",
+                            "Previous check blocked. Reopen and confirm the nominal size and tolerance from the drawing.",
+                          )}
+                        </p>
+                      ) : disputedFit(s) ? (
+                        <p lang={locale}>
+                          {t(
+                            "Oude p6-uitkomst geblokkeerd. Controleer de maat in ISO 286-2.",
+                            "Previous p6 result blocked. Check the limits in ISO 286-2.",
+                          )}
+                        </p>
+                      ) : (
+                        s.results.map((r, i) => (
+                          <div key={i} className="project-result">
+                            {r}
+                          </div>
+                        ))
+                      )}
                       {s.inputs.map((v, i) => (
                         <div key={i}>{v}</div>
                       ))}

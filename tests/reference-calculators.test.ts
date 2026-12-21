@@ -646,6 +646,26 @@ const boltedJointFixture = loadFixture<BoltedJointFixture>("bolted-joint");
 
 // ROAD-001 — bolted-joint static verification, VDI 2230-lite.
 describe("Bolted joint (VDI 2230-lite static verification)", () => {
+  it("M10 8.8 yields at assembly despite settlement and safe service stress", () => {
+    const input = { As: 58, Rp: 640, FV: 40, FZ: 11, FA: 5, phi: 0.2, FKreq: 5 };
+    const r = computeBoltedJoint(input);
+    assert.ok(r && r.sigmaS != null);
+    close(r.sigmaAssembly, 689.6551724, 1e-6);
+    close(r.assemblySafety, 0.928);
+    close(r.fKR, 25);
+    close(r.sigmaS, 517.2413793, 1e-6);
+    assert.equal(boltSafetyStatus(r.assemblySafety), "fail");
+    assert.equal(boltSafetyStatus(r.safetyFactor), "ok");
+    const separated = computeBoltedJoint({ ...input, FA: 50 });
+    assert.ok(separated?.separated);
+    assert.equal(separated.assemblySafety, r.assemblySafety);
+    assert.equal(separated.sigmaS, null);
+    const operating = computeBoltedJoint({ ...input, FV: 30, FZ: 0, phi: 1, FA: 10 });
+    assert.ok(operating);
+    assert.equal(boltSafetyStatus(operating.assemblySafety), "ok");
+    assert.equal(boltSafetyStatus(operating.safetyFactor), "fail");
+  });
+
   it("no external load: residual clamp load equals preload minus embedding loss, bolt force equals that too", () => {
     const c = boltedJointFixture.noExternalLoad;
     const r = computeBoltedJoint(c);

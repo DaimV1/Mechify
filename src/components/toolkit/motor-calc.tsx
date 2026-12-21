@@ -34,7 +34,7 @@ import {
 
 function parseNum(raw: string): number | null {
   const t = raw.trim().replace(",", ".");
-  if (t === "") return null;
+  if (!/^[+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(t)) return null;
   const n = Number(t);
   return Number.isFinite(n) ? n : null;
 }
@@ -78,7 +78,7 @@ function Forward() {
   const [initialFbInvalid] = useState(() => {
     const restored = search.fb;
     const value = restored === undefined ? null : parseNum(restored);
-    return restored !== undefined && (value == null || value <= 0);
+    return restored !== undefined && (value == null || value < 1);
   });
 
   useEffect(() => {
@@ -90,13 +90,13 @@ function Forward() {
     next.set("d", diameterMm);
     next.set("mass", mass);
     next.set("duty", duty);
-    set("mu", mu);
+    next.set("mu", mu);
     // Unlike optional fields, an explicitly blank incline angle is invalid
     // shared state and must remain distinguishable from a missing default.
     next.set("alpha", alpha);
     next.set("eta", eta);
     next.set("fb", fb);
-    set("a", accel);
+    next.set("a", accel);
     set("rm", rollerMass);
     navigate({ search: `?${next}`, hash: location.hash }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -121,14 +121,15 @@ function Forward() {
   const vRaw = parseNum(speed);
   const dRaw = parseNum(diameterMm);
   const mRaw = parseNum(mass);
-  const muRaw = parseNum(mu);
+  const hoist = duty === "hijsen";
+  const muRaw = hoist ? 0 : parseNum(mu);
   const alphaRaw = parseNum(alpha);
   const etaRaw = parseNum(eta);
   const fbRaw = parseNum(fb);
   const aRaw = parseNum(accel);
   const rollerMassRaw = parseNum(rollerMass);
   const showRollerMass = aRaw != null && aRaw !== 0;
-  const alphaInvalid = duty === "helling" && alphaRaw == null;
+  const alphaInvalid = duty === "helling" && (alphaRaw == null || alphaRaw > 90);
 
   const v_ms = vRaw != null ? toMetersPerSecond(vRaw, speedUnit) : null;
   const D_m = dRaw != null ? dRaw / 1000 : null;
@@ -157,7 +158,15 @@ function Forward() {
         })
       : null;
 
-  const copy = useMemo(() => (result ? copyLine(result, locale) : ""), [result, locale]);
+  const hoistNote = tx(
+    locale,
+    "Hijsen bij één werkpunt met directe kabel (1 op 1). Controleer rem, aanloop, inschakelduur en veiligheid apart.",
+    "Hoisting at one operating point with a single line (1 to 1). Check braking, starting, duty cycle and safety separately.",
+  );
+  const copy = useMemo(
+    () => (result ? copyLine(result, locale) + (hoist ? "\n" + hoistNote : "") : ""),
+    [result, locale, hoist, hoistNote],
+  );
 
   const showMuMain = duty === "helling";
   const showMuAdvanced = duty !== "hijsen" && duty !== "helling";
@@ -175,19 +184,27 @@ function Forward() {
       <CalcPanel>
         <CalcEyebrow />
         <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink">
-          {tx(locale, "Bedrijfspunt van de rol", "Roller operating point")}
+          {dutyLabel[duty]}
         </h2>
         <Note>
-          {tx(
-            locale,
-            "Horizontale aangedreven rol of trommel. Berekent n, F, T en P. Geen cataloguskeuze en geen typecode. g = 9,81 m/s².",
-            "Horizontal driven roller or drum. Calculates n, F, T and P. No catalog selection and no type code. g = 9.81 m/s².",
+          {hoist ? (
+            <span data-report-result={result ? true : undefined}>{hoistNote}</span>
+          ) : (
+            tx(
+              locale,
+              "Aangedreven rol of trommel. Berekent n, F, T en P bij één werkpunt.",
+              "Driven roller or drum. Calculates n, F, T and P at one operating point.",
+            )
           )}
         </Note>
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           <div className="flex items-start gap-2">
             <ValidatedNumField
-              label={tx(locale, "Transportsnelheid", "Conveyor speed")}
+              label={
+                hoist
+                  ? tx(locale, "Hijssnelheid", "Hoisting speed")
+                  : tx(locale, "Transportsnelheid", "Conveyor speed")
+              }
               id="motor-speed"
               validateInitially={search.speed !== undefined}
               value={speed}
@@ -208,7 +225,11 @@ function Forward() {
             </div>
           </div>
           <ValidatedNumField
-            label={tx(locale, "Roldiameter (mm)", "Roller diameter (mm)")}
+            label={
+              hoist
+                ? tx(locale, "Effectieve trommeldiameter (mm)", "Effective drum diameter (mm)")
+                : tx(locale, "Roldiameter (mm)", "Roller diameter (mm)")
+            }
             id="motor-diameter"
             validateInitially={search.d !== undefined}
             value={diameterMm}
@@ -248,7 +269,7 @@ function Forward() {
           ) : null}
           {showAlpha ? (
             <ValidatedNumField
-              label={tx(locale, "Helling α (°)", "Incline α (°)")}
+              label={tx(locale, "Helling α (0–90°)", "Incline α (0–90°)")}
               id="motor-alpha"
               validateInitially={search.alpha !== undefined}
               value={alpha}
@@ -294,8 +315,12 @@ function Forward() {
               value={fb}
               onChange={setFb}
               error={
-                fbRaw == null || fbRaw <= 0
-                  ? tx(locale, "Vul een getal groter dan 0 in.", "Enter a number greater than 0.")
+                fbRaw == null || fbRaw < 1
+                  ? tx(
+                      locale,
+                      "Vul een bedrijfsfactor van minimaal 1 in.",
+                      "Enter a service factor of at least 1.",
+                    )
                   : undefined
               }
             />
@@ -308,7 +333,13 @@ function Forward() {
               <NumInput id="motor-accel" value={accel} onChange={setAccel} />
             </Field>
             {showRollerMass ? (
-              <Field label={tx(locale, "Rolmassa (kg, optioneel)", "Roller mass (kg, optional)")}>
+              <Field
+                label={tx(
+                  locale,
+                  "Rol- of trommelmassa (kg, optioneel)",
+                  "Roller or drum mass (kg, optional)",
+                )}
+              >
                 <NumInput id="motor-roller-mass" value={rollerMass} onChange={setRollerMass} />
               </Field>
             ) : null}
@@ -324,8 +355,8 @@ function Forward() {
             <Note>
               {tx(
                 locale,
-                "Bij versnelling telt de rotatietraagheid van de rol zelf mee (massieve cilinder, J = 0,5·m·r² — vul de rolmassa in om dit mee te nemen). De teruggerekende inertie van reductor en motorrotor zit hier niet in: die hangt af van de overbrengverhouding, dus pas te bepalen na motorkeuze — reken dat na als tweede stap.",
-                "Under acceleration, the roller's own rotational inertia counts too (solid cylinder, J = 0.5·m·r² — enter the roller mass to include it). Gearbox and motor-rotor inertia reflected through the ratio aren't included: that depends on the ratio, only known after picking a motor — check that as a second pass.",
+                "Bij versnelling telt de rotatietraagheid van de rol of trommel mee (massieve cilinder, J = 0,5·m·r² — vul de massa in om dit mee te nemen). De teruggerekende inertie van reductor en motorrotor zit hier niet in: die hangt af van de overbrengverhouding, dus pas te bepalen na motorkeuze — reken dat na als tweede stap.",
+                "Under acceleration, the rotational inertia of the roller or drum counts too (solid cylinder, J = 0.5·m·r² — enter its mass to include it). Gearbox and motor-rotor inertia reflected through the ratio aren't included: that depends on the ratio, only known after picking a motor — check that as a second pass.",
               )}
             </Note>
           ) : null}
@@ -343,12 +374,14 @@ function Forward() {
             <ResultGrid
               items={[
                 {
-                  label: "n_rol",
+                  label: hoist ? tx(locale, "n_trommel", "n_drum") : "n_rol",
                   value: `${numberFor(locale, fmtDotComma, result.n_rpm, 1)} ${tx(locale, "omw/min", "RPM")}`,
                 },
                 { label: "F", value: `${numberFor(locale, fmtNl, result.F, 0)} N` },
                 {
-                  label: tx(locale, "T (as rol, zonder f_b)", "T (roller shaft, no f_b)"),
+                  label: hoist
+                    ? tx(locale, "T (trommelas, zonder f_b)", "T (drum shaft, no f_b)")
+                    : tx(locale, "T (as rol, zonder f_b)", "T (roller shaft, no f_b)"),
                   value: `${numberFor(locale, fmtDotComma, result.T, 2)} Nm`,
                 },
                 {
@@ -394,8 +427,8 @@ function Forward() {
               <Note>
                 {tx(
                   locale,
-                  `Waarvan ${numberFor(locale, fmtDotComma, result.rollerAccelForce, 0)} N (in F, T en P hierboven) door de rotatietraagheid van de rol zelf tijdens versnellen.`,
-                  `Of which ${numberFor(locale, fmtDotComma, result.rollerAccelForce, 0)} N (in F, T and P above) is the roller's own rotational inertia during acceleration.`,
+                  `Waarvan ${numberFor(locale, fmtDotComma, result.rollerAccelForce, 0)} N (in F, T en P hierboven) door de rotatietraagheid van de rol of trommel tijdens versnellen.`,
+                  `Of which ${numberFor(locale, fmtDotComma, result.rollerAccelForce, 0)} N (in F, T and P above) is the rotational inertia of the roller or drum during acceleration.`,
                 )}
               </Note>
             ) : null}
@@ -426,7 +459,8 @@ function Forward() {
               </div>
             ) : null}
           </>
-        ) : alphaInvalid ? null : etaRaw != null && !(etaRaw > 0 && etaRaw <= 1) ? (
+        ) : alphaInvalid || fbRaw == null || fbRaw < 1 ? null : etaRaw != null &&
+          !(etaRaw > 0 && etaRaw <= 1) ? (
           <p className="mt-5 text-sm text-muted">
             {tx(
               locale,
@@ -438,8 +472,8 @@ function Forward() {
           <p className="mt-5 text-sm text-muted">
             {tx(
               locale,
-              "Vul een snelheid groter dan 0, een roldiameter groter dan 0 en een massa groter dan 0 in.",
-              "Enter a speed greater than 0, a roller diameter greater than 0 and a mass greater than 0.",
+              "Controleer snelheid, diameter en massa (> 0) en de geavanceerde invoer (μ, versnelling en rol- of trommelmassa ≥ 0). De aandrijfkracht moet positief zijn.",
+              "Check speed, diameter and mass (> 0) and advanced inputs (μ, acceleration and roller or drum mass ≥ 0). Driving force must be positive.",
             )}
           </p>
         )}
@@ -452,8 +486,8 @@ function Forward() {
         <Note>
           {tx(
             locale,
-            "SI intern. n_rol = v / (π D), T = F · D/2, P_as = F · v, P_motor = P_as / η · f_b. Optioneel + m a.",
-            "SI internally. n_rol = v / (π D), T = F · D/2, P_as = F · v, P_motor = P_as / η · f_b. Optionally + m a.",
+            "SI intern. n [rpm] = 60 v / (π D), T = F · D/2, P_as = F · v, P_motor = P_as / η · f_b. Optioneel + m a.",
+            "SI internally. n [rpm] = 60 v / (π D), T = F · D/2, P_as = F · v, P_motor = P_as / η · f_b. Optionally + m a.",
           )}
         </Note>
         <div className="table-scroll mt-4" tabIndex={0}>

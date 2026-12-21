@@ -220,6 +220,7 @@ export function solve(mode: Mode, values: string[]) {
       (n, i) =>
         !Number.isFinite(n) ||
         n < 0 ||
+        (inputs[i].key === "factor" && n < 1) ||
         n <= (inputs[i].field[4] ?? 0) ||
         n > (inputs[i].field[5] ?? Infinity),
     )

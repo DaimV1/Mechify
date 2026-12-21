@@ -99,18 +99,19 @@ function workshopFitLimits(nominalNumber: number | null, grade: string) {
   return nominalNumber !== null ? (drawingLimits(grade, nominalNumber)?.[0] ?? null) : null;
 }
 
-function measurementLink(mode: string, nominal: number | null, value?: number, assumed = false) {
+function measurementLink(mode: string, nominal: number | null, value?: number) {
   if (nominal === null || !drawingLimits(mode, nominal)) return null;
   const query = new URLSearchParams({ mode, d: String(nominal) });
   if (value !== undefined) query.set("value", String(value));
-  if (assumed) query.set("assumed", "1");
   return "/calculators/measurement?" + query;
 }
 
 export function WorkshopFitLookup({ favorite }: { favorite: boolean }) {
   const { locale } = useLocale();
   const t = (nl: string, en: string) => (locale === "nl" ? nl : en);
-  const [params, setParams] = useSearchParams();
+  const [searchParams, setParams] = useSearchParams();
+  // Router navigation can lag behind typed digits. Render the current edit synchronously.
+  const [params, setDrawing] = useState(searchParams);
   const side = params.get("fitSide") ?? (params.has("fit") ? "hole" : "");
   const grade =
     params.get("fitClass") ?? (side === "hole" ? params.get("fit")?.split("/")[0] : "") ?? "";
@@ -144,12 +145,11 @@ export function WorkshopFitLookup({ favorite }: { favorite: boolean }) {
       : null;
   const pairHref = pair && shaftLimits && measurementLink(pair.id, nominal);
   function update(patch: Record<string, string>) {
-    // Read the latest browser URL: rapid input and selection events can be
-    // dispatched before React renders the preceding URL update.
-    const next = new URLSearchParams(window.location.search);
+    const next = new URLSearchParams(params);
     next.set("mode", "fits");
     if (favorite) next.set("view", "favorites");
     Object.entries(patch).forEach(([key, value]) => next.set(key, value));
+    setDrawing(next);
     setParams(next, { replace: true, preventScrollReset: true });
   }
   return (
@@ -288,25 +288,30 @@ export function WorkshopFitLookup({ favorite }: { favorite: boolean }) {
 export function WorkshopMeasureCheck() {
   const { locale } = useLocale();
   const t = (nl: string, en: string) => (locale === "nl" ? nl : en);
-  const [params] = useSearchParams();
-  const [editing, setEditing] = useState(false);
-  const [manualNominal, setManualNominal] = useState<string | null>(() => {
-    const input = decimal(params.get("measureNominal") ?? undefined);
-    return input !== null && bandIndex(input) >= 0 ? String(input) : null;
-  });
+  const [params, setParams] = useSearchParams();
+  const [drawing, setDrawing] = useState(params);
   const [measured, setMeasured] = useState("");
-  const [grade, setGrade] = useState(() => {
-    const input = params.get("measureClass") ?? "";
-    return HOLE_FIELDS.includes(input) || SHAFT_FIELDS.includes(input) ? input : "";
-  });
+  const nominal =
+    !drawing.has("assumed") && drawing.getAll("measureNominal").length === 1
+      ? (drawing.get("measureNominal") ?? "")
+      : "";
+  const requestedGrade =
+    drawing.getAll("measureClass").length === 1 ? (drawing.get("measureClass") ?? "") : "";
+  const grade =
+    HOLE_FIELDS.includes(requestedGrade) || SHAFT_FIELDS.includes(requestedGrade)
+      ? requestedGrade
+      : "";
+  function editDrawing(key: "measureNominal" | "measureClass", value: string) {
+    const next = new URLSearchParams(drawing);
+    if (key === "measureNominal") next.delete("assumed");
+    next.set(key, value);
+    setDrawing(next);
+    setParams(next, { replace: true, preventScrollReset: true });
+  }
   const measuredNumber = decimal(measured);
   const validMeasured = measuredNumber !== null && measuredNumber > 0 && measuredNumber <= 1e6;
   const ready = validMeasured && Boolean(grade);
-  const rounded = validMeasured ? Math.round(measuredNumber) : 0;
-  const suggested = bandIndex(rounded) >= 0 ? rounded : null;
-  const assumed = manualNominal === null && suggested !== null;
-  const nominalNumber = manualNominal === null ? suggested : decimal(manualNominal);
-  const showEditor = editing || nominalNumber === null;
+  const nominalNumber = decimal(nominal);
   const band = nominalNumber === null ? -1 : bandIndex(nominalNumber);
   const limits = workshopFitLimits(nominalNumber, grade);
   // Work in integer nanometres for comparisons with the six-decimal input.
@@ -334,15 +339,14 @@ export function WorkshopMeasureCheck() {
           ? t("Boven de bovengrens", "Above the upper limit")
           : t("Binnen grensmaten", "Within limits")
       : null;
-  const detail =
-    result && validMeasured && measurementLink(grade, nominalNumber, measuredNumber, assumed);
+  const detail = result && validMeasured && measurementLink(grade, nominalNumber, measuredNumber);
   const hint =
     measured.trim() && !validMeasured
       ? t("Vul een geldige gemeten diameter in.", "Enter a valid measured diameter.")
       : !ready
         ? t(
-            "Vul de gemeten maat in en kies de tolerantieklasse.",
-            "Enter the measured size and select the tolerance class.",
+            "Neem de nominale maat en klasse van de tekening over en vul de meting in.",
+            "Enter the nominal size and class from the drawing and the measured size.",
           )
         : band < 0
           ? t(
@@ -358,14 +362,14 @@ export function WorkshopMeasureCheck() {
       <div className="workshop-lookup__panel">
         <div className="workshop-check-inputs">
           <div className="workshop-lookup__field">
-            <label htmlFor="workshop-check-measured">
-              {t("Gemeten maat (mm)", "Measured size (mm)")}
+            <label htmlFor="workshop-check-nominal">
+              {t("Nominale maat (mm)", "Nominal size (mm)")}
             </label>
             <NumInput
-              id="workshop-check-measured"
-              value={measured}
-              onChange={setMeasured}
-              aria-invalid={Boolean(measured.trim()) && !validMeasured}
+              id="workshop-check-nominal"
+              value={nominal}
+              onChange={(v) => editDrawing("measureNominal", v)}
+              aria-invalid={Boolean(nominal.trim()) && band < 0}
             />
           </div>
           <div className="workshop-lookup__field">
@@ -373,7 +377,7 @@ export function WorkshopMeasureCheck() {
             <select
               id="workshop-check-grade"
               value={grade}
-              onChange={(event) => setGrade(event.target.value)}
+              onChange={(event) => editDrawing("measureClass", event.target.value)}
             >
               <option value="">{t("Kies een klasse", "Choose a class")}</option>
               <optgroup label={t("Gat", "Hole")}>
@@ -392,81 +396,20 @@ export function WorkshopMeasureCheck() {
               </optgroup>
             </select>
           </div>
-        </div>
-        {(ready || (manualNominal !== null && Boolean(grade))) && (
-          <div className="workshop-nominal">
-            <div className="workshop-nominal-actions">
-              <p>
-                {assumed
-                  ? t("Aangenomen nominale maat", "Assumed nominal size")
-                  : t("Nominale maat", "Nominal size")}
-                :{" "}
-                <strong>
-                  {band >= 0 && nominalNumber !== null
-                    ? "Ø" +
-                      nominalNumber.toLocaleString(locale, {
-                        useGrouping: false,
-                        maximumFractionDigits: 6,
-                      }) +
-                      " mm"
-                    : "—"}
-                </strong>
-              </p>
-              {!showEditor && (
-                <button type="button" className="workshop-action" onClick={() => setEditing(true)}>
-                  {t("Wijzig maat", "Change size")}
-                </button>
-              )}
-            </div>
-            {showEditor && (
-              <>
-                <div className="workshop-lookup__field">
-                  <label htmlFor="workshop-check-nominal">
-                    {t("Nominale maat (mm)", "Nominal size (mm)")}
-                  </label>
-                  <NumInput
-                    id="workshop-check-nominal"
-                    value={manualNominal ?? String(suggested ?? "")}
-                    onChange={setManualNominal}
-                    aria-invalid={Boolean(manualNominal?.trim()) && band < 0}
-                  />
-                </div>
-                <div className="workshop-nominal-actions">
-                  {band >= 0 && (
-                    <button
-                      type="button"
-                      className="workshop-action"
-                      onClick={() => setEditing(false)}
-                    >
-                      {t("Klaar", "Done")}
-                    </button>
-                  )}
-                  {manualNominal !== null && suggested !== null && (
-                    <button
-                      type="button"
-                      className="workshop-action"
-                      onClick={() => {
-                        setManualNominal(null);
-                        setEditing(false);
-                      }}
-                    >
-                      {t("Gebruik schatting", "Use estimate")}
-                    </button>
-                  )}
-                </div>
-              </>
-            )}
+          <div className="workshop-lookup__field">
+            <label htmlFor="workshop-check-measured">
+              {t("Gemeten maat (mm)", "Measured size (mm)")}
+            </label>
+            <NumInput
+              id="workshop-check-measured"
+              value={measured}
+              onChange={setMeasured}
+              aria-invalid={Boolean(measured.trim()) && !validMeasured}
+            />
           </div>
-        )}
+        </div>
         <div role="status" aria-atomic="true" className="workshop-check-result">
-          {result ? (
-            <strong>
-              {assumed && t("Indicatie · ", "Estimate · ")}
-              {result}
-            </strong>
-          ) : (
-            <p>{hint}</p>
-          )}
+          {result ? <strong>{result}</strong> : <p>{hint}</p>}
           {missed !== 0 && (
             <p>
               {(Math.abs(missed) / 1000).toLocaleString(locale, {
@@ -479,22 +422,27 @@ export function WorkshopMeasureCheck() {
                 : t("boven de bovengrens", "above the upper limit")}
             </p>
           )}
-          {result && assumed && (
-            <p>
-              {t("Op basis van aangenomen Ø", "Based on assumed Ø")}
-              {nominalNumber?.toLocaleString(locale, { useGrouping: false })} mm.{" "}
-              {t("Controleer de tekening.", "Check the drawing.")}
-            </p>
-          )}
           {limits && (
             <p>
               {t("Grensmaten", "Limits")}: {format(limits.min)} – {format(limits.max)} mm
             </p>
           )}
+          {result && (
+            <p>{t("Zonder meetonzekerheid (U)", "Without measurement uncertainty (U)")}</p>
+          )}
         </div>
-        <p>
-          {t("Maatcontrole zonder meetonzekerheid.", "Size check without measurement uncertainty.")}
-        </p>
+        {measured && (
+          <button
+            type="button"
+            className="workshop-action"
+            onClick={() => {
+              setMeasured("");
+              document.getElementById("workshop-check-measured")?.focus();
+            }}
+          >
+            {t("Volgend onderdeel", "Next part")}
+          </button>
+        )}
         {detail && (
           <Link to={detail}>
             {t("Bekijk tolerantiezone en meetonzekerheid", "View tolerance zone and uncertainty")}{" "}

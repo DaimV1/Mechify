@@ -74,3 +74,25 @@ test("roughness search handles decimal commas, equality and parameter changes", 
   await expect(reading).toHaveValue("");
   await expect(result).toHaveCount(0);
 });
+
+test("links cannot supply a guessed, missing or ambiguous drawing size", async ({ page }) => {
+  for (const suffix of ["", "&d=26&assumed=1", "&d=25.5&d=26"]) {
+    await page.goto("/en/calculators/measurement?mode=H7&value=25.510" + suffix, {
+      waitUntil: "networkidle",
+    });
+    await expect(page.locator("#measurement-d")).toHaveValue("");
+    await expect(page.locator(".shop-panel [data-report-result]")).toHaveCount(0);
+  }
+  await page.locator("#measurement-d").fill("25.5");
+  const verdict = page.locator(".shop-panel p[data-report-result]");
+  await expect(verdict).toContainText("Within limits");
+  await expect(verdict).toContainText("without measurement uncertainty");
+  await page.locator("#measurement-u").fill("11");
+  await expect(verdict).toContainText("Inconclusive");
+  await expect(verdict).toContainText("U = 11 µm");
+  await page.getByRole("button", { name: "Next part" }).click();
+  await expect(page.locator("#measurement-value")).toHaveValue("");
+  await expect(page.locator("#measurement-d")).toHaveValue("25.5");
+  await expect(page.locator("#measurement-u")).toHaveValue("11");
+  await expect(verdict).toHaveCount(0);
+});

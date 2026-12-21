@@ -72,6 +72,7 @@ for (const locale of ["nl", "en"] as const) {
     { route: "shaft-diameter", input: "shaft-tau-allow", key: "tau", value: "" },
     { route: "shaft-diameter", input: "shaft-d-check", key: "d", value: "bad", optional: true },
     { route: "motor-specification", input: "motor-diameter", key: "d", value: "bad" },
+    { route: "motor-specification", input: "motor-fb", key: "fb", value: "0.9" },
     ...["", "bad", "0", "-1"].flatMap((value) => [
       { route: "motor-specification", input: "motor-speed", key: "speed", value },
       { route: "motor-specification", input: "motor-fb", key: "fb", value },
@@ -141,13 +142,18 @@ for (const locale of ["nl", "en"] as const) {
         },
       );
       const input = page.locator(`#${example.input}`);
-      const correction = example.eta
-        ? locale === "en"
-          ? "Enter a number greater than 0 and at most 1."
-          : "Vul een getal groter dan 0 en maximaal 1 in."
-        : locale === "en"
-          ? "Enter a number greater than 0."
-          : "Vul een getal groter dan 0 in.";
+      const correction =
+        example.input === "motor-fb"
+          ? locale === "en"
+            ? "Enter a service factor of at least 1."
+            : "Vul een bedrijfsfactor van minimaal 1 in."
+          : example.eta
+            ? locale === "en"
+              ? "Enter a number greater than 0 and at most 1."
+              : "Vul een getal groter dan 0 en maximaal 1 in."
+            : locale === "en"
+              ? "Enter a number greater than 0."
+              : "Vul een getal groter dan 0 in.";
       for (let attempt = 0; attempt < 2; attempt++) {
         if (attempt) await page.reload({ waitUntil: "networkidle" });
         await expect(input).toHaveValue(example.value);

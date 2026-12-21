@@ -18,20 +18,36 @@ export function Measurement() {
   const t = (nl: string, en: string) => (locale === "nl" ? nl : en);
   const { search, hash } = useLocation();
   const navigate = useNavigate();
-  const [values, setValues] = useState(() => new URLSearchParams(search));
-  const raw = (key: string, fallback = "") => values.get(key) ?? fallback;
+  const [values, setValues] = useState(() => {
+    const params = new URLSearchParams(search);
+    // Old quick-card links supplied the rounded reading as a guessed nominal.
+    if (params.getAll("mode").length > 1) params.delete("mode");
+    if (params.has("assumed") || params.getAll("d").length > 1) params.delete("d");
+    return params;
+  });
+  const raw = (key: string) => values.get(key) ?? "";
   function edit(key: string, v: string) {
     const next = new URLSearchParams(values);
-    if (key === "mode") for (const field of ["value", "u", "shaft", "shaftU"]) next.delete(field);
+    if (key === "mode" && raw("mode"))
+      for (const field of ["value", "u", "shaft", "shaftU"]) next.delete(field);
     if (key === "d") next.delete("assumed");
     next.set(key, v);
     setValues(next);
     navigate({ search: next.toString(), hash }, { replace: true, preventScrollReset: true });
   }
-  const mode = measurementModes.find((m) => m === raw("mode", "H7"));
+  const mode = measurementModes.find((m) => m === raw("mode"));
   const manual = mode === "manual";
   const pair = mode?.includes("/");
-  const assumed = raw("assumed") === "1";
+  const missingSize = !raw("d").trim();
+  const sizePrompt = t(
+    "Vul de nominale maat van de tekening in.",
+    "Enter the nominal size from the drawing.",
+  );
+  const prompt = missingSize
+    ? sizePrompt
+    : !mode
+      ? t("Kies een tolerantie van de tekening.", "Choose a tolerance from the drawing.")
+      : null;
   const bore = t("Boring", "Bore"),
     shaft = t("As", "Shaft"),
     size = t("Maat", "Size");
@@ -41,7 +57,7 @@ export function Measurement() {
       : m.includes("/")
         ? m
         : (HOLE_FIELDS.includes(m) ? bore : shaft) + " " + m;
-  const d = parseDimension(raw("d", "25"));
+  const d = parseDimension(raw("d"));
   const dBad = !(d > 0) || (!manual && d > 3150);
   const limits =
     mode && !dBad
@@ -53,7 +69,7 @@ export function Measurement() {
     const value = raw(key) === "" ? null : parseDimension(raw(key));
     const u = raw(uKey) === "" ? 0 : parseDimension(raw(uKey), true);
     return {
-      name: manual ? size : label(code),
+      name: manual || !mode ? size : label(code),
       key,
       uKey,
       value,
@@ -74,12 +90,12 @@ export function Measurement() {
       maximumFractionDigits: 6,
       useGrouping: false,
     }) + " mm";
-  function field(key: string, name: string, bad: boolean, defaultValue = "") {
+  function field(key: string, name: string, bad: boolean) {
     return (
       <Field key={key} label={name}>
         <NumInput
           id={"measurement-" + key}
-          value={raw(key, defaultValue)}
+          value={raw(key)}
           aria-invalid={bad}
           onChange={(v) => edit(key, v)}
         />
@@ -100,7 +116,7 @@ export function Measurement() {
             <SelectInput
               id="measurement-mode"
               value={mode ?? ""}
-              aria-invalid={!mode}
+              aria-invalid={!mode && !!raw("mode")}
               onChange={(v) => edit("mode", v)}
             >
               {!mode && (
@@ -118,8 +134,7 @@ export function Measurement() {
           {field(
             "d",
             t("Nominale maat (mm)", "Nominal size (mm)"),
-            dBad || (!manual && !!mode && !limits),
-            "25",
+            !missingSize && (dBad || (!manual && !!mode && !limits)),
           )}
           {manual && (
             <>
@@ -128,29 +143,23 @@ export function Measurement() {
             </>
           )}
         </div>
-        {assumed && (
-          <p className="shop-error" data-report-result>
-            {t(
-              "Nominale maat geschat uit de meting. Controleer de maat op de tekening.",
-              "Nominal size estimated from the reading. Check against the drawing.",
-            )}
-          </p>
-        )}
-        <p className={limits ? "shop-note" : "shop-error"}>
-          {manual
-            ? t(
-                "Positieve nominale maat. Tel de afwijkingen met teken bij de maat op. Ondergrens ≥ 0 en kleiner dan de bovengrens.",
-                "Use a positive nominal size. Add signed deviations to it. Lower limit must be ≥ 0 and below the upper limit.",
-              )
-            : limits
+        <p className={limits || prompt ? "shop-note" : "shop-error"}>
+          {prompt
+            ? prompt
+            : manual
               ? t(
-                  "ISO 286 · onder- en bovengrens in mm.",
-                  "ISO 286 · lower and upper limits in mm.",
+                  "Positieve nominale maat. Tel de afwijkingen met teken bij de maat op. Ondergrens ≥ 0 en kleiner dan de bovengrens.",
+                  "Use a positive nominal size. Add signed deviations to it. Lower limit must be ≥ 0 and below the upper limit.",
                 )
-              : t(
-                  "Geen gecontroleerde tabelwaarde voor deze combinatie. Controleer maat en klasse of voer de afwijkingen van de tekening in.",
-                  "No verified table entry for this selection. Check size and class or enter deviations from the drawing.",
-                )}
+              : limits
+                ? t(
+                    "ISO 286 · onder- en bovengrens in mm.",
+                    "ISO 286 · lower and upper limits in mm.",
+                  )
+                : t(
+                    "Geen gecontroleerde tabelwaarde voor deze combinatie. Controleer maat en klasse of voer de afwijkingen van de tekening in.",
+                    "No verified table entry for this selection. Check size and class or enter deviations from the drawing.",
+                  )}
         </p>
         <h2 className="mt-6">{t("Meetwaarden", "Readings")}</h2>
         <div className="shop-fields">
@@ -181,12 +190,33 @@ export function Measurement() {
             "Up to 6 decimals in mm and 3 in µm. Input magnitude up to 1 000 000 per field.",
           )}
         </p>
+        {readings.some((r) => raw(r.key)) && (
+          <button
+            type="button"
+            className="mt-3 min-h-11 rounded-md border px-3 font-medium text-accent"
+            onClick={() => {
+              const next = new URLSearchParams(values);
+              next.delete("value");
+              next.delete("shaft");
+              setValues(next);
+              navigate(
+                { search: next.toString(), hash },
+                { replace: true, preventScrollReset: true },
+              );
+              document.getElementById("measurement-value")?.focus();
+            }}
+          >
+            {t("Volgend onderdeel", "Next part")}
+          </button>
+        )}
         <CopyLink />
       </section>
       <section className="shop-panel">
         <h2>{t("Maatcontrole", "Size check")}</h2>
         <div role="status">
-          {!limits || invalid ? (
+          {prompt ? (
+            <p className="shop-note">{prompt}</p>
+          ) : !limits || invalid ? (
             <p className="shop-error">
               {t("Controleer de gemarkeerde velden.", "Check the highlighted fields.")}
             </p>
@@ -209,8 +239,10 @@ export function Measurement() {
                       data-report-result
                       className={status === "inside" ? "text-accent" : "shop-error"}
                     >
-                      {assumed && t("Indicatie · ", "Estimate · ")}
-                      {name} · {messages[status]}
+                      {name} · {messages[status]} ·{" "}
+                      {raw(readings[i].uKey) === ""
+                        ? t("zonder meetonzekerheid (U)", "without measurement uncertainty (U)")
+                        : "U = " + raw(readings[i].uKey) + " µm"}
                     </p>
                   ) : (
                     <p className="shop-note">{t("Vul de meetwaarde in.", "Enter the reading.")}</p>

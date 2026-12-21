@@ -54,7 +54,7 @@ test.describe("connected drive workflow", () => {
       "/en/calculators/motor-specification?duty=hijsen&mass=50&speed=0.2&unit=m%2Fs&d=200&eta=0.85&fb=1.1",
       { waitUntil: "networkidle" },
     );
-    await expect(page.getByText("n_rol", { exact: true })).toBeVisible();
+    await expect(page.getByText("n_drum", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Check shaft at calculated torque" }).click();
     await expect(page.locator("#shaft-torque")).toHaveValue("49.05");
     await expect(page.locator("#shaft-tau-allow")).toHaveValue("");
@@ -103,3 +103,28 @@ test.describe("connected drive workflow", () => {
     await expect(page.locator("#drive-speed")).toHaveValue("1500");
   });
 });
+
+for (const locale of ["en", "nl"]) {
+  test(`hoist sizing rejects derating and copies the drum operating point (${locale})`, async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const en = locale === "en";
+    await page.goto(
+      `${en ? "/en" : ""}/calculators/motor-specification?duty=hijsen&mass=100&speed=1&unit=m%2Fs&d=200&eta=0.85&fb=0.1`,
+    );
+    const copy = page.getByRole("button", { name: en ? "Copy result" : "Kopieer resultaat" });
+    await expect(page.locator("#motor-fb")).toHaveAttribute("aria-invalid", "true");
+    await expect(copy).toHaveCount(0);
+    await expect(page.locator("dl")).toHaveCount(0);
+    await page.locator("#motor-fb").fill("1");
+    await expect(page.getByText(en ? "Hoisting speed" : "Hijssnelheid", { exact: true })).toBeVisible();
+    await expect(page.getByText(en ? "1.154 kW" : "1,154 kW", { exact: true })).toBeVisible();
+    await expect(page.getByText(en ? "1.5 kW" : "1,5 kW", { exact: true })).toBeVisible();
+    await copy.click();
+    const text = await page.evaluate(() => navigator.clipboard.readText());
+    expect(text).toContain(en ? "Hoist drum" : "Hijstrommel");
+    expect(text).toContain(en ? "braking" : "rem");
+  });
+}

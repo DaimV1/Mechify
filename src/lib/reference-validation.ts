@@ -151,7 +151,6 @@ function validate8(s: Record<string, unknown>) {
   }))(s);
 }
 function validate9(s: Record<string, unknown>) {
-  const NUM_RE = /^-?\d{0,6}([.,]\d{1,4})?$/;
   return ((
     s: Record<string, unknown>,
   ): {
@@ -167,7 +166,7 @@ function validate9(s: Record<string, unknown>) {
     a?: string;
     rm?: string;
   } => {
-    const num = (v: unknown) => (typeof v === "string" && NUM_RE.test(v) ? v : undefined);
+    const num = (v: unknown) => (typeof v === "string" ? v : undefined);
     return {
       speed: typeof s.speed === "string" ? s.speed : undefined,
       unit: s.unit === "m/min" || s.unit === "m/s" ? s.unit : undefined,

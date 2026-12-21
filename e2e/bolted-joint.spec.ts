@@ -6,6 +6,21 @@ if (!boltRoute) throw new Error("Live bolted-joint route missing from registry")
 const boltHref = boltRoute.href;
 
 for (const locale of ["nl", "en"] as const) {
+  test(`assembly yield warning survives settlement and copy (${locale})`, async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const en = locale === "en";
+    await page.goto(`${en ? "/en" : ""}${boltHref}?m=M10&c=8.8&fv=40&fz=11&phi=0.2&fa=5&fkreq=5`);
+    const warning = en ? "Assembly preload exceeds yield" : "Montagevoorspanning overschrijdt de vloeigrens";
+    await expect(page.getByText(warning)).toBeVisible();
+    await expect(page.getByText(en ? "517.2 N/mm²" : "517,2 N/mm²")).toBeVisible();
+    await page.getByRole("button", { name: en ? "Copy result" : "Kopieer resultaat" }).click();
+    const text = await page.evaluate(() => navigator.clipboard.readText());
+    expect(text).toContain(warning);
+    expect(text).toContain(en ? "689.7 N/mm²" : "689,7 N/mm²");
+    expect(text).toContain("Rp = 640 N/mm²");
+    await page.locator("#bolted-joint-fa").fill("50");
+    await expect(page.getByText(warning)).toBeVisible();
+  });
   for (const value of ["unknown", "", "constructor"]) {
     test(`bolted joint ${locale} invalid property class ${JSON.stringify(value)} is correctable`, async ({
       page,

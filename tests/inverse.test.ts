@@ -32,3 +32,25 @@ test("all inverse defaults are solvable, missing inputs fail", () => {
   assert.equal(sizeMotor({ ...motor, mu: -0.1 }), null);
   assert.equal(sizeMotor({ ...motor, rollerMass_kg: -4 }), null);
 });
+
+test("service factor cannot reduce required motor power or inflate inverse capacity", () => {
+  const motor = { mass_kg: 100, D_m: 0.2, v_ms: 1, duty: "hijsen" as const, eta: 0.9, fb: 1, mu: 0 };
+  for (const fb of [0.1, 0.99999]) {
+    assert.equal(sizeMotor({ ...motor, fb }), null);
+    for (const mode of targets.motor) assert.equal(solve(mode, ["1", "1", "90", String(fb)]), null);
+  }
+  const r = sizeMotor(motor);
+  assert.ok(r);
+  assert.equal(r.P_motor_W, 1090);
+  assert.equal(r.iecKw, 1.1);
+  assert.equal(solve(targets.motor[0], ["1", "1", "90", "1"]), 900);
+  assert.equal(solve(targets.motor[1], ["1", "900", "90", "1"]), 1);
+  assert.equal(sizeMotor({ ...motor, a_ms2: -1 }), null);
+  assert.equal(sizeMotor({ ...motor, duty: "helling", alpha_deg: 91 }), null);
+});
+
+test("inverse bolt modes enforce assembly and service limits independently", () => {
+  assert.equal(solve(targets.bolt[0], ["25", "5", "0.2", "11", "37.12"]), null);
+  assert.equal(solve(targets.bolt[1], ["5", "40", "0.2", "11", "37.12"]), null);
+  assert.equal(solve(targets.bolt[0], ["25", "15", "1", "0", "37.12"]), null);
+});

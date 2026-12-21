@@ -44,7 +44,7 @@ describe("ISO 286 passingen", () => {
     assert.equal(HOLE.JS7.ES[bandIndex(40)], 12.5);
   });
 
-  it("H7/p6 is line fit up to 18 mm and interference after", () => {
+  it("H7/p6 is line fit above 3 through 18 mm and interference after", () => {
     const small = computeFit(12, "H7/p6");
     const large = computeFit(20, "H7/p6");
     assert.ok(small && large);
@@ -57,7 +57,7 @@ describe("ISO 286 passingen", () => {
     assert.equal(computeFit(0, "H7/h6"), null);
   });
 
-  it("M-2: Ø3 mm now resolves via the added >0-3 mm band, for H/h/JS7/p6 only", () => {
+  it("M-2: Ø3 mm now resolves via the added >0-3 mm band, for H/h/JS7 only", () => {
     const r = computeFit(3, "H7/h6");
     assert.ok(r);
     assert.equal(r.ES, 10);
@@ -67,11 +67,12 @@ describe("ISO 286 passingen", () => {
     assert.equal(r.minC, 0);
     assert.equal(r.maxC, 16);
 
-    // p6 is derived (not tabulated): line fit up to 18 mm holds at >0-3 mm too.
-    const p6 = computeFit(3, "H7/p6");
-    assert.ok(p6);
-    assert.equal(p6.maxC, 0);
-    assert.ok(p6.minC < 0);
+    for (const d of [0.001, 2.999, 3]) {
+      assert.equal(shaftDeviationAt("p6", bandIndex(d)), null);
+      assert.equal(computeFit(d, "H7/p6"), null);
+    }
+    assert.deepEqual(shaftDeviationAt("p6", bandIndex(3.001)), { es: 20, ei: 12 });
+    assert.equal(computeFit(3.001, "H7/p6")?.minC, -20);
 
     // Classes with no verified >0-3 mm data stay null there (render "—"), not a guess.
     assert.equal(holeDeviationAt("K7", bandIndex(3)), null);

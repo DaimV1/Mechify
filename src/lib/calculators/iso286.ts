@@ -81,13 +81,7 @@ const LAST_TABLE_BAND = 6;
  *     standard series is not a fresh claim — IT6=6, IT7=10, IT8=14, IT9=25,
  *     IT11=60 µm for >0-3 mm.
  *   - JS7: always exactly ±IT7/2 by the standard's own definition — ±5 µm.
- *   - p6: this codebase's own FITS note ("H7/p6 line fit up to 18 mm, max.
- *     clearance 0 µm") holds as an exact equality — ei(p6) = ES(H7) — for
- *     every already-verified band ≤18 mm (checked against the existing
- *     3-6, 6-10 and 10-18 mm rows below, all three match exactly). Applying
- *     that same equality to >0-3 mm gives ei=10, es=ei+IT6=16 — a derivation
- *     from this file's own audited data, not a recalled table value.
- * Every other class (F8, G7, K7, N7, c11, d9, f7, g6, k6, n6, s6, and the
+ * Every other class (F8, G7, K7, N7, c11, d9, f7, g6, k6, n6, p6, s6, and the
  * bearing-only j5/j6/js5/k5/J7/M7) is left as `null` at index 0 rather than
  * filled from memory. The passingen page already renders "—" for a null
  * cell, so this degrades honestly instead of publishing an unverified
@@ -109,17 +103,9 @@ export const HOLE: Record<string, { ES: (number | null)[]; EI: (number | null)[]
 };
 
 /**
- * E12 (16 sept 2026 review): the >0-3 mm p6 cell below (es=16, ei=10) is
- * derived, not transcribed — see the M-2 comment above ("this codebase's own
- * FITS note... holds as an exact equality"). An independent (Schaeffler)
- * indexed table reportedly lists the first p6 pair as es=12/ei=6 instead —
- * if that's confirmed, H7/p6 at ≤3 mm becomes a TRANSITION fit (−12 to +4
- * µm clearance), not the line-fit-only relationship this file's derivation
- * assumes. Full-table access to resolve this was not available, so the
- * value below is left UNCHANGED (not silently "corrected" from an
- * unconfirmed second-hand claim either) and flagged here + in the
- * fit-tolerances UI as disputed for this one band — verify against a
- * primary ISO 286-2 table before relying on it.
+ * The inferred first p6 band conflicts with reported source values.
+ * Keep both deviations null until verified against ISO 286-2.
+ * This also blocks raw lookups, clearance calculations and CAD output.
  */
 export const DISPUTED_P6_FIRST_BAND = true;
 
@@ -139,7 +125,7 @@ export const SHAFT: Record<string, { es: (number | null)[]; ei: (number | null)[
   k5: { es: [null, 6, 7, 9, 11, 13, 13], ei: [null, 1, 1, 1, 2, 2, 2] },
   k6: { es: [null, 9, 10, 12, 15, 18, 18], ei: [null, 1, 1, 1, 2, 2, 2] },
   n6: { es: [null, 16, 19, 23, 28, 33, 33], ei: [null, 8, 10, 12, 15, 17, 17] },
-  p6: { es: [16, 20, 24, 29, 35, 42, 42], ei: [10, 12, 15, 18, 22, 26, 26] },
+  p6: { es: [null, 20, 24, 29, 35, 42, 42], ei: [null, 12, 15, 18, 22, 26, 26] },
   s6: { es: [null, 27, 32, 39, 48, 59, 59], ei: [null, 19, 23, 28, 35, 43, 43] },
 };
 

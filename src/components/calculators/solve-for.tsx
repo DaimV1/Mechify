@@ -9,8 +9,8 @@ const descriptions: Record<string, [string, string, string, string]> = {
   motor: [
     "Motorvermogen",
     "Motor power",
-    "Vast werkpunt. Controleer ook overbrenging, toerental en koppelkromme.",
-    "Fixed operating point. Check gearing, speed and torque curve separately.",
+    "Vast werkpunt met bedrijfsfactor ≥ 1. Controleer ook overbrenging, toerental en koppelkromme.",
+    "Fixed operating point with service factor ≥ 1. Check gearing, speed and torque curve separately.",
   ],
   ratio: [
     "Uitgang",
@@ -39,8 +39,8 @@ const descriptions: Record<string, [string, string, string, string]> = {
   bolt: [
     "Restklemkracht",
     "Residual clamp force",
-    "Lineair model per bout. Controle op montagekracht en bedrijfskracht na zetten. Zonder spreiding.",
-    "Linear model per bolt. Checks installation load and service load after settlement. No scatter.",
+    "Lineair model per bout. Controle op montagekracht en bedrijfskracht na zetten. Axiaal, zonder spreiding of aandraaitorsie.",
+    "Linear model per bolt. Checks installation load and service load after settlement. Axial only, excluding scatter and tightening torsion.",
   ],
   buckling: [
     "Knikkracht",
@@ -160,6 +160,10 @@ export function SolveFor({ tool, children }: { tool: string; children: ReactNode
                     {lang
                       ? "Check positive values, percentages and model limits."
                       : "Controleer positieve waarden, percentages en modelgrenzen."}
+                    {tool === "motor" &&
+                      (lang
+                        ? " Service factor must be at least 1."
+                        : " Bedrijfsfactor moet minstens 1 zijn.")}
                     {tool === "bolt" &&
                       (lang
                         ? " Check allowable bolt load and Φ (0–1)."

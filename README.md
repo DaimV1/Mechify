@@ -31,7 +31,7 @@ npm run test:e2e
 - src/lib/articles.ts: uitbreidbare inhoud.
 - src/styles/brand.css: eigen Mechify-identiteit en responsive gedrag.
 - src/components/shaft-blueprint.tsx: parametrische asdoorsnede met H7/g6-passing, maatvoering en ondersteuning voor verminderde beweging.
-- public/macros: 14 VBA-downloads.
+- public/macros: 13 VBA-downloads. SolidWorks DXF blijft buiten de build in cad/quarantine tot de praktijktest op modelkopieën is vastgelegd.
 - docs/MIGRATION.md en migration-manifest.json: volledige inventarisatie, verschillen en tests.
 
 De originele tool-URL’s blijven bestaan. Oude /toolkit/:slug-links worden met behoud van invoer omgezet. Relevante zoekfilters staan in de URL; favorieten blijven lokaal in de browser.

@@ -117,6 +117,19 @@ test("25 H7 prefills fit and fits within narrow viewport without overflow", asyn
   await expect(page.locator("#fit-diameter")).toHaveValue("25");
 });
 
+test("rapid decimal input in fits transfers the exact drawing size", async ({ page }) => {
+  await page.goto("/en/workshop?mode=fits&fitSide=hole&fitClass=H7", { waitUntil: "networkidle" });
+  const card = page.locator(".workshop-lookup");
+  const nominal = card.getByLabel("Nominal size (mm)");
+  await nominal.pressSequentially("25,5");
+  await expect(nominal).toHaveValue("25,5");
+  await expect(card.getByRole("status")).toContainText("25.500 – 25.521 mm");
+  await card.getByRole("link", { name: /Check a measured size/ }).click();
+  await expect(nominal).toHaveValue("25.5");
+  await card.getByLabel("Measured size (mm)").pressSequentially("25.510");
+  await expect(card.getByRole("status")).toContainText("Within limits");
+});
+
 test("fits hands a drawing nominal and class to measurement without re-entry", async ({ page }) => {
   await page.goto("/workshop?mode=fits&fitSide=hole&fitClass=H7&fitD=25.02", {
     waitUntil: "networkidle",
@@ -124,7 +137,7 @@ test("fits hands a drawing nominal and class to measurement without re-entry", a
   const card = page.locator(".workshop-lookup");
   await card.getByRole("link", { name: /Controleer een gemeten maat/ }).click();
   await expect(card.getByLabel("Tolerantieklasse")).toHaveValue("H7");
-  await expect(card).toContainText("Ø25,02 mm");
+  await expect(card.getByLabel("Nominale maat (mm)")).toHaveValue("25.02");
   await card.getByLabel("Gemeten maat (mm)").fill("25,018");
   const result = card.getByRole("status");
   await expect(result).toContainText("Onder de ondergrens");
@@ -271,9 +284,10 @@ test("inline spindle and measurement cards replace stale results on invalid inpu
   await tolerantie.selectOption("H7");
   const measured = card.getByLabel("Gemeten maat (mm)");
   const result = card.getByRole("status");
+  await card.getByLabel("Nominale maat (mm)").fill("25");
   await measured.fill("25,021");
   await expect(result).toContainText("Binnen grensmaten");
-  await expect(result).toContainText("Op basis van aangenomen Ø25 mm");
+  await expect(result).toContainText("Zonder meetonzekerheid (U)");
   await expect(result).toContainText("25,000 – 25,021 mm");
   await measured.fill("25,021001");
   await expect(result).toContainText("Boven de bovengrens");
@@ -284,6 +298,7 @@ test("inline spindle and measurement cards replace stale results on invalid inpu
   await expect(result).toContainText("Binnen grensmaten");
   await tolerantie.selectOption("JS7");
   await expect(result).toContainText("24,9895 – 25,0105 mm");
+  await card.getByLabel("Nominale maat (mm)").fill("2");
   await measured.fill("2");
   await tolerantie.selectOption("p6");
   await expect(result).toContainText("Geen betrouwbare grensmaten");
@@ -421,27 +436,32 @@ test("turning shows actual cutting speed and feed per revolution at chosen rpm",
   await expect(card).toContainText("rpm increases at smaller diameters");
 });
 
-test("measurement checks immediately and still supports a drawing-size override", async ({
-  page,
-}) => {
+test("measurement requires a drawing size and preserves it for the next part", async ({ page }) => {
   await page.goto("/workshop?mode=measure", { waitUntil: "networkidle" });
   const card = page.locator(".workshop-lookup");
   const result = card.getByRole("status");
-  await card.getByLabel("Gemeten maat (mm)").fill("25,018");
+  const reading = card.getByLabel("Gemeten maat (mm)");
+  const nominal = card.getByLabel("Nominale maat (mm)");
+  await reading.fill("25,510");
   await card.getByLabel("Tolerantieklasse").selectOption("H7");
+  await expect(nominal).toHaveValue("");
+  await expect(result).toContainText("nominale maat van de tekening");
+  await expect(result.locator("strong")).toHaveCount(0);
+  await expect(card.getByRole("link")).toHaveCount(0);
+  await nominal.pressSequentially("25,5");
+  await expect(nominal).toHaveValue("25,5");
+  await expect(result).toContainText("25,500 – 25,521 mm");
   await expect(result).toContainText("Binnen grensmaten");
-  await expect(result).toContainText("aangenomen Ø25 mm");
-  await expect(card.getByRole("button", { name: /Bevestig/ })).toHaveCount(0);
-  await card.getByRole("button", { name: "Wijzig maat" }).click();
-  await card.getByLabel("Nominale maat (mm)").fill("25,02");
-  await expect(result).toContainText("Onder de ondergrens");
-  await expect(result).toContainText("25,020 – 25,041 mm");
-  await expect(result).not.toContainText("aangenomen");
-  await card.getByLabel("Nominale maat (mm)").fill("0");
-  await expect(result).not.toContainText("Onder de ondergrens");
-  await card.getByRole("button", { name: "Gebruik schatting" }).click();
-  await expect(result).toContainText("Binnen grensmaten");
-  await expect(card.getByRole("button", { name: "Wijzig maat" })).toBeVisible();
+  await card.getByRole("button", { name: "Volgend onderdeel" }).click();
+  await expect(reading).toHaveValue("");
+  await expect(reading).toBeFocused();
+  await expect(nominal).toHaveValue("25,5");
+  await expect(card.getByLabel("Tolerantieklasse")).toHaveValue("H7");
+  await expect(result.locator("strong")).toHaveCount(0);
+  await reading.fill("25,522");
+  await expect(result).toContainText("Boven de bovengrens");
+  await nominal.fill("0");
+  await expect(result.locator("strong")).toHaveCount(0);
 });
 
 test("conus card shows the half-angle and transfers all three dimensions", async ({ page }) => {

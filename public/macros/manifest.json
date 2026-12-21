@@ -30,12 +30,6 @@
       "limitations": { "nl": "Slaat gewijzigde, reeds opgeslagen open documenten op; foutafhandeling en referentie-updates zijn niet in SolidWorks getest.", "en": "Saves modified, previously saved open documents; error handling and reference updates were not tested in SolidWorks." }
     },
     {
-      "file": "solidworks-flat-pattern-dxf.bas", "task": "dxf", "sha256": "7a229f39f5caa630ac2a914bf57a6461944ac9419e8db113c48a2b91e105c130", "software": "SolidWorks", "targetVersion": "2024", "entryPoint": "main",
-      "reviewedOn": "2026-09-27", "nextReviewDue": "2027-03-27", "runtimeTested": false,
-      "source": { "label": "SOLIDWORKS API 2024 — SaveAs", "url": "https://help.solidworks.com/2024/english/api/sldworksapi/SolidWorks.Interop.sldworks~SolidWorks.Interop.sldworks.IModelDocExtension~SaveAs.html" },
-      "limitations": { "nl": "Vereist een opgeslagen plaatwerk-part met Flat-Pattern-feature. De generieke SaveAs-route garandeert geen betrouwbaar vlak-patroonresultaat; inspecteer elke DXF. Niet in SolidWorks getest.", "en": "Requires a saved sheet-metal part with a Flat-Pattern feature. Generic SaveAs does not guarantee a reliable flat-pattern result; inspect every DXF. Not tested in SolidWorks." }
-    },
-    {
       "file": "solidworks-mass-report.bas", "task": "report", "sha256": "38a80bd6340c604ce190d117cbce1d6a6bcb72d4e3cf68a3126b412da5c92688", "software": "SolidWorks", "targetVersion": "2024", "entryPoint": "main",
       "reviewedOn": "2026-09-27", "nextReviewDue": "2027-03-27", "runtimeTested": false,
       "source": { "label": "SOLIDWORKS API — CreateMassProperty", "url": "https://help.solidworks.com/2024/english/api/sldworksapi/SOLIDWORKS.Interop.sldworks~SOLIDWORKS.Interop.sldworks.IModelDocExtension~CreateMassProperty.html" },

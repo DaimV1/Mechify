@@ -80,3 +80,71 @@ test("only complete fits and conversions become versions", async ({ page }) => {
   await save.click();
   await expect(page.locator(".project-result")).toHaveText(/80 in = 2.?032 mm/);
 });
+
+test("comparison hides unconfirmed measurement verdicts and preserves explicit inputs", async ({
+  page,
+}) => {
+  await page.goto("/en/calculators/measurement", { waitUntil: "networkidle" });
+  await page.evaluate(() => {
+    const queries = [
+      "?mode=H7",
+      "?mode=H7&d=25&assumed=1",
+      "?d=25",
+      "?mode=H7&d=0",
+      "?mode=H7&d=25",
+    ];
+    localStorage.setItem(
+      "mechify-projects-v1",
+      JSON.stringify(
+        queries.map((query, time) => ({
+          tool: "measurement",
+          project: "Check " + time,
+          locale: "en",
+          inputs: [],
+          results: ["verdict " + time],
+          query,
+          time,
+        })),
+      ),
+    );
+  });
+  await page.getByRole("button", { name: "Project & compare" }).click();
+  const comparison = page.locator(".project-compare");
+  for (let i = 0; i < 4; i++) {
+    const box = page.getByRole("checkbox", { name: new RegExp("Check " + i) });
+    await box.check();
+    await expect(comparison).toContainText("Previous check blocked");
+    await expect(comparison).not.toContainText("verdict");
+    await box.uncheck();
+  }
+  await page.getByRole("checkbox", { name: /Check 4/ }).check();
+  await expect(comparison).toContainText("verdict 4");
+});
+
+for (const tool of ["motor-specification", "bolted-joint"]) {
+  test(`older ${tool} versions prompt a recheck without removing results`, async ({ page }) => {
+    await page.goto("/en/calculators/" + tool, { waitUntil: "networkidle" });
+    await page.evaluate(
+      (tool) =>
+        localStorage.setItem(
+          "mechify-projects-v1",
+          JSON.stringify([
+            {
+              tool,
+              project: "Legacy",
+              locale: "en",
+              inputs: [],
+              results: ["Stored result"],
+              query: "",
+              time: 1,
+            },
+          ]),
+        ),
+      tool,
+    );
+    await page.getByRole("button", { name: "Project & compare" }).click();
+    await page.getByRole("checkbox", { name: /Legacy/ }).check();
+    await expect(page.locator(".project-compare")).toContainText("Older calculation");
+    await expect(page.locator(".project-result")).toHaveText("Stored result");
+  });
+}

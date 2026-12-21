@@ -42,8 +42,8 @@ const BOLTED_JOINT_META: EngineeringSourceMeta = {
     en: "Concentric, static axial load only — no eccentric/bending load, no transverse load, no fatigue",
   },
   assumptions: {
-    nl: "Alleen de twee klassieke VDI 2230-grensgevallen: restklemkracht onder volle bedrijfslast en maximale boutkracht onder volle bedrijfslast. De belastingsfactor Φ, settingverlies F_Z en de vereiste restklemkracht zijn eigen invoer (uit tabel of meting) — dit is geen volledige verbindingsdimensionering. De caution-drempels (10% marge op F_Kerf, S_F tussen 1,0-1,2) zijn Mechify-screeningscriteria, geen letterlijke VDI 2230-tabelwaarden — VDI 2230 schrijft zelf geen vaste veiligheidsfactor voor.",
-    en: "Only the two classic VDI 2230 boundary cases: residual clamp load under full working load and maximum bolt force under full working load. The load factor Φ, embedding loss F_Z and the required residual clamp load are your own input (from a table or measurement) — this is not a full joint dimensioning. The caution thresholds (10% margin on F_Kerf, S_F between 1.0-1.2) are Mechify screening criteria, not literal VDI 2230 table values — VDI 2230 itself does not mandate one fixed safety factor.",
+    nl: "Axiale boutspanning bij montage vóór zetten en in bedrijf na zetten, plus de restklemkracht. Zonder aandraaitorsie of spreiding in de voorspanning. De belastingsfactor Φ, settingverlies F_Z en de vereiste restklemkracht zijn eigen invoer (uit tabel of meting) — dit is geen volledige verbindingsdimensionering. De caution-drempels (10% marge op F_Kerf, S_F tussen 1,0-1,2) zijn Mechify-screeningscriteria, geen letterlijke VDI 2230-tabelwaarden — VDI 2230 schrijft zelf geen vaste veiligheidsfactor voor.",
+    en: "Axial bolt stress at assembly before settlement and in service after settlement, plus residual clamp load. Excludes tightening torsion and preload scatter. The load factor Φ, embedding loss F_Z and the required residual clamp load are your own input (from a table or measurement) — this is not a full joint dimensioning. The caution thresholds (10% margin on F_Kerf, S_F between 1.0-1.2) are Mechify screening criteria, not literal VDI 2230 table values — VDI 2230 itself does not mandate one fixed safety factor.",
   },
   verification: {
     nl: "Voor een kritieke of excentrisch/dynamisch belaste verbinding: gebruik een volledige VDI 2230-berekening (settingtabel, torsie tijdens aandraaien, vermoeiingscontrole).",
@@ -65,6 +65,15 @@ const T = {
     workingLoad: "Externe bedrijfslast per bout F_A (kN)",
     requiredClamp: "Vereiste restklemkracht F_Kerf (kN)",
     resultsSection: "Resultaat",
+    assembly: "Montage vóór zetten (alleen axiaal)",
+    assemblyFail:
+      "Montagevoorspanning overschrijdt de vloeigrens. Zetverlies maakt dit niet ongedaan. Bedrijfswaarden zijn uitsluitend indicatief.",
+    assemblyCaution:
+      "Montage op of dicht bij de vloeigrens. Controleer ook aandraaitorsie en spreiding.",
+    assemblyOk:
+      "Axiale montagespanning onder de vloeigrens. Aandraaitorsie en spreiding zijn niet meegenomen.",
+    service: "Bedrijf na zetten",
+    invalidService: "Geen betrouwbare veiligheidsmarge in bedrijf door vloeien bij montage.",
     resultFVRest: "F_V,rest (na setting)",
     resultFKR: "F_KR (restklemkracht)",
     resultFSmax: "F_S,max (max. boutkracht)",
@@ -73,13 +82,13 @@ const T = {
     clampFail:
       "F_KR < F_Kerf — vereiste restklemkracht niet gehaald; dit betekent niet automatisch loskomen.",
     separated:
-      "F_KR ≤ 0 — grens van loskomen bereikt of overschreden. Boutkracht, spanning en veiligheid niet bepaald: het gesloten-verbindingsmodel is niet geldig. Negatieve F_KR is alleen een rekenkundige balans.",
+      "F_KR ≤ 0 — grens van loskomen bereikt of overschreden. Boutkracht, spanning en veiligheid in bedrijf niet bepaald: het gesloten-verbindingsmodel is niet geldig. Negatieve F_KR is alleen een rekenkundige balans.",
     unavailable: "Niet bepaald",
     clampCaution: "F_KR net boven F_Kerf (<10% marge) — weinig reserve.",
     clampOk: "F_KR ≥ F_Kerf met voldoende marge — verbinding blijft geklemd.",
     sfFail: "S_F < 1,0 — de bout vloeit onder de maximale bedrijfslast.",
     sfCaution: "S_F tussen 1,0 en 1,2 — krap, controleer belastingaannames.",
-    sfOk: "S_F ≥ 1,2 — voldoende marge tegen vloeien.",
+    sfOk: "S_F ≥ 1,2 — voldoende marge tegen vloeien bij de berekende bedrijfslast.",
     positive: "Vul een geldig getal groter dan 0 in.",
     nonnegative: "Vul een geldig getal van 0 of groter in.",
     lossError: "Vul een geldig zetverlies in van 0 tot en met voorspankracht F_V.",
@@ -121,6 +130,14 @@ const T = {
     workingLoad: "External working load per bolt F_A (kN)",
     requiredClamp: "Required residual clamp load F_Kerf (kN)",
     resultsSection: "Result",
+    assembly: "Assembly before settlement (axial only)",
+    assemblyFail:
+      "Assembly preload exceeds yield. Settlement cannot undo yielding. Service values are indicative only.",
+    assemblyCaution: "Assembly at or near yield. Check tightening torsion and preload scatter.",
+    assemblyOk:
+      "Axial assembly stress below yield. Tightening torsion and preload scatter are excluded.",
+    service: "Service after settlement",
+    invalidService: "Service margin is unreliable because yield was exceeded at assembly.",
     resultFVRest: "F_V,rest (after embedding)",
     resultFKR: "F_KR (residual clamp load)",
     resultFSmax: "F_S,max (max. bolt force)",
@@ -129,13 +146,13 @@ const T = {
     clampFail:
       "F_KR < F_Kerf — required residual clamp load not met; this does not necessarily mean separation.",
     separated:
-      "F_KR ≤ 0 — separation threshold reached or exceeded. Bolt force, stress and safety are not determined: the closed-joint model is not valid. Negative F_KR is only a calculated balance.",
+      "F_KR ≤ 0 — separation threshold reached or exceeded. In-service bolt force, stress and safety are not determined: the closed-joint model is not valid. Negative F_KR is only a calculated balance.",
     unavailable: "Not determined",
     clampCaution: "F_KR just above F_Kerf (<10% margin) — little reserve.",
     clampOk: "F_KR ≥ F_Kerf with adequate margin — joint stays clamped.",
     sfFail: "S_F < 1.0 — the bolt yields under the maximum working load.",
     sfCaution: "S_F between 1.0 and 1.2 — tight, check the load assumptions.",
-    sfOk: "S_F ≥ 1.2 — adequate margin against yielding.",
+    sfOk: "S_F ≥ 1.2 — adequate margin against yielding at the calculated service load.",
     positive: "Enter a valid number greater than 0.",
     nonnegative: "Enter a valid number of 0 or greater.",
     lossError: "Enter a valid embedding loss from 0 up to and including preload F_V.",
@@ -247,9 +264,41 @@ function Forward() {
   const cStatus = result && fkreqVal != null ? clampStatus(result.fKR, fkreqVal) : null;
   const sfStatus = result ? boltSafetyStatus(result.safetyFactor) : null;
 
+  const assemblyStatus = result ? boltSafetyStatus(result.assemblySafety) : null;
+  const assemblyLine = result
+    ? `${t.assembly} · σ = ${numberFor(locale, fmtBoltedJoint, result.sigmaAssembly, 1)} N/mm² · Rp = ${Rp} N/mm² · S = ${numberFor(locale, fmtBoltedJoint, result.assemblySafety)}`
+    : "";
+  const assemblyMessage =
+    assemblyStatus === "fail"
+      ? t.assemblyFail
+      : assemblyStatus === "caution"
+        ? t.assemblyCaution
+        : t.assemblyOk;
+
+  const serviceMessage =
+    sfStatus === "fail"
+      ? t.sfFail
+      : assemblyStatus === "fail"
+        ? t.invalidService
+        : sfStatus === "caution"
+          ? t.sfCaution
+          : t.sfOk;
+  const clampMessage = result?.separated
+    ? t.separated
+    : cStatus === "fail"
+      ? t.clampFail
+      : cStatus === "caution"
+        ? t.clampCaution
+        : assemblyStatus === "fail"
+          ? null
+          : t.clampOk;
+
   const copy = useMemo(() => {
     if (!result) return "";
     return [
+      assemblyLine,
+      assemblyMessage,
+      t.service,
       t.copy(
         size,
         classId,
@@ -265,16 +314,8 @@ function Forward() {
           : numberFor(locale, fmtBoltedJoint, result.safetyFactor),
       ),
       `F_Kerf = ${fkreq} kN`,
-      result.separated
-        ? t.separated
-        : cStatus === "fail"
-          ? t.clampFail
-          : cStatus === "caution"
-            ? t.clampCaution
-            : t.clampOk,
-      ...(result.separated
-        ? []
-        : [sfStatus === "fail" ? t.sfFail : sfStatus === "caution" ? t.sfCaution : t.sfOk]),
+      ...(clampMessage ? [clampMessage] : []),
+      ...(result.separated ? [] : [serviceMessage]),
       metaCopyLine(BOLTED_JOINT_META, locale),
     ].join("\n");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -402,9 +443,20 @@ function Forward() {
           </p>
         ) : (
           <>
-            {fkreqVal != null && (
-              <BoltDrawing size={size} result={result} required={fkreqVal} />
-            )}
+            <p className="mt-3 text-sm font-medium" data-report-result>
+              {assemblyLine}
+            </p>
+            <p
+              role="status"
+              data-report-result
+              className={`mt-1 text-sm font-medium ${assemblyStatus === "fail" ? "text-danger" : assemblyStatus === "caution" ? "text-warning" : "text-ink"}`}
+            >
+              {assemblyMessage}
+            </p>
+            <h4 className="mt-5 font-semibold" data-report-result>
+              {t.service}
+            </h4>
+            {fkreqVal != null && <BoltDrawing size={size} result={result} required={fkreqVal} />}
             <ResultGrid
               items={[
                 {
@@ -438,24 +490,15 @@ function Forward() {
                 },
               ]}
             />
-            <p
-              className={`mt-3 text-sm font-medium ${
-                cStatus === "fail"
-                  ? "text-danger"
-                  : cStatus === "caution"
-                    ? "text-warning"
-                    : "text-success"
-              }`}
-              role="status"
-            >
-              {result.separated
-                ? t.separated
-                : cStatus === "fail"
-                  ? t.clampFail
-                  : cStatus === "caution"
-                    ? t.clampCaution
-                    : t.clampOk}
-            </p>
+            {clampMessage && (
+              <p
+                className={`mt-3 text-sm font-medium ${cStatus === "fail" ? "text-danger" : cStatus === "caution" ? "text-warning" : "text-success"}`}
+                role="status"
+                data-report-result
+              >
+                {clampMessage}
+              </p>
+            )}
             {!result.separated && (
               <p
                 className={`mt-1 text-sm font-medium ${
@@ -463,11 +506,14 @@ function Forward() {
                     ? "text-danger"
                     : sfStatus === "caution"
                       ? "text-warning"
-                      : "text-success"
+                      : assemblyStatus === "fail"
+                        ? "text-muted"
+                        : "text-success"
                 }`}
                 role="status"
+                data-report-result
               >
-                {sfStatus === "fail" ? t.sfFail : sfStatus === "caution" ? t.sfCaution : t.sfOk}
+                {serviceMessage}
               </p>
             )}
           </>

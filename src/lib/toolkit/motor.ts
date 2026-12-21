@@ -125,10 +125,12 @@ export function sizeMotor(input: MotorInput): MotorResult | null {
       Number.isFinite,
     ) ||
     mu < 0 ||
+    a_ms2 < 0 ||
+    (duty === "helling" && (alpha_deg < 0 || alpha_deg > 90)) ||
     (rollerMass_kg ?? 0) < 0
   )
     return null;
-  if (!(v_ms > 0) || !(D_m > 0) || !(mass_kg > 0) || !(eta > 0) || !(eta <= 1) || !(fb > 0)) {
+  if (!(v_ms > 0) || !(D_m > 0) || !(mass_kg > 0) || !(eta > 0) || !(eta <= 1) || fb < 1) {
     return null;
   }
 
@@ -144,6 +146,7 @@ export function sizeMotor(input: MotorInput): MotorResult | null {
     ![n_rpm, N_4POLE_50HZ / n_rpm, F, T, P_as_W, P_motor_W, rollerAccelForce].every(Number.isFinite)
   )
     return null;
+  if (P_motor_kW <= 0) return null;
   const iecKw = nextIecKw(P_motor_kW);
   const last = IEC_KW[IEC_KW.length - 1];
   const iecOverRange = P_motor_kW > last;
@@ -180,11 +183,12 @@ export function fmtKw(n: number) {
 
 /** “P=.. kW, n=.. min⁻¹, T=.. Nm, 4-polig 50 Hz, i≈..” */
 export function copyLine(r: MotorResult, locale: "nl" | "en" = "nl") {
+  const hoist = r.duty === "hijsen";
   const p = fmtDotComma(r.P_motor_kW, 3);
   const n = fmtDotComma(r.n_rpm, 1);
   const t = fmtDotComma(r.T, 2);
   const iPart = r.i == null ? "" : `, i≈${fmtDotComma(r.i, 1)}`;
   if (locale === "en")
-    return `Motor P=${r.P_motor_kW.toFixed(3)} kW · Roller n=${r.n_rpm.toFixed(1)} min⁻¹, T=${r.T.toFixed(2)} Nm, 4-pole 50 Hz${iPart.replace(",", "·").replace(",", ".")}`;
-  return `Motor P=${p} kW · Rol n=${n} min⁻¹, T=${t} Nm, 4-polig 50 Hz${iPart}`;
+    return `Motor P=${r.P_motor_kW.toFixed(3)} kW · ${hoist ? "Hoist drum" : "Roller"} n=${r.n_rpm.toFixed(1)} min⁻¹, T=${r.T.toFixed(2)} Nm, 4-pole 50 Hz${iPart.replace(",", "·").replace(",", ".")}`;
+  return `Motor P=${p} kW · ${hoist ? "Hijstrommel" : "Rol"} n=${n} min⁻¹, T=${t} Nm, 4-polig 50 Hz${iPart}`;
 }

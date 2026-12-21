@@ -5,14 +5,14 @@
  * loaded, non-eccentric bolted joint under a static axial working load:
  * the joint must stay clamped (residual clamp force after embedding losses
  * and load introduction), and the bolt must stay below yield under the
- * resulting maximum bolt force. What this does NOT cover, per the audit's
+ * assembly preload and the resulting service force. What this does NOT cover, per the audit's
  * "minimum useful scope" for a *lite* tool: eccentric/bending loads on the
  * joint, transverse (shear) load and the friction-grip check that goes with
  * it, dynamic/fatigue endurance (VDI 2230's alternating-stress check), the
  * embedding-loss table (the user supplies F_Z directly, e.g. from VDI 2230
  * Table 5 or a measured value), and torsional stress from tightening
  * (the reduced-stress interaction during tightening is not modelled — only
- * the static bolt stress under working load is checked).
+ * axial stress at assembly and in service is checked).
  */
 
 export type BoltedJointInput = {
@@ -33,6 +33,8 @@ export type BoltedJointInput = {
 };
 
 export type BoltedJointResult = {
+  sigmaAssembly: number;
+  assemblySafety: number;
   /** Preload remaining after embedding losses: F_V - F_Z. */
   fVRest: number;
   /** Residual clamp load under full working load (minimum boundary case). */
@@ -61,17 +63,39 @@ export function computeBoltedJoint(input: BoltedJointInput): BoltedJointResult |
     FKreq < 0
   )
     return null;
+  // Settlement can reduce the service stress, but cannot undo yielding at assembly.
+  const sigmaAssembly = (FV * 1000) / As;
+  const assemblySafety = Rp / sigmaAssembly;
+  if (![sigmaAssembly, assemblySafety].every(Number.isFinite)) return null;
   const fVRest = FV - FZ;
   const fKR = fVRest - (1 - phi) * FA;
   // Zero is the onset of separation. A negative balance is diagnostic only,
   // not a physical tensile clamp load. Do not extrapolate the closed model.
   if (fKR <= 0)
-    return { fVRest, fKR, separated: true, fSmax: null, sigmaS: null, safetyFactor: null };
+    return {
+      sigmaAssembly,
+      assemblySafety,
+      fVRest,
+      fKR,
+      separated: true,
+      fSmax: null,
+      sigmaS: null,
+      safetyFactor: null,
+    };
   const fSmax = fVRest + phi * FA;
   const sigmaS = (fSmax * 1000) / As;
   const safetyFactor = Rp / sigmaS;
   if (![fVRest, fKR, fSmax, sigmaS, safetyFactor].every(Number.isFinite)) return null;
-  return { fVRest, fKR, fSmax, sigmaS, safetyFactor, separated: false };
+  return {
+    sigmaAssembly,
+    assemblySafety,
+    fVRest,
+    fKR,
+    fSmax,
+    sigmaS,
+    safetyFactor,
+    separated: false,
+  };
 }
 
 export type JointStatus = "fail" | "caution" | "ok";

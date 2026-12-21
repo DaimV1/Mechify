@@ -61,8 +61,7 @@ const T = {
     intro: (
       <>
         Nominale Ø in mm, boven 0 t/m 3150 mm. In de kleinste band (&gt;0–≤3 mm) zijn alleen H6–H11,
-        JS7, h6 en h7 als tabelwaarden opgenomen. p6 is daar afgeleid en betwist; overige klassen
-        tonen "—".
+        JS7, h6 en h7 als tabelwaarden opgenomen. Voor p6 en overige onbevestigde klassen staat er “—”.
       </>
     ),
     diameterLabel: "Nominale Ø (mm)",
@@ -93,9 +92,7 @@ const T = {
     extendedNote:
       "De IT-breedte volgt de tabel. Boven Ø500 mm zijn afwijkingen voor G/F/D en g/f/d benaderingen. Controleer die op de normtabel vóór gebruik.",
     disputedP6Note:
-      "Betwiste waarde in deze band (>0–≤3 mm): p6 hier is afgeleid (niet uit een tabel overgenomen). Een andere geïndexeerde bron vermeldt mogelijk es=+12/ei=+6 µm i.p.v. de +16/+10 hier — als dat klopt wordt H7/p6 in deze band een overgangspassing, geen lijnpassing. Controleer tegen een primaire ISO 286-2-tabel vóór gebruik.",
-    disputedP6ShortNote:
-      "Betwiste waarde in deze band (>0–≤3 mm) — zie † bij de astolerantietabel hieronder voor details.",
+      "p6 is voor diameters boven 0 t/m 3 mm geblokkeerd wegens tegenstrijdige bronwaarden. Controleer de maat in ISO 286-2.",
     copyLine: (d: number, fitId: string, bandLabel: string) =>
       `Ø ${d} mm · ${fitId} · band ${bandLabel} mm`,
     sec1Title: "1. Voorkeurpassingen",
@@ -121,8 +118,7 @@ const T = {
     intro: (
       <>
         Nominal Ø in mm, above 0 up to 3150 mm. In the smallest band (&gt;0–≤3 mm) only H6–H11, JS7,
-        h6 and h7 are included as table values. p6 is derived and disputed there; other classes show
-        "—".
+        h6 and h7 are included as table values. For p6 and other unverified classes the table shows “—”.
       </>
     ),
     diameterLabel: "Nominal Ø (mm)",
@@ -153,9 +149,7 @@ const T = {
     extendedNote:
       "IT widths are tabulated. Above Ø500 mm, G/F/D and g/f/d offsets are approximate. Verify them against the standard before use.",
     disputedP6Note:
-      "Disputed value in this band (>0–≤3 mm): p6 here is derived (not transcribed from a table). Another indexed source reportedly lists es=+12/ei=+6 µm instead of the +16/+10 used here — if that's correct, H7/p6 in this band becomes a transition fit, not a line fit. Verify against a primary ISO 286-2 table before use.",
-    disputedP6ShortNote:
-      "Disputed value in this band (>0–≤3 mm) — see † at the shaft-tolerance table below for details.",
+      "p6 is blocked for diameters above 0 up to and including 3 mm due to conflicting source values. Check the limits in ISO 286-2.",
     copyLine: (d: number, fitId: string, bandLabel: string) =>
       `Ø ${d} mm · ${fitId} · band ${bandLabel} mm`,
     sec1Title: "1. Preferred fits",
@@ -194,7 +188,8 @@ export function FitTolerancesCalc() {
   const [bounds, setBounds] = useState(() => [search.get("rev0") ?? "", search.get("rev1") ?? ""]);
   const byClearance = mode === "clearance";
   const tr = (nl: string, en: string) => (locale === "nl" ? nl : en);
-  const validFit = FITS.some((f) => f.id === fitId);
+  const selectedFit = FITS.find((f) => f.id === fitId);
+  const validFit = Boolean(selectedFit);
   const fitError = validFit
     ? undefined
     : locale === "nl"
@@ -247,14 +242,13 @@ export function FitTolerancesCalc() {
     activeBand >= 0 &&
     activeBandExtended &&
     !fitExtendable(fitId);
-  const disputedP6 = DISPUTED_P6_FIRST_BAND && activeBand === 0 && result?.fit.shaft === "p6";
+  const disputedP6 = DISPUTED_P6_FIRST_BAND && activeBand === 0 && selectedFit?.shaft === "p6";
 
   const [lower, upper] = bounds.map(parseQty);
   const reversed = lower !== null && upper !== null && lower > upper;
   const matches =
     byClearance && !diameterError && lower !== null && upper !== null && !reversed
       ? FITS.flatMap((f) => {
-          if (DISPUTED_P6_FIRST_BAND && activeBand === 0 && f.shaft === "p6") return [];
           const r = computeFit(d, f.id);
           if (!r || r.minC < lower || r.maxC > upper) return [];
           const hole = absoluteLimits(d, r.ES, r.EI);
@@ -460,6 +454,10 @@ export function FitTolerancesCalc() {
           <p className="mt-5 text-sm text-muted" role="status">
             {t.noFormula(fitId, d, BANDS[activeBand] ? bandLabel(BANDS[activeBand]) : "")}
           </p>
+        ) : disputedP6 ? (
+          <p className="mt-5 text-sm text-danger" role="alert">
+            {t.disputedP6Note}
+          </p>
         ) : !result ? (
           <p className="mt-5 text-sm text-muted" role="status">
             {t.noBand(fitId, d)}
@@ -506,7 +504,6 @@ export function FitTolerancesCalc() {
             ) : null}
             <p className="mt-4 text-sm leading-relaxed text-muted">{fitUse(result.fit)}</p>
             {activeBandExtended ? <Note>{t.extendedNote}</Note> : null}
-            {disputedP6 ? <Note>{t.disputedP6ShortNote}</Note> : null}
             <div className="flex flex-wrap gap-2">
               <CopyResult text={copy} />
               <CopyLink />
@@ -569,7 +566,7 @@ export function FitTolerancesCalc() {
             return (
               <article key={f.id} className="rounded-lg border border-border bg-surface p-4">
                 <p className="flex items-center gap-2 font-mono text-sm text-ink">
-                  <KindDot kind={kind} />
+                  {activeBand < 0 || live ? <KindDot kind={kind} /> : null}
                   {f.id}
                   {live ? (
                     <span className="font-sans text-muted">· {kindText(live.kind)}</span>
