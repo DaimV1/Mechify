@@ -116,3 +116,11 @@ export function workshopCatalogFeed(row: MaterialRow | null, diameter: number | 
   const band = drillFeedBands.findIndex(([min, max]) => diameter >= min && diameter <= max);
   return row.feed[band] ?? null;
 }
+
+// Match the full machining calculator so every accepted input survives handoff.
+export function spindleInput(raw: string) {
+  const clean = raw.trim().replace(",", ".");
+  if (!/^(?:\d+(?:\.\d{0,6})?|\.\d{1,6})$/.test(clean)) return null;
+  const n = Number(clean);
+  return n > 0 && n <= 1e6 ? n : null;
+}

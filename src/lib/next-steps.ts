@@ -170,6 +170,18 @@ export const nextSteps: Record<string, Step> = {
     nl: "Controleer hoeveel ruimte maattoleranties overlaten.",
     en: "Check how much travel remains after dimensional tolerances.",
   },
+  measurement: {
+    tool: "fit-tolerances",
+    guide: "h7g6-passing-verandert-met-de-diameter",
+    nl: "Vergelijk de theoretische speling van verschillende passingen.",
+    en: "Compare theoretical clearance for different fits.",
+  },
+  roughness: {
+    tool: "measurement",
+    guide: "algemene-toleranties-iso-2768",
+    nl: "Controleer ook de maat van het bewerkte onderdeel.",
+    en: "Check the dimensions of the machined part as well.",
+  },
   machining: {
     tool: "bolt-circle",
     guide: "tapgat-en-boordiepte",

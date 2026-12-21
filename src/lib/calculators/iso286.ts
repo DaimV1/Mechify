@@ -188,8 +188,20 @@ function itWidth(bandIdx: number, D: number, grade: number): number | null {
 }
 
 /** Fundamental deviation magnitude (µm) for a-h letters, before sign/mirroring. */
-function deviationMagnitude(letter: "h" | "g" | "f" | "d", D: number): number {
+// Absolute offsets (µm) for the seven bands >50 through 500 mm.
+// Rounded formulae alone give incorrect limits, e.g. d9 at Ø60 and f7 at Ø200.
+// https://roymech.org/Useful_Tables/ISO_Tolerances/ISO_286_2s (through 400 mm)
+// https://mlc.org.uk/guides/iso-tolerance-fits-chart (through 500 mm)
+const offsetTable = {
+  d: [100, 120, 145, 170, 190, 210, 230],
+  f: [30, 36, 43, 50, 56, 62, 68],
+  g: [10, 12, 14, 15, 17, 18, 20],
+};
+
+function deviationMagnitude(letter: "h" | "g" | "f" | "d", D: number, bandIdx: number): number {
   if (letter === "h") return 0;
+  const tabulated = offsetTable[letter][bandIdx - LAST_TABLE_BAND - 1];
+  if (tabulated !== undefined) return tabulated;
   if (letter === "g") return 2.5 * D ** 0.34;
   if (letter === "f") return 5.5 * D ** 0.41;
   return 16 * D ** 0.44; // "d"
@@ -222,7 +234,9 @@ function computeHoleDeviation(
   const IT = itWidth(bandIdx, D, grade);
   if (IT == null) return null;
   const EI =
-    letter === "H" ? 0 : Math.round(deviationMagnitude(letter.toLowerCase() as "g" | "f" | "d", D));
+    letter === "H"
+      ? 0
+      : Math.round(deviationMagnitude(letter.toLowerCase() as "g" | "f" | "d", D, bandIdx));
   return { ES: EI + Math.round(IT), EI };
 }
 
@@ -242,7 +256,8 @@ function computeShaftDeviation(
   if (!FORMULA_SHAFT_LETTERS.has(letter)) return null;
   const IT = itWidth(bandIdx, D, grade);
   if (IT == null) return null;
-  const es = letter === "h" ? 0 : -Math.round(deviationMagnitude(letter as "g" | "f" | "d", D));
+  const es =
+    letter === "h" ? 0 : -Math.round(deviationMagnitude(letter as "g" | "f" | "d", D, bandIdx));
   return { es, ei: es - Math.round(IT) };
 }
 

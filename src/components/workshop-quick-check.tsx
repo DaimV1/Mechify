@@ -2,16 +2,9 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { identifyThread, THREAD_CATALOG } from "@/lib/calculators/thread-id";
+import { drawingLimits } from "@/lib/calculators/measurement";
 import { taper } from "@/lib/calculators/machining";
-import {
-  absoluteLimits,
-  bandIndex,
-  DISPUTED_P6_FIRST_BAND,
-  HOLE_FIELDS,
-  holeDeviationAt,
-  SHAFT_FIELDS,
-  shaftDeviationAt,
-} from "@/lib/calculators/iso286";
+import { bandIndex, FITS, HOLE_FIELDS, SHAFT_FIELDS } from "@/lib/calculators/iso286";
 import { NumInput } from "./calculators/calc-ui";
 
 const taperFields = [
@@ -32,7 +25,10 @@ export function WorkshopTaper() {
   const t = (nl: string, en: string) => (locale === "nl" ? nl : en);
   const [values, setValues] = useState<Record<string, string>>({});
   const fields = taperFields;
-  const parsed = fields.map(([key]) => decimal(values[key]));
+  const parsed = fields.map(([key]) => {
+    const n = decimal(values[key]);
+    return n !== null && n <= 1e6 && (key === "small" ? n >= 0 : n > 0) ? n : null;
+  });
   const [a, b, c] = parsed;
   const complete = fields.every(([key]) => !!values[key]?.trim());
   const cone = a !== null && b !== null && c !== null ? taper(a, b, c, null) : null;
@@ -42,10 +38,8 @@ export function WorkshopTaper() {
       useGrouping: false,
     }).format(n);
   const target =
-    "/calculators/taper" +
-    (cone
-      ? "?" + new URLSearchParams({ large: String(a), small: String(b), length: String(c) })
-      : "");
+    "/calculators/taper?" +
+    new URLSearchParams({ large: String(a), small: String(b), length: String(c) });
   return (
     <div className="workshop-lookup workshop-lookup--compact">
       <div className="workshop-lookup__panel">
@@ -68,13 +62,16 @@ export function WorkshopTaper() {
               <strong>{number(cone.half)}°</strong>
               <p>{t("Halve hoek ten opzichte van de as", "Half-angle to the axis")}</p>
               <p>
-                {t("Tophoek (inbegrepen)", "Included angle")}: {number(cone.full)}°
+                {t("Tophoek", "Included angle")}: {number(cone.full)}°
               </p>
             </>
           ) : (
             <p>
               {complete
-                ? t("Controleer de ingevoerde waarden.", "Check the entered values.")
+                ? t(
+                    "Grote Ø > kleine Ø ≥ 0. Lengte > 0. Max. 1 000 000 mm en 6 decimalen.",
+                    "Large Ø > small Ø ≥ 0. Length > 0. Max 1 000 000 mm and 6 decimal places.",
+                  )
                 : t(
                     "Vul de velden in om het resultaat te zien.",
                     "Enter the values to see the result.",
@@ -88,29 +85,26 @@ export function WorkshopTaper() {
             "Check how your machine’s angle scale is referenced.",
           )}
         </p>
-        <Link to={target}>
-          {t("Open volledige tool", "Open full calculator")} <span aria-hidden="true">→</span>
-        </Link>
+        {cone && (
+          <Link to={target}>
+            {t("Open volledige tool", "Open full calculator")} <span aria-hidden="true">→</span>
+          </Link>
+        )}
       </div>
     </div>
   );
 }
 
 function workshopFitLimits(nominalNumber: number | null, grade: string) {
-  const band = nominalNumber === null ? -1 : bandIndex(nominalNumber);
-  const disputed =
-    (grade === "p6" && band === 0 && DISPUTED_P6_FIRST_BAND) ||
-    (nominalNumber !== null &&
-      nominalNumber > 400 &&
-      ["F8", "G7", "d9", "f7", "g6"].includes(grade));
-  const hole =
-    band >= 0 && !disputed && HOLE_FIELDS.includes(grade) ? holeDeviationAt(grade, band) : null;
-  const shaft =
-    band >= 0 && !disputed && SHAFT_FIELDS.includes(grade) ? shaftDeviationAt(grade, band) : null;
-  if (nominalNumber === null) return null;
-  if (hole) return absoluteLimits(nominalNumber, hole.ES, hole.EI);
-  if (shaft) return absoluteLimits(nominalNumber, shaft.es, shaft.ei);
-  return null;
+  return nominalNumber !== null ? (drawingLimits(grade, nominalNumber)?.[0] ?? null) : null;
+}
+
+function measurementLink(mode: string, nominal: number | null, value?: number, assumed = false) {
+  if (nominal === null || !drawingLimits(mode, nominal)) return null;
+  const query = new URLSearchParams({ mode, d: String(nominal) });
+  if (value !== undefined) query.set("value", String(value));
+  if (assumed) query.set("assumed", "1");
+  return "/calculators/measurement?" + query;
 }
 
 export function WorkshopFitLookup({ favorite }: { favorite: boolean }) {
@@ -132,17 +126,23 @@ export function WorkshopFitLookup({ favorite }: { favorite: boolean }) {
       maximumFractionDigits: 6,
       useGrouping: false,
     });
+  // Keep the requested pair explicit. A single grade has no unique mating part.
+  const pair = FITS.find((f) => f.id === params.get("fit") && f.hole === grade);
+  const shaftLimits = pair && workshopFitLimits(nominal, pair.shaft);
+  const example =
+    pair ??
+    FITS.find((f) => f.id === "H7/h6" && grade === "H7" && workshopFitLimits(nominal, f.shaft)) ??
+    FITS.find(
+      (f) =>
+        (f.shaft === grade || f.hole === grade) &&
+        workshopFitLimits(nominal, f.hole) &&
+        workshopFitLimits(nominal, f.shaft),
+    );
   const href =
-    "/tools/fit-tolerances" +
-    (validNominal
-      ? "?" +
-        new URLSearchParams({
-          d: String(nominal),
-          ...(params.get("fit")?.split("/")[0] === grade && params.get("fit")
-            ? { fit: params.get("fit")! }
-            : {}),
-        })
-      : "");
+    limits && example && (!pair || shaftLimits)
+      ? "/tools/fit-tolerances?" + new URLSearchParams({ d: String(nominal), fit: example.id })
+      : null;
+  const pairHref = pair && shaftLimits && measurementLink(pair.id, nominal);
   function update(patch: Record<string, string>) {
     // Read the latest browser URL: rapid input and selection events can be
     // dispatched before React renders the preceding URL update.
@@ -214,6 +214,22 @@ export function WorkshopFitLookup({ favorite }: { favorite: boolean }) {
                 {nominal?.toLocaleString(locale, { useGrouping: false, maximumFractionDigits: 6 })}{" "}
                 {grade}
               </p>
+              {pair &&
+                (shaftLimits ? (
+                  <>
+                    <strong>
+                      {format(shaftLimits.min)} – {format(shaftLimits.max)} mm
+                    </strong>
+                    <p>
+                      {t("Grensmaten · As", "Limits · Shaft")} {pair.shaft}
+                    </p>
+                  </>
+                ) : (
+                  <p>
+                    {t("Geen betrouwbare asgrenzen voor", "No reliable shaft limits for")}{" "}
+                    {pair.shaft}.
+                  </p>
+                ))}
             </>
           ) : (
             <p>
@@ -234,7 +250,13 @@ export function WorkshopFitLookup({ favorite }: { favorite: boolean }) {
             </p>
           )}
         </div>
-        {limits && nominal !== null && (
+        {pairHref && (
+          <Link className="workshop-card-handoff" to={pairHref}>
+            {t("Controleer gat en as", "Check hole and shaft")} · {pair?.id}{" "}
+            <span aria-hidden="true">→</span>
+          </Link>
+        )}
+        {!pairHref && limits && nominal !== null && (
           <Link
             className="workshop-card-handoff"
             to={
@@ -251,9 +273,13 @@ export function WorkshopFitLookup({ favorite }: { favorite: boolean }) {
             <span aria-hidden="true">→</span>
           </Link>
         )}
-        <Link to={href}>
-          {t("Open de passingentool", "Open the fits tool")} <span aria-hidden="true">→</span>
-        </Link>
+        {href && example && (
+          <Link to={href}>
+            {t("Open de passingentool", "Open the fits tool")} ·{" "}
+            {!pair && t("voorbeeld ", "example ")}
+            {example.id} <span aria-hidden="true">→</span>
+          </Link>
+        )}
       </div>
     </div>
   );
@@ -274,7 +300,7 @@ export function WorkshopMeasureCheck() {
     return HOLE_FIELDS.includes(input) || SHAFT_FIELDS.includes(input) ? input : "";
   });
   const measuredNumber = decimal(measured);
-  const validMeasured = measuredNumber !== null && measuredNumber > 0;
+  const validMeasured = measuredNumber !== null && measuredNumber > 0 && measuredNumber <= 1e6;
   const ready = validMeasured && Boolean(grade);
   const rounded = validMeasured ? Math.round(measuredNumber) : 0;
   const suggested = bandIndex(rounded) >= 0 ? rounded : null;
@@ -308,6 +334,8 @@ export function WorkshopMeasureCheck() {
           ? t("Boven de bovengrens", "Above the upper limit")
           : t("Binnen grensmaten", "Within limits")
       : null;
+  const detail =
+    result && validMeasured && measurementLink(grade, nominalNumber, measuredNumber, assumed);
   const hint =
     measured.trim() && !validMeasured
       ? t("Vul een geldige gemeten diameter in.", "Enter a valid measured diameter.")
@@ -431,7 +459,14 @@ export function WorkshopMeasureCheck() {
           </div>
         )}
         <div role="status" aria-atomic="true" className="workshop-check-result">
-          {result ? <strong>{result}</strong> : <p>{hint}</p>}
+          {result ? (
+            <strong>
+              {assumed && t("Indicatie · ", "Estimate · ")}
+              {result}
+            </strong>
+          ) : (
+            <p>{hint}</p>
+          )}
           {missed !== 0 && (
             <p>
               {(Math.abs(missed) / 1000).toLocaleString(locale, {
@@ -460,14 +495,12 @@ export function WorkshopMeasureCheck() {
         <p>
           {t("Maatcontrole zonder meetonzekerheid.", "Size check without measurement uncertainty.")}
         </p>
-        <Link
-          to={
-            "/tools/fit-tolerances" +
-            (band >= 0 ? "?" + new URLSearchParams({ d: String(nominalNumber) }) : "")
-          }
-        >
-          {t("Open de passingentool", "Open the fits tool")} <span aria-hidden="true">→</span>
-        </Link>
+        {detail && (
+          <Link to={detail}>
+            {t("Bekijk tolerantiezone en meetonzekerheid", "View tolerance zone and uncertainty")}{" "}
+            <span aria-hidden="true">→</span>
+          </Link>
+        )}
       </div>
     </div>
   );
@@ -498,12 +531,13 @@ export function WorkshopThreadSize({ favorite }: { favorite: boolean }) {
         unit: row.tpi ? "tpi" : "mm",
         shape: row.shape,
       })
-    : "/calculators/thread-id";
-  const detailedHref =
-    unknown && od !== null && measuredPitch !== null
+    : null;
+  const detailedHref = unknown
+    ? matches && od !== null && measuredPitch !== null
       ? "/calculators/thread-id?" +
         new URLSearchParams({ od: String(od), pitch: String(measuredPitch), unit, shape })
-      : href;
+      : null
+    : href;
 
   return (
     <div className="workshop-lookup workshop-lookup--compact">
@@ -595,7 +629,7 @@ export function WorkshopThreadSize({ favorite }: { favorite: boolean }) {
               <option value="">{t("Kies een maat", "Choose a size")}</option>
               {THREAD_CATALOG.map((item) => (
                 <option key={item.name} value={item.name}>
-                  {item.name}
+                  {locale === "nl" ? item.name.replace(".", ",") : item.name}
                 </option>
               ))}
             </select>
@@ -610,7 +644,7 @@ export function WorkshopThreadSize({ favorite }: { favorite: boolean }) {
                   <ul className="workshop-thread-matches">
                     {matches.map((candidate) => (
                       <li key={candidate.name}>
-                        {candidate.name} ·{" "}
+                        {locale === "nl" ? candidate.name.replace(".", ",") : candidate.name} ·{" "}
                         {candidate.shape === "straight"
                           ? t("cilindrisch", "parallel")
                           : t("conisch", "tapered")}
@@ -633,14 +667,21 @@ export function WorkshopThreadSize({ favorite }: { favorite: boolean }) {
                 </p>
               )
             ) : (
-              <p>{t("Vul buiten-Ø en spoed in.", "Enter outside diameter and pitch.")}</p>
+              <p>
+                {t(
+                  "Vul een positieve buiten-Ø en spoed in.",
+                  "Enter a positive outside diameter and pitch.",
+                )}
+              </p>
             )
           ) : row ? (
             <>
-              <strong>{row.tpi ? row.tpi + " TPI" : format(row.pitch) + " mm"}</strong>
+              <strong>{row.tpi ? format(row.tpi) + " TPI" : format(row.pitch) + " mm"}</strong>
               <p>
-                {t("Spoed", "Pitch")} · {t("Nominale buiten-Ø", "Nominal outside Ø")}{" "}
-                {format(row.od)} mm
+                {row.tpi
+                  ? t("Spoed ≈ ", "Pitch ≈ ") + format(row.pitch) + " mm · "
+                  : t("Spoed · ", "Pitch · ")}
+                {t("Referentie-Ø", "Reference Ø")} {format(row.od)} mm
               </p>
               <p>
                 {row.shape === "straight" ? t("Cilindrisch", "Parallel") : t("Conisch", "Tapered")}{" "}
@@ -659,7 +700,15 @@ export function WorkshopThreadSize({ favorite }: { favorite: boolean }) {
             </p>
           )}
         </div>
-        {unknown && (
+        {((unknown && shape !== "straight") || (!unknown && row?.shape === "taper")) && (
+          <p>
+            {t(
+              "Conische draad? Meet de buiten-Ø bij de vierde volle gang vanaf het uiteinde.",
+              "Tapered thread? Measure the outside diameter at the fourth full thread from the end.",
+            )}
+          </p>
+        )}
+        {(unknown || row?.shape === "taper") && (
           <a
             href="https://cambridge.swagelok.com/downloads/webcatalogs/EN/ms-13-77.pdf#page=7"
             target="_blank"
@@ -668,10 +717,11 @@ export function WorkshopThreadSize({ favorite }: { favorite: boolean }) {
             {t("Meetmethode (Swagelok)", "Measurement method (Swagelok)")}
           </a>
         )}
-        <Link to={detailedHref}>
-          {t("Herken onbekende draad", "Identify an unknown thread")}{" "}
-          <span aria-hidden="true">→</span>
-        </Link>
+        {detailedHref && (
+          <Link to={detailedHref}>
+            {t("Open draadgegevens", "Open thread reference")} <span aria-hidden="true">→</span>
+          </Link>
+        )}
       </div>
     </div>
   );

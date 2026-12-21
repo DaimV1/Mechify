@@ -40,6 +40,20 @@ test("all tasks opens M8 in place and the full tool keeps the chosen size", asyn
   await expect(page.locator("#threads-thread")).toHaveValue("8");
 });
 
+test("changing a search clears the previous size before opening the next one", async ({ page }) => {
+  await page.goto("/workshop", { waitUntil: "networkidle" });
+  const search = page.getByRole("searchbox");
+  const card = page.locator(".workshop-lookup");
+  await search.fill("M8");
+  await search.press("Enter");
+  await expect(card.getByRole("status")).toContainText("6,8 mm");
+  await search.fill("M10");
+  await expect(card).toHaveCount(0);
+  await search.press("Enter");
+  await expect(card.getByRole("status")).toContainText("8,5 mm");
+  await expect(card.getByRole("combobox")).toHaveValue("10");
+});
+
 test("fine tap lookup never presents a cutting drill size in form tap mode", async ({ page }) => {
   await page.goto("/workshop", { waitUntil: "networkidle" });
   await page.getByRole("searchbox").fill("M8x1");
@@ -53,6 +67,13 @@ test("fine tap lookup never presents a cutting drill size in form tap mode", asy
   await expect(result.locator("dd")).toHaveCount(0);
   await card.getByRole("button", { name: "Snijtap", exact: true }).click();
   await expect(result).toContainText("7 mm");
+  const size = card.getByLabel("Draadmaat");
+  await size.selectOption({ label: "M8 × 0,75" });
+  await expect(size).toHaveValue("M8 × 0.75");
+  await expect(result.locator("dd")).toHaveText(["7,2 mm", "0,75 mm"]);
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await expect(card.getByLabel("Thread size")).toHaveValue("M8 × 0.75");
+  await expect(result.locator("dd")).toHaveText(["7.2 mm", "0.75 mm"]);
 });
 
 test("22 mm is included in the smaller key range and invalid input clears the handoff", async ({
@@ -116,13 +137,17 @@ test("unknown measured external thread shows indicative matches inline", async (
   const card = page.locator(".workshop-lookup");
   await card.getByRole("button", { name: "Buitendraad meten" }).click();
   await card.getByLabel("Buiten-Ø (mm)").fill("13,16");
+  const detail = card.locator('a[href*="/calculators/thread-id"]');
+  await expect(detail).toHaveCount(0);
   await card.getByLabel("Eenheid spoed").selectOption("tpi");
   await card.getByLabel("Gangen per inch (TPI)").fill("19");
   await card.getByLabel("Draadvorm").selectOption("straight");
   await expect(card.getByRole("status")).toContainText("G 1/4 · cilindrisch");
   await expect(card.getByRole("status")).not.toContainText("R 1/4");
   await expect(card.getByRole("status")).toContainText("Indicatie, geen bevestiging");
+  await expect(detail).toHaveAttribute("href", /pitch=19/);
   await card.getByLabel("Gangen per inch (TPI)").fill("0");
+  await expect(detail).toHaveCount(0);
   await expect(card.getByRole("status")).not.toContainText("G 1/4");
 });
 
@@ -431,4 +456,29 @@ test("conus card shows the half-angle and transfers all three dimensions", async
     "href",
     "/en/calculators/taper?large=40&small=20&length=80",
   );
+});
+
+test("selected catalog feed never falls back to the old manual value between diameter bands", async ({
+  page,
+}) => {
+  await page.goto("/en/workshop?mode=rpm-drill", { waitUntil: "networkidle" });
+  const card = page.locator(".workshop-lookup");
+  const diameter = card.getByLabel("Drill Ø (mm)");
+  const feed = card.getByLabel("Feed per revolution (mm/rev)");
+  const result = card.getByRole("status");
+  await diameter.fill("10");
+  await card.getByText("Machine setting and feed (optional)", { exact: true }).click();
+  await card.getByLabel("Set spindle speed (rpm)").fill("1000");
+  await feed.fill("0.1");
+  await expect(result).toContainText("100 mm/min");
+  await expect(result).toContainText("31.416 m/min");
+  await card.getByRole("button", { name: "Manufacturer data", exact: true }).click();
+  await card.getByLabel("Workpiece material").selectOption("P2.1.Z.AN");
+  await card.getByRole("button", { name: /Use manufacturer feed/ }).click();
+  await expect(result).toContainText("180 mm/min");
+  await diameter.fill("11.995");
+  await expect(card).toContainText("No catalog feed for this diameter");
+  await expect(feed).toHaveValue("");
+  await expect(result).not.toContainText("mm/min");
+  await expect(card.locator('a[href*="/calculators/machining"]')).toHaveCount(0);
 });

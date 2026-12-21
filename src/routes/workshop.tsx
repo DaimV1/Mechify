@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Activity,
   ChevronDown,
   ChevronUp,
   Cog,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/layout/page-shell";
+import { WorkshopRoughness } from "@/components/workshop-roughness";
 import { WorkshopSpindle } from "@/components/workshop-spindle";
 import { WorkshopLookup } from "@/components/workshop-lookup";
 import {
@@ -36,7 +38,7 @@ const groups = [
         id: "threads",
         label: ["Boren & tappen", "Drilling & tapping"],
         detail: ["Welke boor pak ik?", "Which drill bit do I need?"],
-        aliases: "tapgat tapboor draad boren threads m8",
+        aliases: "tapgat tapboor draad boren threads snijtap vormtappen cutting form tap",
         icon: Drill,
       },
       {
@@ -46,7 +48,7 @@ const groups = [
           "Welk toerental stel ik in voor deze boor?",
           "What spindle speed should I set for this drill?",
         ],
-        aliases: "rpm snijsnelheid boren boor drill corodrill",
+        aliases: "voeding feed vc rpm snijsnelheid boren boor drill corodrill",
         icon: Drill,
       },
       {
@@ -56,7 +58,7 @@ const groups = [
           "Welk toerental stel ik in voor deze frees?",
           "What spindle speed should I set for this cutter?",
         ],
-        aliases: "rpm frees frezen snijsnelheid milling coromill",
+        aliases: "voeding feed vc rpm frees frezen snijsnelheid milling coromill",
         icon: Cog,
       },
       {
@@ -66,7 +68,7 @@ const groups = [
           "Welk toerental stel ik in op de draaibank?",
           "What spindle speed should I set on the lathe?",
         ],
-        aliases: "rpm draaien draaibank snijsnelheid turning lathe coroturn",
+        aliases: "voeding feed vc rpm draaien draaibank snijsnelheid turning lathe coroturn",
         icon: Cog,
       },
       {
@@ -98,6 +100,13 @@ const groups = [
         aliases: "maat meten meetcontrole schuifmaat micrometer check tolerance caliper",
         icon: Ruler,
       },
+      {
+        id: "roughness",
+        label: ["Ruwheid", "Surface roughness"],
+        detail: ["Ligt mijn Ra of Rz boven de grens?", "Does my Ra or Rz exceed the limit?"],
+        aliases: "oppervlakteruwheid ruwheidsmeting surface finish microinch µm",
+        icon: Activity,
+      },
     ],
   },
   {
@@ -107,7 +116,7 @@ const groups = [
         id: "thread-id",
         label: ["Draadmaat opzoeken", "Look up thread size"],
         detail: [
-          "Welke diameter en spoed hoort bij deze draad?",
+          "Welke diameter en spoed horen bij deze draad?",
           "What diameter and pitch does this thread have?",
         ],
         aliases: "draad draadsoort bsp bspp bspt npt unc unf gang schroefdraad thread pipe pitch",
@@ -152,6 +161,15 @@ function readSelection(): Card["id"][] {
 }
 
 function parseSearch(term: string) {
+  const surface = /^r([az])\s*(\d{1,7}(?:[.,]\d{1,6})?)\s*(?:[µμu]m)?$/i.exec(term);
+  if (surface) {
+    const limit = surface[2].replace(",", ".");
+    if (Number(limit) > 0)
+      return {
+        id: "roughness",
+        fields: { surface: "R" + surface[1].toLowerCase(), limit, measured: "" },
+      };
+  }
   const thread = /^m\s*(\d{1,2})$/i.exec(term)?.[1];
   if (thread && threads.some(([diameter]) => String(diameter) === thread))
     return { id: "threads", fields: { thread, tapRef: "" } };
@@ -184,6 +202,7 @@ function parseSearch(term: string) {
 }
 
 function QuickCard({ id, favorite = false }: { id: Card["id"]; favorite?: boolean }) {
+  if (id === "roughness") return <WorkshopRoughness />;
   if (id === "measure") return <WorkshopMeasureCheck />;
   if (id === "fits") return <WorkshopFitLookup favorite={favorite} />;
   if (id === "rpm-drill" || id === "rpm-mill" || id === "rpm-turn") {
@@ -233,6 +252,14 @@ export function Workshop() {
   const isFavorites =
     explicitView === "favorites" || (explicitView !== "all" && !mode && selection.length > 0);
   const activeFavorite = mode && selection.includes(mode) ? mode : selection[0];
+  // A transfer from Fits opens a different card, possibly hidden by the search.
+  const measurementTask = useRef<HTMLDivElement>(null);
+  const transferred = mode === "measure" && params.has("measureNominal") && !isFavorites;
+  useEffect(() => {
+    if (!transferred) return;
+    if (query) setQuery("");
+    else measurementTask.current?.scrollIntoView({ block: "center" });
+  }, [transferred, query]);
   const term = query.trim().toLowerCase();
   const preset = parseSearch(query.trim());
   const filtered = groups.map((group) => ({
@@ -252,6 +279,16 @@ export function Workshop() {
               )),
     ),
   }));
+  function changeQuery(value: string) {
+    setQuery(value);
+    // Never leave an answer for the previous size under a new search.
+    if (mode) {
+      const next = new URLSearchParams(params);
+      next.delete("mode");
+      next.set("view", "all");
+      setParams(next, { replace: true, preventScrollReset: true });
+    }
+  }
   function save(next: Card["id"][]) {
     setSelection(next);
     setMessage("");
@@ -468,14 +505,23 @@ export function Workshop() {
                 aria-label={t("Zoek in werkplaatstaken", "Search workshop tasks")}
                 placeholder={t("Zoek taak, M8, 25 H7 of G1/4", "Search tasks, M8, 25 H7 or G1/4")}
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                enterKeyHint="search"
+                onChange={(event) => changeQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                  const matches = filtered.flatMap((group) => group.items);
+                  if (matches.length === 1) {
+                    if (mode !== matches[0].id) open(matches[0].id, false);
+                    event.currentTarget.blur();
+                  }
+                }}
               />
               {query && (
                 <button
                   type="button"
                   aria-label={t("Wis zoekopdracht", "Clear search")}
                   onClick={() => {
-                    setQuery("");
+                    changeQuery("");
                     search.current?.focus();
                   }}
                 >
@@ -500,7 +546,11 @@ export function Workshop() {
                       const active = mode === card.id;
                       const Icon = card.icon;
                       return (
-                        <div key={card.id} className="workshop-task">
+                        <div
+                          key={card.id}
+                          className="workshop-task"
+                          ref={card.id === "measure" ? measurementTask : undefined}
+                        >
                           <div className="workshop-task-line">
                             <button
                               type="button"

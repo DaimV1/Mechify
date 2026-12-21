@@ -216,3 +216,18 @@
     display: none;
   }
 }
+.workshop-task-open,
+.workshop-task-open span,
+.workshop-editor-row label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.workshop-task-open strong,
+.workshop-task-open small,
+.workshop-modes button {
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+.workshop-editor-row input {
+  flex-shrink: 0;
+}

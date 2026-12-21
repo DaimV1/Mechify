@@ -39,6 +39,8 @@ test("design and analysis tools are reachable through Dutch and English searches
     ["spring", "drukveer", "compression spring"],
     ["weld", "hoeklas", "fillet weld"],
     ["conveyor", "transportband", "belt conveyor"],
+    ["measurement", "meetonzekerheid", "dimension check"],
+    ["roughness", "oppervlakteruwheid", "surface finish"],
     ["machining", "snijsnelheid", "spindle speed"],
     ["bolt-circle", "steekcirkel", "pitch circle"],
     ["taper", "conushoek", "taper"],

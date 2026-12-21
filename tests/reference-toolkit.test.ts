@@ -383,10 +383,10 @@ describe("tool search (@/lib/tools)", () => {
     assert.equal(ids.includes("seeger-grooves"), false);
   });
 
-  it("H7 finds fit-tolerances via tags", () => {
+  it("H7 finds fit-tolerances and measurement via tags", () => {
     assert.deepEqual(
       matchTools("h7").map((t) => t.id),
-      ["fit-tolerances"],
+      ["fit-tolerances", "measurement"],
     );
   });
 
@@ -520,5 +520,4 @@ describe("07-09 audit fixes", () => {
     assert.ok(Math.abs(lambdaLimit(70000, 240) - 53.6) < 0.5); // 6082-T6 ~54
     assert.ok(Math.abs(lambdaLimit(3000, 50) - 24.3) < 0.5); // plastic ~24
   });
-
 });

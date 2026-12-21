@@ -39,7 +39,8 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
   const tap = metricTaps.find((item) =>
     tapRef ? item.name === tapRef : item.family === "coarse" && String(item.od) === size,
   );
-  const isFormTap = search.get("tapMethod") === "form";
+  const method = search.get("tapMethod") ?? "cut";
+  const isFormTap = method === "form";
   let drawing: ReactNode;
   let rows: [string, string][] = [];
   let error = "";
@@ -50,7 +51,9 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
 
   if (mode === "threads") {
     const coarse = tap?.family === "coarse" ? threads.find(([d]) => d === tap.od) : null;
-    if (isFormTap) {
+    if (method !== "cut" && !isFormTap) {
+      error = t("Kies snijtap of vormtap.", "Choose cutting or form tap.");
+    } else if (isFormTap) {
       error = t(
         "Gebruik de voorboormaat van jouw vormtappenfabrikant. De snijtapmaat geldt hier niet.",
         "Use the pre-drill size from your form tap maker. Cutting tap sizes do not apply.",
@@ -86,10 +89,6 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
           });
         action = t("Open draadgegevens", "Open thread reference");
       }
-      note = t(
-        "Voor een metrische snijtap, niet voor een vormtap.",
-        "For a metric cutting tap, not a form tap.",
-      );
     } else error = t("Kies een draadmaat.", "Select a thread size.");
   } else {
     const parsed = parseWholeMm(diameter);
@@ -107,8 +106,8 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
       href = "/tools/keyways?d=" + d;
       action = t("Spiebaan en toleranties", "Keyway and tolerances");
       note = t(
-        `DIN 6885-1 · as-Ø >${key.over} t/m ${key.to} mm. Nominale maten; controleer groeftoleranties op de tekening.`,
-        `DIN 6885-1 · shaft Ø >${key.over} up to ${key.to} mm. Nominal sizes; check drawing for keyway tolerances.`,
+        `DIN 6885-1 · as-Ø >${key.over} t/m ${key.to} mm. Nominale maten. Controleer groeftoleranties op de tekening.`,
+        `DIN 6885-1 · shaft Ø >${key.over} up to ${key.to} mm. Nominal sizes. Check drawing for keyway tolerances.`,
       );
     } else {
       diameterError = true;
@@ -120,7 +119,7 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
   }
 
   return (
-    <div className="workshop-lookup">
+    <div className={drawing ? "workshop-lookup" : "workshop-lookup workshop-lookup--compact"}>
       <div className="workshop-lookup__panel">
         {mode !== "threads" && (
           <div className="workshop-lookup__field">
@@ -143,7 +142,7 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
             >
               <button
                 type="button"
-                aria-pressed={!isFormTap}
+                aria-pressed={method === "cut"}
                 onClick={() => update({ tapMethod: "cut" })}
               >
                 {t("Snijtap", "Cutting tap")}
@@ -176,7 +175,7 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
                     .filter((item) => item.family === "coarse")
                     .map((item) => (
                       <option key={item.name} value={item.od}>
-                        {item.name}
+                        {locale === "nl" ? item.name.replace(".", ",") : item.name}
                       </option>
                     ))}
                 </optgroup>
@@ -185,7 +184,7 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
                     .filter((item) => item.family === "fine")
                     .map((item) => (
                       <option key={item.name} value={item.name}>
-                        {item.name}
+                        {locale === "nl" ? item.name.replace(".", ",") : item.name}
                       </option>
                     ))}
                 </optgroup>
@@ -209,7 +208,7 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
             </dl>
           )}
         </div>
-        {mode === "threads" && (
+        {mode === "threads" && !isFormTap && (
           <a
             href="https://voelkel.com/en/product-info/instructions-for-use/tap-drill-size-chart"
             target="_blank"
@@ -220,7 +219,7 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
         )}
         {href && (
           <>
-            <p>{note}</p>
+            {note && <p>{note}</p>}
             <Link to={href}>
               {action} <span aria-hidden="true">→</span>
             </Link>

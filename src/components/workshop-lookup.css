@@ -204,3 +204,14 @@
   padding-inline-start: 1.15em;
   list-style: disc;
 }
+.workshop-check-result strong.workshop-above-limit {
+  color: #ffc189;
+}
+.workshop-lookup__field select,
+.workshop-lookup__field input {
+  max-width: 100%;
+}
+.workshop-check-result,
+.workshop-lookup dd {
+  overflow-wrap: anywhere;
+}

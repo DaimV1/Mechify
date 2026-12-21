@@ -91,7 +91,7 @@ const T = {
     absoluteLimits: "Absolute grensmaten",
     chainToBearing: "Gebruik deze Ø in Lagerpassingen →",
     extendedNote:
-      "Boven 50 mm: de IT-breedte komt uit de ISO 286-1-tabel (exact), de fundamentele afwijking van G/F/D en g/f/d uit de formule — boven Ø400 kan die 1 µm van de tabelwaarde verschillen.",
+      "De IT-breedte volgt de tabel. Boven Ø500 mm zijn afwijkingen voor G/F/D en g/f/d benaderingen. Controleer die op de normtabel vóór gebruik.",
     disputedP6Note:
       "Betwiste waarde in deze band (>0–≤3 mm): p6 hier is afgeleid (niet uit een tabel overgenomen). Een andere geïndexeerde bron vermeldt mogelijk es=+12/ei=+6 µm i.p.v. de +16/+10 hier — als dat klopt wordt H7/p6 in deze band een overgangspassing, geen lijnpassing. Controleer tegen een primaire ISO 286-2-tabel vóór gebruik.",
     disputedP6ShortNote:
@@ -107,11 +107,11 @@ const T = {
     sec2Title: "2. Gattoleranties",
     sec2Note: "Bovenafwijking ES / onderafwijking EI, in mm. JS7 = ±IT7/2, niet afgerond.",
     sec2Footnote:
-      'H6–H11, F8, G7 en JS7 zijn berekend uit de ISO 286-1-formules boven 50 mm. * K7 en N7 hebben geen formule en blijven t/m 50 mm. In de >0–≤3 mm-band tonen F8, G7, K7 en N7 "—": niet gegokt, nog niet tegen een primaire bron gecontroleerd.',
+      'Boven Ø500 mm zijn F8 en G7 benaderingen. * K7 en N7 hebben geen formule en blijven t/m 50 mm. In de >0–≤3 mm-band tonen F8, G7, K7 en N7 "—": niet gegokt, nog niet tegen een primaire bron gecontroleerd.',
     sec3Title: "3. Astoleranties",
     sec3Note: "Bovenafwijking es / onderafwijking ei, in mm.",
     sec3Footnote:
-      "Diameters: boven de ondergrens tot en met de bovengrens. JS7 is ±IT7/2 volgens ISO 286-2, zonder afronding naar hele µm. d9, f7, g6, h6 en h7 zijn berekend uit de ISO 286-1-formules boven 50 mm. * c11, k6, n6, p6 en s6 hebben geen formule en blijven t/m 50 mm. Naslag, geen vervanging van de norm.",
+      "Diameters: boven de ondergrens tot en met de bovengrens. JS7 is ±IT7/2 volgens ISO 286-2, zonder afronding naar hele µm. Boven Ø500 mm zijn d9, f7 en g6 benaderingen. * c11, k6, n6, p6 en s6 hebben geen formule en blijven t/m 50 mm. Naslag, geen vervanging van de norm.",
     sourceHole: "RoyMech ISO 286-2 hole tolerances",
     sourceShaft: "RoyMech ISO 286-2 shaft tolerances",
     sourceMain: "RoyMech ISO 286-2",
@@ -151,7 +151,7 @@ const T = {
     absoluteLimits: "Absolute limits",
     chainToBearing: "Use this Ø in Bearing fits →",
     extendedNote:
-      "Above 50 mm: the IT width comes from the ISO 286-1 table (exact), the fundamental deviation of G/F/D and g/f/d from the formula — above Ø400 it can differ by 1 µm from the table value.",
+      "IT widths are tabulated. Above Ø500 mm, G/F/D and g/f/d offsets are approximate. Verify them against the standard before use.",
     disputedP6Note:
       "Disputed value in this band (>0–≤3 mm): p6 here is derived (not transcribed from a table). Another indexed source reportedly lists es=+12/ei=+6 µm instead of the +16/+10 used here — if that's correct, H7/p6 in this band becomes a transition fit, not a line fit. Verify against a primary ISO 286-2 table before use.",
     disputedP6ShortNote:
@@ -167,11 +167,11 @@ const T = {
     sec2Title: "2. Hole tolerances",
     sec2Note: "Upper deviation ES / lower deviation EI, in mm. JS7 = ±IT7/2, not rounded.",
     sec2Footnote:
-      'H6–H11, F8, G7 and JS7 are computed from the ISO 286-1 formulas above 50 mm. * K7 and N7 have no formula and stay limited to 50 mm. In the >0–≤3 mm band, F8, G7, K7 and N7 show "—": not guessed, not yet checked against a primary source.',
+      'F8 and G7 are approximate above Ø500 mm. * K7 and N7 have no formula and stay limited to 50 mm. In the >0–≤3 mm band, F8, G7, K7 and N7 show "—": not guessed, not yet checked against a primary source.',
     sec3Title: "3. Shaft tolerances",
     sec3Note: "Upper deviation es / lower deviation ei, in mm.",
     sec3Footnote:
-      "Diameters: above the lower bound up to and including the upper bound. JS7 is ±IT7/2 per ISO 286-2, not rounded to whole µm. d9, f7, g6, h6 and h7 are computed from the ISO 286-1 formulas above 50 mm. * c11, k6, n6, p6 and s6 have no formula and stay limited to 50 mm. Reference only, not a substitute for the standard.",
+      "Diameters: above the lower bound up to and including the upper bound. JS7 is ±IT7/2 per ISO 286-2, not rounded to whole µm. d9, f7 and g6 are approximate above Ø500 mm. * c11, k6, n6, p6 and s6 have no formula and stay limited to 50 mm. Reference only, not a substitute for the standard.",
     sourceHole: "RoyMech ISO 286-2 hole tolerances",
     sourceShaft: "RoyMech ISO 286-2 shaft tolerances",
     sourceMain: "RoyMech ISO 286-2",

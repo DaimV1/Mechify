@@ -108,6 +108,12 @@ export const CALCULATOR_REGISTRY: Record<string, ComponentType> = {
     ),
     ["combined-shaft", "spring", "weld", "conveyor", "thermal-expansion"],
   ),
+  measurement: lazy(() =>
+    import("@/components/calculators/measurement").then((m) => ({ default: m.Measurement })),
+  ),
+  roughness: lazy(() =>
+    import("@/components/calculators/roughness").then((m) => ({ default: m.Roughness })),
+  ),
   machining: lazy(() =>
     import("@/components/calculators/machining").then((m) => ({ default: m.Machining })),
   ),
