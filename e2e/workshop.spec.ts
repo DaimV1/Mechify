@@ -54,7 +54,9 @@ test("changing a search clears the previous size before opening the next one", a
   await expect(card.getByRole("combobox")).toHaveValue("10");
 });
 
-test("fine tap lookup never presents a cutting drill size in form tap mode", async ({ page }) => {
+test("fine thread sizes are explicitly for cutting taps without a method selector", async ({
+  page,
+}) => {
   await page.goto("/workshop", { waitUntil: "networkidle" });
   await page.getByRole("searchbox").fill("M8x1");
   await page.getByRole("button", { name: /Boren & tappen Welke/ }).click();
@@ -62,11 +64,8 @@ test("fine tap lookup never presents a cutting drill size in form tap mode", asy
   const result = card.getByRole("status");
   await expect(card.getByLabel("Draadmaat")).toHaveValue("M8 × 1");
   await expect(result.locator("dd")).toHaveText(["7 mm", "1 mm"]);
-  await card.getByRole("button", { name: "Vormtap", exact: true }).click();
-  await expect(result).toContainText("snijtapmaat geldt hier niet");
-  await expect(result.locator("dd")).toHaveCount(0);
-  await card.getByRole("button", { name: "Snijtap", exact: true }).click();
-  await expect(result).toContainText("7 mm");
+  await expect(result).toContainText("snijtap");
+  await expect(card.getByRole("button")).toHaveCount(0);
   const size = card.getByLabel("Draadmaat");
   await size.selectOption({ label: "M8 × 0,75" });
   await expect(size).toHaveValue("M8 × 0.75");
@@ -74,6 +73,27 @@ test("fine tap lookup never presents a cutting drill size in form tap mode", asy
   await page.getByRole("button", { name: "English", exact: true }).click();
   await expect(card.getByLabel("Thread size")).toHaveValue("M8 × 0.75");
   await expect(result.locator("dd")).toHaveText(["7.2 mm", "0.75 mm"]);
+});
+
+test("legacy form tap links suppress drill sizes and handoffs until explicit confirmation", async ({
+  page,
+}) => {
+  await page.goto("/workshop?mode=threads&thread=8&tapMethod=form", { waitUntil: "networkidle" });
+  const card = page.locator(".workshop-lookup");
+  await expect(card.getByRole("status")).toContainText("vormtap");
+  await expect(card.locator("dd, a, details")).toHaveCount(0);
+  await card.getByLabel("Draadmaat").selectOption("10");
+  await expect(card.locator("dd, a, details")).toHaveCount(0);
+  await page.goto("/en/workshop?mode=threads&thread=8&tapMethod=cut&tapMethod=form", {
+    waitUntil: "networkidle",
+  });
+  await expect(card.getByRole("status")).toContainText("form tap");
+  await expect(card.locator("dd, a, details")).toHaveCount(0);
+  await card.getByRole("button", { name: "Show cutting tap size" }).click();
+  await expect(card.getByRole("status")).toContainText("cutting tap");
+  await expect(card.getByRole("link", { name: /Calculate drilling speed/ })).toContainText(
+    "6.8 mm",
+  );
 });
 
 test("22 mm is included in the smaller key range and invalid input clears the handoff", async ({

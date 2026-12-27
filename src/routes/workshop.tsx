@@ -45,7 +45,7 @@ const groups = [
         id: "threads",
         label: ["Boren & tappen", "Drilling & tapping"],
         detail: ["Welke boor pak ik?", "Which drill bit do I need?"],
-        aliases: "tapgat tapboor draad boren threads snijtap vormtappen cutting form tap",
+        aliases: "tapgat tapboor draad boren threads snijtap cutting tap",
         icon: Drill,
       },
       {

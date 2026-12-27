@@ -40,8 +40,8 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
   const tap = metricTaps.find((item) =>
     tapRef ? item.name === tapRef : item.family === "coarse" && String(item.od) === size,
   );
-  const method = search.get("tapMethod") ?? "cut";
-  const isFormTap = method === "form";
+  // Legacy or ambiguous links must not silently switch to cutting drill sizes.
+  const cuttingOnly = search.getAll("tapMethod").every((method) => method === "cut");
   let drawing: ReactNode;
   let rows: [string, string][] = [];
   let error = "";
@@ -52,16 +52,14 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
 
   if (mode === "threads") {
     const coarse = tap?.family === "coarse" ? threads.find(([d]) => d === tap.od) : null;
-    if (method !== "cut" && !isFormTap) {
-      error = t("Kies snijtap of vormtap.", "Choose cutting or form tap.");
-    } else if (isFormTap) {
+    if (!cuttingOnly) {
       error = t(
-        "Gebruik de voorboormaat van jouw vormtappenfabrikant. De snijtapmaat geldt hier niet.",
-        "Use the pre-drill size from your form tap maker. Cutting tap sizes do not apply.",
+        "Deze link is niet voor een snijtap. Gebruik voor een vormtap de boortabel van de fabrikant.",
+        "This link is not for a cutting tap. For a form tap, use the manufacturer's drill chart.",
       );
     } else if (tap?.drill) {
       rows = [
-        [t("Tapboor Ø", "Tap drill Ø"), fmt(tap.drill)],
+        [t("Tapboor Ø · snijtap", "Tap drill Ø · cutting tap"), fmt(tap.drill)],
         ...(coarse
           ? [[t("Doorgang Ø · middel", "Clearance Ø · medium"), fmt(coarse[3])] as [string, string]]
           : []),
@@ -138,26 +136,6 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
         )}
         {mode === "threads" && (
           <>
-            <div
-              className="workshop-lookup__choices workshop-lookup__fits workshop-spindle-source"
-              role="group"
-              aria-label={t("Soort tap", "Tap type")}
-            >
-              <button
-                type="button"
-                aria-pressed={method === "cut"}
-                onClick={() => update({ tapMethod: "cut" })}
-              >
-                {t("Snijtap", "Cutting tap")}
-              </button>
-              <button
-                type="button"
-                aria-pressed={isFormTap}
-                onClick={() => update({ tapMethod: "form" })}
-              >
-                {t("Vormtap", "Form tap")}
-              </button>
-            </div>
             <div className="workshop-lookup__field">
               <label htmlFor="workshop-thread">{t("Draadmaat", "Thread size")}</label>
               <select
@@ -216,7 +194,16 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
             </dl>
           )}
         </div>
-        {mode === "threads" && method === "cut" && tap?.drill && (
+        {mode === "threads" && !cuttingOnly && (
+          <button
+            type="button"
+            className="workshop-action"
+            onClick={() => update({ tapMethod: "cut" })}
+          >
+            {t("Toon snijtapmaat", "Show cutting tap size")}
+          </button>
+        )}
+        {mode === "threads" && cuttingOnly && tap?.drill && (
           <Link
             className="workshop-card-handoff"
             state={{ workshopTransfer: true }}
@@ -226,7 +213,7 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
             <span aria-hidden="true">→</span>
           </Link>
         )}
-        {mode === "threads" && !isFormTap && (
+        {mode === "threads" && cuttingOnly && (
           <a
             href="https://voelkel.com/en/product-info/instructions-for-use/tap-drill-size-chart"
             target="_blank"
