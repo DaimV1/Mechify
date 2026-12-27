@@ -1,10 +1,11 @@
-import { type ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { threads } from "@/lib/calculators/design-tools";
 import { THREAD_CATALOG } from "@/lib/calculators/thread-id";
 import { lookupKeyway } from "@/lib/calculators/keyway";
 import { useLocale } from "@/lib/i18n/locale-context";
-import { NumInput, parseWholeMm } from "./calculators/calc-ui";
+import { parseDimension } from "@/lib/calculators/measurement";
+import { NumInput } from "./calculators/calc-ui";
 import { WorkshopDrawing } from "./workshop-drawing";
 import "./workshop-lookup.css";
 
@@ -26,7 +27,7 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
       maximumFractionDigits: 3,
     });
   const [search, setSearch] = useSearchParams();
-  const diameter = search.get("keyD") ?? "20";
+  const [diameter, setDiameter] = useState(search.get("keyD") ?? "20");
   function update(fields: Record<string, string>) {
     const next = new URLSearchParams(window.location.search);
     next.set("mode", mode);
@@ -91,8 +92,7 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
       }
     } else error = t("Kies een draadmaat.", "Select a thread size.");
   } else {
-    const parsed = parseWholeMm(diameter);
-    const d = parsed.status === "ok" ? parsed.mm : NaN;
+    const d = parseDimension(diameter);
     const key = lookupKeyway(d);
     if (key) {
       const { b, h, t1, t2 } = key;
@@ -112,8 +112,8 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
     } else {
       diameterError = true;
       error = t(
-        "Vul een geheel getal van 7 t/m 110 mm in.",
-        "Enter a whole number from 7 to 110 mm.",
+        "Vul een maat boven 6 t/m 110 mm in (maximaal 6 decimalen).",
+        "Enter a size above 6 up to 110 mm (up to 6 decimal places).",
       );
     }
   }
@@ -129,7 +129,10 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
               value={diameter}
               aria-invalid={diameterError}
               aria-describedby={diameterError ? "workshop-result" : undefined}
-              onChange={(keyD) => update({ keyD })}
+              onChange={(keyD) => {
+                setDiameter(keyD);
+                update({ keyD });
+              }}
             />
           </div>
         )}
@@ -197,8 +200,13 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
             <p className="workshop-lookup__error">{error}</p>
           ) : (
             <dl>
-              {rows.map(([name, value]) => (
-                <div key={name}>
+              {rows.map(([name, value], i) => (
+                <div
+                  key={name}
+                  className={
+                    mode === "keyways" && (i === 1 || i === 2) ? "workshop-depth" : undefined
+                  }
+                >
                   <dt>{name}</dt>
                   <dd>
                     {value} <small>mm</small>
@@ -208,6 +216,16 @@ function Lookup({ mode, favorite }: { mode: Mode; favorite: boolean }) {
             </dl>
           )}
         </div>
+        {mode === "threads" && method === "cut" && tap?.drill && (
+          <Link
+            className="workshop-card-handoff"
+            state={{ workshopTransfer: true }}
+            to={"/workshop?mode=rpm-drill&drillD=" + tap.drill}
+          >
+            {t("Bereken boortoerental", "Calculate drilling speed")} · Ø{fmt(tap.drill)} mm
+            <span aria-hidden="true">→</span>
+          </Link>
+        )}
         {mode === "threads" && !isFormTap && (
           <a
             href="https://voelkel.com/en/product-info/instructions-for-use/tap-drill-size-chart"

@@ -1,4 +1,5 @@
 import { numberFor } from "@/lib/i18n/number";
+import { parseDimension } from "@/lib/calculators/measurement";
 import { parseQty } from "@/lib/toolkit/units";
 import { KeywaySection, SchemaPanel } from "@/components/toolkit/schema";
 import { useEffect, useState } from "react";
@@ -16,11 +17,10 @@ import {
   Field,
   KindDot,
   Note,
-  parseWholeMm,
+  NumInput,
   ResultGrid,
   SourceLink,
   SelectInput,
-  WholeMmInput,
   ValidatedNumField,
 } from "@/components/calculators/calc-ui";
 import { SourceMetaBadge } from "@/components/calculators/source-meta";
@@ -55,8 +55,7 @@ const rangeLabelDisplay = (over: number, to: number) => `>${over} – ≤${to}`;
 const T = {
   nl: {
     heading: "Spiebanen bij as-Ø",
-    intro:
-      "As-Ø in hele mm, DIN 6885-1 (bovengrens inclusief; Ø 6 mm valt net buiten de eerste rij).",
+    intro: "As-Ø in mm, DIN 6885-1 (bovengrens inclusief; Ø 6 mm valt net buiten de eerste rij).",
     diameterLabel: "As-Ø (mm)",
     fitLabel: "Breedtepassing as / naaf (optioneel)",
     fitNone: "Geen passing geselecteerd",
@@ -65,11 +64,11 @@ const T = {
     hubWidth: "Spiebaan naaf · breedte b",
     selectedNote:
       "Zelf gekozen passing; controleer geschiktheid voor de toepassing. Afwijkingen: bovenmaat / ondermaat. Schema toont nominale breedte.",
-    fillDiameter: "Vul een as-Ø in hele mm in.",
-    invalidDiameter: "Vul een geldige as-Ø in hele mm in.",
+    fillDiameter: "Vul een as-Ø in mm in.",
+    invalidDiameter: "Vul een geldige as-Ø in mm in (maximaal 6 decimalen).",
     noRow: (d: number) =>
-      `Geen rij in DIN 6885-1 voor Ø ${d} mm. De tabel begint boven 6 mm tot en met 110 mm.`,
-    shaftAt: (d: number, range: string) => `As Ø ${d} mm · ${range}`,
+      `Geen rij in DIN 6885-1 voor Ø ${String(d).replace(".", ",")} mm. De tabel begint boven 6 mm tot en met 110 mm.`,
+    shaftAt: (d: number, range: string) => `As Ø ${String(d).replace(".", ",")} mm · ${range}`,
     keyBH: "Bijpassende spie b × h (referentie)",
     t1: "Spiebaan as · diepte t₁",
     t2: "Spiebaan naaf · diepte t₂",
@@ -94,7 +93,7 @@ const T = {
     thClass: "Klasse",
     thBounds: "Bovenmaat / ondermaat",
     forB: (b: number, d: number) =>
-      `Voor b = ${b} mm (Ø ${d} mm). Spleet = gatbasis, per ISO 286-2.`,
+      `Voor b = ${b} mm (Ø ${String(d).replace(".", ",")} mm). Spleet = gatbasis, per ISO 286-2.`,
     fillForTable: "Vul een as-Ø in bovenaan de pagina voor de numerieke boven-/ondermaat van b.",
     footnote:
       "DIN 6885-1 betreft de hoge vorm. H9/D10 is werkplaats-/UNI-conventie, niet de benoemde glijdpassing in DIN 6885-1:2021. Controleer kritieke maten in de actuele norm.",
@@ -102,7 +101,7 @@ const T = {
   en: {
     heading: "Keyways at shaft Ø",
     intro:
-      "Shaft Ø in whole mm, DIN 6885-1 (upper bound inclusive; Ø 6 mm falls just outside the first row).",
+      "Shaft Ø in mm, DIN 6885-1 (upper bound inclusive; Ø 6 mm falls just outside the first row).",
     diameterLabel: "Shaft Ø (mm)",
     fitLabel: "Shaft / hub width fit (optional)",
     fitNone: "No fit selected",
@@ -111,8 +110,8 @@ const T = {
     hubWidth: "Hub keyway · width b",
     selectedNote:
       "User-selected fit; check suitability for the application. Deviations: upper / lower. Diagram shows nominal width.",
-    fillDiameter: "Enter a shaft Ø in whole mm.",
-    invalidDiameter: "Enter a valid shaft Ø in whole mm.",
+    fillDiameter: "Enter a shaft Ø in mm.",
+    invalidDiameter: "Enter a valid shaft Ø in mm (up to 6 decimal places).",
     noRow: (d: number) =>
       `No row in DIN 6885-1 for Ø ${d} mm. The table starts above 6 mm up to and including 110 mm.`,
     shaftAt: (d: number, range: string) => `Shaft Ø ${d} mm · ${range}`,
@@ -183,8 +182,7 @@ export function KeywaysCalc() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [diameter, widthFit, mode, width, height]);
 
-  const parsed = parseWholeMm(diameter);
-  const d = parsed.status === "ok" ? parsed.mm : Number.NaN;
+  const d = parseDimension(diameter);
   const b = parseQty(width);
   const h = parseQty(height);
   const keyError = (v: number | null) =>
@@ -193,17 +191,16 @@ export function KeywaysCalc() {
       : undefined;
   const row = byKey
     ? (KEYWAYS.find((k) => k.b === b && k.h === h) ?? null)
-    : mode === "shaft" && parsed.status === "ok"
+    : mode === "shaft"
       ? lookupKeyway(d)
       : null;
-  const diameterError =
-    parsed.status === "empty"
-      ? diameter.trim() === ""
-        ? t.fillDiameter
-        : t.invalidDiameter
-      : !row
-        ? t.noRow(d)
-        : undefined;
+  const diameterError = !Number.isFinite(d)
+    ? diameter.trim() === ""
+      ? t.fillDiameter
+      : t.invalidDiameter
+    : !row
+      ? t.noRow(d)
+      : undefined;
   const lookupError = byKey
     ? !keyError(b) && !keyError(h) && !row
       ? tr(
@@ -223,8 +220,8 @@ export function KeywaysCalc() {
 
   function onDia(v: string) {
     setDiameter(v);
-    const next = parseWholeMm(v);
-    if (next.status === "ok") storeDiameter(String(next.mm));
+    const next = parseDimension(v);
+    if (Number.isInteger(next) && lookupKeyway(next)) storeDiameter(String(next));
   }
 
   const depth = (value: number) =>
@@ -326,7 +323,7 @@ export function KeywaysCalc() {
           mode === "shaft" && (
             <div className="mt-6 max-w-xs">
               <Field label={t.diameterLabel}>
-                <WholeMmInput
+                <NumInput
                   id="key-diameter"
                   value={diameter}
                   onChange={onDia}

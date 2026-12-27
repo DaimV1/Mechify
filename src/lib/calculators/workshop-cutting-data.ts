@@ -23,6 +23,7 @@ type ToolPreset = {
   source: string;
   setup: readonly [string, string];
   diameter?: readonly [number, number];
+  catalogSizes?: (d: number) => boolean;
   materials: readonly MaterialRow[];
 };
 
@@ -123,4 +124,76 @@ export function spindleInput(raw: string) {
   if (!/^(?:\d+(?:\.\d{0,6})?|\.\d{1,6})$/.test(clean)) return null;
   const n = Number(clean);
   return n > 0 && n <= 1e6 ? n : null;
+}
+
+// For the two Würth 6.8 mm SKUs, use the low end of each published vc range.
+// No feed interpolation. DEPO lists individual sizes, not a continuous interval.
+export const DRILL_TOOLS: Record<string, ToolPreset> = {
+  corodrill: WORKSHOP_CUTTING_DATA.drill,
+  hss: {
+    tool: "HSS · Würth 0624000680",
+    source:
+      "https://eshop.wurth.nl/Twist-drill-bit-HSS-DIN-338-type-RN-130-DRL-TWST-MET-DIN338-HSS-D68MM/0624000680.sku/en/US/EUR/?CampaignName=CS006&SupplierID=WuerthGroup-Wuerth",
+    setup: ["DIN 338 RN 130° · Ø6,8 mm · ondergrens", "DIN 338 RN 130° · Ø6.8 mm · lower bound"],
+    diameter: [6.8, 6.8],
+    materials: [
+      {
+        code: "Rm ≤850 MPa",
+        names: ["Constructiestaal", "Structural steel"],
+        min: 25,
+        start: 25,
+        max: 30,
+      },
+    ],
+  },
+  hsco: {
+    tool: "HSS-Co · Würth 0626000680",
+    source:
+      "https://eshop.wurth.nl/Twist-drill-bit-HSCo-DIN-338-type-RN-oxide-DRL-TWST-MET-DIN338-HSCO-OX-D68/0626000680.sku/en/US/EUR/?CampaignName=CS006&SupplierID=WuerthGroup-Wuerth",
+    setup: ["DIN 338 RN oxide · Ø6,8 mm · ondergrens", "DIN 338 RN oxide · Ø6.8 mm · lower bound"],
+    diameter: [6.8, 6.8],
+    materials: [
+      {
+        code: "Rm ≤850 MPa",
+        names: ["Constructiestaal", "Structural steel"],
+        min: 30,
+        start: 30,
+        max: 40,
+      },
+      { code: "Rm ≤1200 MPa", names: ["RVS", "Stainless steel"], min: 10, start: 10, max: 14 },
+    ],
+  },
+  carbide: {
+    tool: "DEPO AB004 · TiAlN 65",
+    source:
+      "https://wlw-1-company-facts-media20191122174836234900000006.s3.eu-central-1.amazonaws.com/faee7cbe-ae1a-4bbc-8591-407a40c88c11.pdf#page=87",
+    setup: [
+      "5×D zonder interne koeling · Ø3–10 mm (catalogusmaten)",
+      "5×D without internal coolant · Ø3–10 mm (catalog sizes)",
+    ],
+    diameter: [3, 10],
+    catalogSizes: (d) => Number.isInteger(d * 10) || [4.65, 5.55, 9.25, 9.92].includes(d),
+    materials: [
+      {
+        code: "C45 (1.0503)",
+        names: ["700–850 MPa · olie-emulsie", "700–850 MPa · oil emulsion"],
+        min: 110,
+        start: 110,
+        max: 110,
+      },
+      {
+        code: "1.4301",
+        names: ["<850 MPa · snijolie", "<850 MPa · cutting oil"],
+        min: 45,
+        start: 45,
+        max: 45,
+      },
+    ],
+  },
+};
+
+export function supportsDiameter(preset: ToolPreset, d: number) {
+  if (!Number.isFinite(d) || d <= 0) return false;
+  if (preset.diameter && (d < preset.diameter[0] || d > preset.diameter[1])) return false;
+  return preset.catalogSizes?.(d) ?? true;
 }

@@ -1,0 +1,65 @@
+#workshop-rpm-tool {
+  min-width: 0;
+  width: min(100%, 28rem);
+  font: inherit;
+}
+
+.workshop-spindle .workshop-lookup__field {
+  min-width: 0;
+}
+
+.workshop-spindle .workshop-check-inputs {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.workshop-spindle .workshop-spindle-source {
+  margin-top: 0;
+}
+@container (width < 19rem) {
+  .workshop-spindle .workshop-spindle-source {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .workshop-spindle .workshop-spindle-source button {
+    font-size: 13px;
+    padding-inline: 2px;
+  }
+}
+
+@container (width < 34rem) {
+  .workshop-spindle .workshop-lookup__field:has(input) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(44%, 10rem);
+  }
+  .workshop-spindle .workshop-lookup__field label {
+    font-size: clamp(14px, 5cqw, 16px);
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .workshop-spindle .workshop-lookup__field input {
+    width: 100%;
+    min-width: 0;
+    font-size: clamp(17px, 6cqw, 22px);
+    padding-inline: 5px;
+  }
+}
+
+@container (min-width: 34rem) {
+  .workshop-spindle .workshop-check-inputs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    column-gap: 16px;
+  }
+  .workshop-spindle .workshop-lookup__field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .workshop-spindle .workshop-lookup__field input {
+    width: 100%;
+  }
+  .workshop-spindle .workshop-spindle-source,
+  .workshop-spindle .workshop-spindle-tool,
+  .workshop-spindle .workshop-spindle-feed-button {
+    grid-column: 1 / -1;
+  }
+}

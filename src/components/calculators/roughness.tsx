@@ -39,6 +39,8 @@ export function Roughness() {
   const [params, setParams] = useState(() => new URLSearchParams(search));
   const param = params.get("param") ?? "Ra",
     unit = params.get("unit") ?? "um";
+  const measuredUnit = params.get("measuredUnit") ?? unit;
+  const validMeasuredUnit = measuredUnit === "um" || measuredUnit === "uin";
   const validParam = param === "Ra" || param === "Rz",
     validUnit = unit === "um" || unit === "uin";
   const limit = params.get("limit") ?? (param === "Ra" && unit === "um" ? "1.6" : "");
@@ -47,6 +49,9 @@ export function Roughness() {
     const next = new URLSearchParams(params);
     if (k === "param" || k === "unit") {
       next.set("limit", "");
+    }
+    if (k === "unit" && validMeasuredUnit) next.set("measuredUnit", measuredUnit);
+    if (k === "param" || k === "measuredUnit") {
       next.delete("measured");
     }
     next.set(k, v);
@@ -54,14 +59,13 @@ export function Roughness() {
     navigate({ search: next.toString(), hash }, { replace: true, preventScrollReset: true });
   }
   const symbol = unit === "um" ? "µm" : "µin";
-  const other = unit === "um" ? "µin" : "µm";
+  const measuredSymbol = measuredUnit === "um" ? "µm" : "µin";
   const n = (v: number) =>
     v.toLocaleString(locale, { maximumSignificantDigits: 13, useGrouping: false });
-  const converted = (v: number) =>
-    v.toLocaleString(locale, { maximumSignificantDigits: 7, useGrouping: false }) + " " + other;
+  const converted = (v: number, from: string) => n(v) + (from === "um" ? " µin" : " µm");
   const high = roughnessInput(limit),
     reading = measured.trim() === "" ? null : roughnessInput(measured);
-  const result = roughness(param, unit, high, reading);
+  const result = roughness(param, unit, high, reading, measuredUnit);
   const rz = param === "Rz";
   const profile = rz
     ? t("Piek tot dal in één sectie", "Peak to valley in one section")
@@ -87,7 +91,9 @@ export function Roughness() {
               <option>Rz</option>
             </SelectInput>
           </Field>
-          <Field label={t("Invoereenheid", "Input unit")}>
+        </div>
+        <div className="shop-fields">
+          <Field label={t("Eenheid tekening", "Drawing unit")}>
             <SelectInput
               id="roughness-unit"
               value={validUnit ? unit : ""}
@@ -111,11 +117,29 @@ export function Roughness() {
               onChange={(v) => update("limit", v)}
             />
           </Field>
+        </div>
+        <div className="shop-fields">
+          <Field label={t("Eenheid meter", "Meter unit")}>
+            <SelectInput
+              id="roughness-measured-unit"
+              value={validMeasuredUnit ? measuredUnit : ""}
+              aria-invalid={!validMeasuredUnit}
+              onChange={(v) => update("measuredUnit", v)}
+            >
+              {!validMeasuredUnit && (
+                <option value="" disabled>
+                  —
+                </option>
+              )}
+              <option value="um">µm</option>
+              <option value="uin">µin</option>
+            </SelectInput>
+          </Field>
           <Field
             label={
               t("Meetwaarde", "Reading") +
               (validParam ? " " + param : "") +
-              (validUnit ? " (" + symbol + ")" : "") +
+              (validMeasuredUnit ? " (" + measuredSymbol + ")" : "") +
               t(" · optioneel", " · optional")
             }
           >
@@ -129,8 +153,8 @@ export function Roughness() {
         </div>
         <p className="shop-note">
           {t(
-            "Vul beide waarden in dezelfde eenheid in. Bij wisselen van parameter of eenheid worden de velden gewist.",
-            "Use the same unit for both values. Changing parameter or unit clears the fields.",
+            "Een andere eenheid wist de bijbehorende waarde. Wisselen tussen Ra en Rz wist beide waarden.",
+            "Changing a unit clears its value. Switching between Ra and Rz clears both values.",
           )}
         </p>
         {validParam && (
@@ -159,7 +183,7 @@ export function Roughness() {
                 {param} · {t("bovengrens", "upper limit")}
               </dt>
               <dd>
-                {n(high)} {symbol} ≈ {converted(result.convertedLimit)}
+                {n(high)} {symbol} ≈ {converted(result.convertedLimit, unit)}
               </dd>
             </div>
             {reading !== null && result.convertedMeasurement !== null && (
@@ -169,7 +193,8 @@ export function Roughness() {
                     {param} · {t("gemeten", "measured")}
                   </dt>
                   <dd>
-                    {n(reading)} {symbol} ≈ {converted(result.convertedMeasurement)}
+                    {n(reading)} {measuredSymbol} ≈{" "}
+                    {converted(result.convertedMeasurement, measuredUnit)}
                   </dd>
                 </div>
                 <div>

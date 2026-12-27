@@ -215,3 +215,21 @@
 .workshop-lookup dd {
   overflow-wrap: anywhere;
 }
+.workshop-lookup .workshop-depth {
+  border-inline-start: 3px solid var(--cyan);
+  padding-inline-start: 8px;
+}
+.workshop-lookup .workshop-depth + .workshop-depth {
+  border-inline-start-color: #ffc189;
+}
+.workshop-fit-parts {
+  grid-template-columns: 1fr 1fr 1.65fr;
+}
+.workshop-angle {
+  width: min(100%, 22rem);
+  margin: 8px auto;
+  display: block;
+}
+.workshop-thread-matches li + li {
+  margin-block-start: 8px;
+}

@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   WORKSHOP_CUTTING_DATA,
+  DRILL_TOOLS,
+  supportsDiameter,
   workshopCatalogFeed,
   spindleInput,
 } from "../src/lib/calculators/workshop-cutting-data.ts";
@@ -31,5 +33,39 @@ test("spindle inputs respect decimal and magnitude limits of the full calculator
   assert.equal(spindleInput("0.05"), 0.05);
   for (const raw of ["", "0", "-1", "1.2.3", "1000000.1", "0.0000001", "4e2", "Infinity"]) {
     assert.equal(spindleInput(raw), null);
+  }
+});
+
+test("drill data only covers listed sizes and workpiece conditions", () => {
+  const { hss, hsco, carbide, corodrill } = DRILL_TOOLS;
+  for (const [tool, valid, invalid] of [
+    [hss, [6.8], [6.799, 6.801]],
+    [hsco, [6.8], [6.7, 6.9]],
+    [corodrill, [10, 33], [6.8, 9.99, 33.01]],
+    [carbide, [3, 4.65, 5.55, 6.8, 9.25, 9.92, 10], [2.9, 3.01, 6.85, 10.1]],
+  ] as const) {
+    for (const d of valid) assert.ok(supportsDiameter(tool, d));
+    for (const d of [...invalid, NaN, Infinity]) assert.ok(!supportsDiameter(tool, d));
+  }
+  assert.deepEqual(
+    hss.materials.map((r) => [r.min, r.max]),
+    [[25, 30]],
+  );
+  assert.deepEqual(
+    hsco.materials.map((r) => [r.min, r.max]),
+    [
+      [30, 40],
+      [10, 14],
+    ],
+  );
+  assert.deepEqual(
+    carbide.materials.map((r) => [r.code, r.start]),
+    [
+      ["C45 (1.0503)", 110],
+      ["1.4301", 45],
+    ],
+  );
+  for (const tool of [hss, hsco, carbide]) {
+    for (const row of tool.materials) assert.equal(workshopCatalogFeed(row, 6.8), null);
   }
 });

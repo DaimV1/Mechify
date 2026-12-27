@@ -96,7 +96,7 @@ test("22 mm is included in the smaller key range and invalid input clears the ha
   await diameter.fill("-1");
   await expect(diameter).toHaveAttribute("aria-invalid", "true");
   await expect(result.locator("dl")).toHaveCount(0);
-  await expect(diameter).toHaveAccessibleDescription(/7.*110 mm/);
+  await expect(diameter).toHaveAccessibleDescription(/6.*110 mm/);
   await expect(lookup.getByRole("link")).toHaveCount(0);
 });
 
@@ -382,7 +382,6 @@ test("drilling calculates the real cutting speed and machine feed from the selec
   await card.getByLabel("Werkstukmateriaal").selectOption("P2.1.Z.AN");
   await expect(status).toContainText("1750,7 rpm");
   await expect(status).not.toContainText("mm/min");
-  await card.getByText("Machine-instelling en voeding (optioneel)", { exact: true }).click();
   await card.getByLabel("Ingesteld toerental (rpm)").fill("1600");
   await card.getByRole("button", { name: /Gebruik fabrikantwaarde: 0,32/ }).click();
   await expect(status).toContainText("1600 rpm");
@@ -404,13 +403,12 @@ test("milling computes table feed using effective teeth, feed per tooth and actu
   const status = card.getByRole("status");
   await card.getByLabel("Effective cutting Ø (mm)").fill("10");
   await card.getByLabel("Cutting speed (m/min)").fill("100");
-  await card.getByText("Machine setting and feed (optional)", { exact: true }).click();
   await card.getByLabel("Set spindle speed (rpm)").fill("3000");
   await card.getByLabel("Feed per tooth (mm/tooth)").fill("0.05");
   await expect(status).not.toContainText("mm/min");
   await card.getByLabel("Effective teeth (z)").fill("4");
   await expect(status).toContainText("600 mm/min");
-  await expect(status).toContainText("94.248 m/min");
+  await expect(status).toContainText("94.25 m/min");
   await expect(card.getByRole("link", { name: /Open spindle speed and feed/ })).toHaveAttribute(
     "href",
     "/en/calculators/machining?op=mill&d=10&speed=rpm&rpm=3000&feed=step&fz=0.05&z=4",
@@ -426,12 +424,11 @@ test("turning shows actual cutting speed and feed per revolution at chosen rpm",
   const card = page.locator(".workshop-lookup");
   await card.getByLabel("Workpiece Ø at the cut (mm)").fill("50");
   await card.getByLabel("Cutting speed (m/min)").fill("100");
-  await card.getByText("Machine setting and feed (optional)", { exact: true }).click();
   await card.getByLabel("Set spindle speed (rpm)").fill("600");
   await card.getByLabel("Feed per revolution (mm/rev)").fill("0.15");
   const result = card.getByRole("status");
   await expect(result).toContainText("90 mm/min");
-  await expect(result).toContainText("94.248 m/min");
+  await expect(result).toContainText("94.25 m/min");
   await expect(result).toContainText("0.15 mm/rev");
   await expect(card).toContainText("rpm increases at smaller diameters");
 });
@@ -487,11 +484,10 @@ test("selected catalog feed never falls back to the old manual value between dia
   const feed = card.getByLabel("Feed per revolution (mm/rev)");
   const result = card.getByRole("status");
   await diameter.fill("10");
-  await card.getByText("Machine setting and feed (optional)", { exact: true }).click();
   await card.getByLabel("Set spindle speed (rpm)").fill("1000");
   await feed.fill("0.1");
   await expect(result).toContainText("100 mm/min");
-  await expect(result).toContainText("31.416 m/min");
+  await expect(result).toContainText("31.42 m/min");
   await card.getByRole("button", { name: "Manufacturer data", exact: true }).click();
   await card.getByLabel("Workpiece material").selectOption("P2.1.Z.AN");
   await card.getByRole("button", { name: /Use manufacturer feed/ }).click();
@@ -501,4 +497,134 @@ test("selected catalog feed never falls back to the old manual value between dia
   await expect(feed).toHaveValue("");
   await expect(result).not.toContainText("mm/min");
   await expect(card.locator('a[href*="/calculators/machining"]')).toHaveCount(0);
+});
+
+test("pair transfers each zone independently and U survives next part", async ({ page }) => {
+  await page.goto("/en/workshop?mode=fits", { waitUntil: "networkidle" });
+  const card = page.locator(".workshop-lookup");
+  const result = card.getByRole("status");
+  await card.getByRole("button", { name: "Hole + shaft" }).click();
+  await card.getByLabel("Nominal size (mm)").pressSequentially("25");
+  await card.getByLabel("Tolerance class").selectOption("H7/g6");
+  await expect(result).toContainText("0.007 – 0.041 mm");
+  await card.getByRole("link", { name: /Check hole · H7/ }).click();
+  const measured = card.getByLabel("Measured size (mm)");
+  const u = card.getByLabel(/Expanded uncertainty/);
+  await measured.pressSequentially("25.020");
+  await u.fill("2");
+  await expect(result).toContainText("Inconclusive");
+  await expect(result).toContainText("25.018 – 25.022 mm");
+  await expect(card.getByRole("link")).toHaveAttribute("href", /mode=H7&d=25&value=25.02&u=2/);
+  await card.getByRole("button", { name: "Next part" }).click();
+  await expect(measured).toHaveValue("");
+  await expect(u).toHaveValue("2");
+  await expect(card.getByLabel("Nominal size (mm)")).toHaveValue("25");
+  await measured.fill("25.003");
+  await page.getByRole("button", { name: /Fits What/ }).click();
+  await card.getByRole("link", { name: /Check shaft · g6/ }).click();
+  await expect(card.getByLabel("Tolerance class")).toHaveValue("g6");
+  await expect(measured).toHaveValue("");
+  await expect(u).toHaveValue("");
+  await measured.fill("24.98");
+  await expect(result).toContainText("Within limits");
+  await page.getByRole("button", { name: "Reset inputs" }).click();
+  await expect(card.getByLabel("Nominal size (mm)")).toHaveValue("");
+  await expect(measured).toHaveValue("");
+  await page.getByRole("button", { name: /Fits What/ }).click();
+  await expect(result).toContainText("0.007 – 0.041 mm");
+});
+
+test("tap handoff always starts with the latest drill diameter", async ({ page }) => {
+  await page.goto("/workshop", { waitUntil: "networkidle" });
+  await page.getByRole("searchbox").fill("M8");
+  await page.getByRole("searchbox").press("Enter");
+  const card = page.locator(".workshop-lookup");
+  const drill = card.getByLabel("Boor-Ø (mm)");
+  await card.getByRole("link", { name: /Bereken boortoerental/ }).click();
+  await expect(drill).toHaveValue(/^6[.,]8$/);
+  await drill.fill("20");
+  await page.getByRole("button", { name: /Boren & tappen Welke/ }).click();
+  await card.getByLabel("Draadmaat").selectOption("10");
+  await card.getByRole("link", { name: /Bereken boortoerental/ }).click();
+  await expect(drill).toHaveValue(/^8[.,]5$/);
+});
+
+test("keyway boundary and taper ratio stay independent between tasks", async ({ page }) => {
+  await page.goto("/workshop?mode=keyways", { waitUntil: "networkidle" });
+  const card = page.locator(".workshop-lookup");
+  const d = card.getByLabel("Asdiameter (mm)");
+  await d.fill("30,000");
+  await expect(card.getByRole("status")).toContainText("8 × 7");
+  await d.fill("");
+  await d.pressSequentially("30,001");
+  await expect(d).toHaveValue("30,001");
+  await expect(card.getByRole("status")).toContainText("10 × 8");
+  await page.getByRole("button", { name: /Conushoek Welke/ }).click();
+  await card.getByRole("button", { name: "Verhouding" }).click();
+  await card.getByLabel(/Verhouding 1/).fill("5");
+  await expect(card.getByRole("status")).toContainText("5,7106°");
+  await page.getByRole("button", { name: /Spiebanen Hoe/ }).click();
+  await expect(d).toHaveValue("30,001");
+  await card.getByRole("link").click();
+  await expect(page.locator("#key-diameter")).toHaveValue("30.001");
+  await expect(page.locator("dl")).toContainText("10 × 8");
+});
+
+test("21 mm at 14 TPI provides a distinguishing check per possible pipe thread", async ({
+  page,
+}) => {
+  await page.goto("/workshop?mode=thread-id", { waitUntil: "networkidle" });
+  const card = page.locator(".workshop-lookup");
+  await card.getByRole("button", { name: "Buitendraad meten" }).click();
+  await card.getByLabel("Buiten-Ø (mm)").fill("21");
+  await card.getByLabel("Eenheid spoed").selectOption("tpi");
+  await card.getByLabel("Gangen per inch (TPI)").fill("14");
+  const rows = card.getByRole("listitem");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.filter({ hasText: "G 1/2" })).toContainText(/gelijke waarden.*55°/);
+  await expect(rows.filter({ hasText: "R 1/2" })).toContainText(/vierde.*55°/);
+  await expect(rows.filter({ hasText: "NPT" })).toContainText(/vierde.*60°/);
+});
+
+test("assembly distinguishes socket and external hex heads, resets and rejects unlisted sizes", async ({
+  page,
+}) => {
+  await page.goto("/workshop?mode=assembly", { waitUntil: "networkidle" });
+  const card = page.locator(".workshop-lookup");
+  const result = card.getByRole("status");
+  await expect(result.locator("dd")).toHaveText(["6 mm", "13 mm", "8 mm"]);
+  await card.getByLabel("Boutnorm").selectOption("4017");
+  await card.getByLabel("Draadmaat").selectOption("10");
+  await expect(result.locator("dd")).toHaveText(["16 mm", "6,58 mm"]);
+  await expect(result).toContainText("Steeksleutel of dop");
+  await page.getByRole("button", { name: "Invoer herstellen" }).click();
+  await expect(result.locator("dd")).toHaveText(["6 mm", "13 mm", "8 mm"]);
+  await page.goto("/en/workshop?mode=assembly&boltSize=24", { waitUntil: "networkidle" });
+  await expect(result).toContainText("Choose a listed standard and size");
+  await expect(result.locator("dd")).toHaveCount(0);
+});
+
+test("roughness reads legacy single-unit URLs and compares mixed units at the exact boundary", async ({
+  page,
+}) => {
+  await page.goto("/en/calculators/roughness?param=Ra&unit=uin&limit=64&measured=63", {
+    waitUntil: "networkidle",
+  });
+  const result = page.locator(".shop-results");
+  const measured = page.locator("#roughness-measured");
+  await expect(page.locator("#roughness-measured-unit")).toHaveValue("uin");
+  await expect(result).toContainText("At or below limit");
+  await page.locator("#roughness-unit").selectOption("um");
+  await expect(measured).toHaveValue("63");
+  await expect(page.locator("#roughness-limit")).toHaveValue("");
+  await page.locator("#roughness-limit").fill("1.6");
+  await expect(result).toContainText("63 µin ≈ 1.6002 µm");
+  await expect(result).toContainText("Above limit");
+  await page.locator("#roughness-limit").fill("1.6002");
+  await expect(result).toContainText("At or below limit");
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(result).toContainText("At or below limit");
+  await page.locator("#roughness-measured-unit").selectOption("um");
+  await expect(measured).toHaveValue("");
+  await expect(page.locator("#roughness-limit")).toHaveValue("1.6002");
 });

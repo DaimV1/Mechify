@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { identifyThread, THREAD_CATALOG } from "@/lib/calculators/thread-id";
-import { drawingLimits } from "@/lib/calculators/measurement";
+import { useWorkshopState } from "@/lib/workshop-session";
+import { compareReading, parseDimension, drawingLimits } from "@/lib/calculators/measurement";
 import { taper } from "@/lib/calculators/machining";
-import { bandIndex, FITS, HOLE_FIELDS, SHAFT_FIELDS } from "@/lib/calculators/iso286";
+import { bandIndex, computeFit, FITS, HOLE_FIELDS, SHAFT_FIELDS } from "@/lib/calculators/iso286";
 import { NumInput } from "./calculators/calc-ui";
 
 const taperFields = [
@@ -23,15 +24,25 @@ function decimal(raw: string | undefined) {
 export function WorkshopTaper() {
   const { locale } = useLocale();
   const t = (nl: string, en: string) => (locale === "nl" ? nl : en);
-  const [values, setValues] = useState<Record<string, string>>({});
-  const fields = taperFields;
+  const [values, setValues] = useWorkshopState<Record<string, string>>("dimensions", {});
+  const [byRatio, setByRatio] = useWorkshopState("byRatio", false);
+  const fields = byRatio
+    ? ([["ratio", "Verhouding 1 : n (n)", "Ratio 1 : n (n)"]] as const)
+    : taperFields;
   const parsed = fields.map(([key]) => {
     const n = decimal(values[key]);
     return n !== null && n <= 1e6 && (key === "small" ? n >= 0 : n > 0) ? n : null;
   });
   const [a, b, c] = parsed;
   const complete = fields.every(([key]) => !!values[key]?.trim());
-  const cone = a !== null && b !== null && c !== null ? taper(a, b, c, null) : null;
+  // Only the diameter difference matters for the ratio. Use a unit change over n.
+  const cone = byRatio
+    ? a !== null
+      ? taper(1, 0, a, null)
+      : null
+    : a !== null && b !== null && c !== null
+      ? taper(a, b, c, null)
+      : null;
   const number = (n: number) =>
     new Intl.NumberFormat(t("nl-NL", "en-GB"), {
       maximumSignificantDigits: 5,
@@ -44,6 +55,18 @@ export function WorkshopTaper() {
     <div className="workshop-lookup workshop-lookup--compact">
       <div className="workshop-lookup__panel">
         <div className="workshop-check-inputs">
+          <div
+            className="workshop-lookup__choices workshop-lookup__fits workshop-spindle-source"
+            role="group"
+            aria-label={t("Bekende gegevens", "Known data")}
+          >
+            <button type="button" aria-pressed={!byRatio} onClick={() => setByRatio(false)}>
+              {t("Diameters en lengte", "Diameters and length")}
+            </button>
+            <button type="button" aria-pressed={byRatio} onClick={() => setByRatio(true)}>
+              {t("Verhouding", "Ratio")}
+            </button>
+          </div>
           {fields.map(([key, nl, en], index) => (
             <div className="workshop-lookup__field" key={key}>
               <label htmlFor={"workshop-check-" + key}>{t(nl, en)}</label>
@@ -59,7 +82,10 @@ export function WorkshopTaper() {
         <div role="status" aria-atomic="true" className="workshop-check-result">
           {cone ? (
             <>
-              <strong>{number(cone.half)}°</strong>
+              <strong>α = {number(cone.half)}°</strong>
+              <p>
+                {t("Coniciteit", "Diameter taper")} (D − d) / L = 1 : {number(cone.ratio)}
+              </p>
               <p>{t("Halve hoek ten opzichte van de as", "Half-angle to the axis")}</p>
               <p>
                 {t("Tophoek", "Included angle")}: {number(cone.full)}°
@@ -67,15 +93,20 @@ export function WorkshopTaper() {
             </>
           ) : (
             <p>
-              {complete
+              {byRatio
                 ? t(
-                    "Grote Ø > kleine Ø ≥ 0. Lengte > 0. Max. 1 000 000 mm en 6 decimalen.",
-                    "Large Ø > small Ø ≥ 0. Length > 0. Max 1 000 000 mm and 6 decimal places.",
+                    "Vul n in boven 0 t/m 1 000 000 (maximaal 6 decimalen).",
+                    "Enter n above 0 up to 1 000 000 (up to 6 decimal places).",
                   )
-                : t(
-                    "Vul de velden in om het resultaat te zien.",
-                    "Enter the values to see the result.",
-                  )}
+                : complete
+                  ? t(
+                      "Grote Ø > kleine Ø ≥ 0. Lengte > 0. Max. 1 000 000 mm en 6 decimalen.",
+                      "Large Ø > small Ø ≥ 0. Length > 0. Max 1 000 000 mm and 6 decimal places.",
+                    )
+                  : t(
+                      "Vul de velden in om het resultaat te zien.",
+                      "Enter the values to see the result.",
+                    )}
             </p>
           )}
         </div>
@@ -85,7 +116,31 @@ export function WorkshopTaper() {
             "Check how your machine’s angle scale is referenced.",
           )}
         </p>
-        {cone && (
+        <svg
+          className="workshop-angle"
+          viewBox="0 0 320 144"
+          role="img"
+          aria-label={t(
+            "Schets: α tussen conusflank en as, tophoek 2α",
+            "Sketch: α from cone face to axis, included angle 2α",
+          )}
+        >
+          <g fill="none" stroke="currentColor" strokeWidth="1.5">
+            <path d="M25 14L185 54V90L25 130Z" />
+            <path strokeDasharray="5 4" d="M8 72H305M185 54L257 72L185 90" />
+            <path stroke="var(--cyan)" strokeWidth="3" d="M141 43.0A120 120 0 0 0 137 72" />
+          </g>
+          <text x="109" y="65" fill="var(--cyan)" fontSize="19">
+            α
+          </text>
+          <text x="38" y="92" fill="currentColor">
+            {t("As", "Axis")}
+          </text>
+          <text x="198" y="132" fill="currentColor" fontSize="13">
+            {t("Niet op schaal", "Not to scale")}
+          </text>
+        </svg>
+        {cone && !byRatio && (
           <Link to={target}>
             {t("Open volledige tool", "Open full calculator")} <span aria-hidden="true">→</span>
           </Link>
@@ -99,10 +154,11 @@ function workshopFitLimits(nominalNumber: number | null, grade: string) {
   return nominalNumber !== null ? (drawingLimits(grade, nominalNumber)?.[0] ?? null) : null;
 }
 
-function measurementLink(mode: string, nominal: number | null, value?: number) {
+function measurementLink(mode: string, nominal: number | null, value?: number, u?: string) {
   if (nominal === null || !drawingLimits(mode, nominal)) return null;
   const query = new URLSearchParams({ mode, d: String(nominal) });
   if (value !== undefined) query.set("value", String(value));
+  if (u) query.set("u", u);
   return "/calculators/measurement?" + query;
 }
 
@@ -112,11 +168,18 @@ export function WorkshopFitLookup({ favorite }: { favorite: boolean }) {
   const [searchParams, setParams] = useSearchParams();
   // Router navigation can lag behind typed digits. Render the current edit synchronously.
   const [params, setDrawing] = useState(searchParams);
-  const side = params.get("fitSide") ?? (params.has("fit") ? "hole" : "");
-  const grade =
-    params.get("fitClass") ?? (side === "hole" ? params.get("fit")?.split("/")[0] : "") ?? "";
-  const classes = side === "hole" ? HOLE_FIELDS : side === "shaft" ? SHAFT_FIELDS : [];
-  const validGrade = classes.includes(grade);
+  const pair = FITS.find((f) => f.id === params.get("fit"));
+  const side = pair ? "pair" : (params.get("fitSide") ?? "");
+  const classes =
+    side === "hole"
+      ? HOLE_FIELDS
+      : side === "shaft"
+        ? SHAFT_FIELDS
+        : side === "pair"
+          ? FITS.map((f) => f.id)
+          : [];
+  const grade = pair?.hole ?? params.get("fitClass") ?? "";
+  const validGrade = pair !== undefined || (side !== "pair" && classes.includes(grade));
   const raw = params.get("fitD") ?? "";
   const nominal = decimal(raw);
   const validNominal = nominal !== null && bandIndex(nominal) >= 0;
@@ -128,7 +191,10 @@ export function WorkshopFitLookup({ favorite }: { favorite: boolean }) {
       useGrouping: false,
     });
   // Keep the requested pair explicit. A single grade has no unique mating part.
-  const pair = FITS.find((f) => f.id === params.get("fit") && f.hole === grade);
+  const fit =
+    pair && nominal !== null && drawingLimits(pair.id, nominal)
+      ? computeFit(nominal, pair.id)
+      : null;
   const shaftLimits = pair && workshopFitLimits(nominal, pair.shaft);
   const example =
     pair ??
@@ -157,11 +223,11 @@ export function WorkshopFitLookup({ favorite }: { favorite: boolean }) {
       <div className="workshop-lookup__panel">
         <div className="workshop-check-inputs">
           <div
-            className="workshop-lookup__choices workshop-lookup__fits"
+            className="workshop-lookup__choices workshop-lookup__fits workshop-fit-parts workshop-spindle-source"
             role="group"
             aria-label={t("As of gat", "Shaft or hole")}
           >
-            {(["shaft", "hole"] as const).map((part) => (
+            {(["shaft", "hole", "pair"] as const).map((part) => (
               <button
                 key={part}
                 type="button"
@@ -170,7 +236,11 @@ export function WorkshopFitLookup({ favorite }: { favorite: boolean }) {
                   if (part !== side) update({ fitSide: part, fitClass: "", fit: "" });
                 }}
               >
-                {part === "shaft" ? t("As", "Shaft") : t("Gat", "Hole")}
+                {part === "pair"
+                  ? t("Gat + as", "Hole + shaft")
+                  : part === "shaft"
+                    ? t("As", "Shaft")
+                    : t("Gat", "Hole")}
               </button>
             ))}
           </div>
@@ -189,9 +259,15 @@ export function WorkshopFitLookup({ favorite }: { favorite: boolean }) {
             <label htmlFor="workshop-fit-grade">{t("Tolerantieklasse", "Tolerance class")}</label>
             <select
               id="workshop-fit-grade"
-              value={validGrade ? grade : ""}
+              value={pair?.id ?? (validGrade ? grade : "")}
               disabled={classes.length === 0}
-              onChange={(event) => update({ fitClass: event.target.value, fit: "" })}
+              onChange={(event) =>
+                update(
+                  side === "pair"
+                    ? { fit: event.target.value, fitClass: "" }
+                    : { fitClass: event.target.value, fit: "" },
+                )
+              }
             >
               <option value="">{t("Kies een klasse", "Choose a class")}</option>
               {classes.map((id) => (
@@ -223,6 +299,21 @@ export function WorkshopFitLookup({ favorite }: { favorite: boolean }) {
                     <p>
                       {t("Grensmaten · As", "Limits · Shaft")} {pair.shaft}
                     </p>
+                    {fit && (
+                      <>
+                        <strong>
+                          {format(fit.minC / 1000)} – {format(fit.maxC / 1000)} mm
+                        </strong>
+                        <p>
+                          {fit.minC >= 0
+                            ? t("Speling", "Clearance")
+                            : t(
+                                "Gat − as · negatief = overmaat",
+                                "Hole − shaft · negative = interference",
+                              )}
+                        </p>
+                      </>
+                    )}
                   </>
                 ) : (
                   <p>
@@ -256,23 +347,33 @@ export function WorkshopFitLookup({ favorite }: { favorite: boolean }) {
             <span aria-hidden="true">→</span>
           </Link>
         )}
-        {!pairHref && limits && nominal !== null && (
-          <Link
-            className="workshop-card-handoff"
-            to={
-              "/workshop?" +
-              new URLSearchParams({
-                mode: "measure",
-                view: "all",
-                measureNominal: String(nominal),
-                measureClass: grade,
-              })
-            }
-          >
-            {t("Controleer een gemeten maat", "Check a measured size")}{" "}
-            <span aria-hidden="true">→</span>
-          </Link>
-        )}
+        {limits &&
+          nominal !== null &&
+          (!pair || pairHref) &&
+          (pair ? [pair.hole, pair.shaft] : [grade]).map((zone) => (
+            <Link
+              key={zone}
+              state={{ workshopTransfer: true }}
+              className="workshop-card-handoff"
+              to={
+                "/workshop?" +
+                new URLSearchParams({
+                  mode: "measure",
+                  view: "all",
+                  measureNominal: String(nominal),
+                  measureClass: zone,
+                })
+              }
+            >
+              {pair
+                ? zone === pair.hole
+                  ? t("Controleer gat", "Check hole")
+                  : t("Controleer as", "Check shaft")
+                : t("Controleer een gemeten maat", "Check a measured size")}{" "}
+              · {zone}
+              <span aria-hidden="true">→</span>
+            </Link>
+          ))}
         {href && example && (
           <Link to={href}>
             {t("Open de passingentool", "Open the fits tool")} ·{" "}
@@ -290,7 +391,10 @@ export function WorkshopMeasureCheck() {
   const t = (nl: string, en: string) => (locale === "nl" ? nl : en);
   const [params, setParams] = useSearchParams();
   const [drawing, setDrawing] = useState(params);
-  const [measured, setMeasured] = useState("");
+  const [measured, setMeasured] = useWorkshopState("measured", "");
+  const [uncertainty, setUncertainty] = useWorkshopState("uncertainty", "");
+  const u = uncertainty === "" ? 0 : parseDimension(uncertainty, true);
+  const invalidU = !Number.isFinite(u);
   const nominal =
     !drawing.has("assumed") && drawing.getAll("measureNominal").length === 1
       ? (drawing.get("measureNominal") ?? "")
@@ -331,17 +435,27 @@ export function WorkshopMeasureCheck() {
           ? nm(measuredNumber) - nm(limits.max)
           : 0
       : 0;
-  const result =
-    limits && validMeasured
-      ? missed < 0
+  const decision =
+    limits && validMeasured && !invalidU
+      ? compareReading(limits.min, limits.max, measuredNumber, u)
+      : null;
+  const result = decision
+    ? decision === "inconclusive"
+      ? t("Onbeslist", "Inconclusive")
+      : missed < 0
         ? t("Onder de ondergrens", "Below the lower limit")
         : missed > 0
           ? t("Boven de bovengrens", "Above the upper limit")
           : t("Binnen grensmaten", "Within limits")
-      : null;
-  const detail = result && validMeasured && measurementLink(grade, nominalNumber, measuredNumber);
-  const hint =
-    measured.trim() && !validMeasured
+    : null;
+  const detail =
+    result && validMeasured && measurementLink(grade, nominalNumber, measuredNumber, uncertainty);
+  const hint = invalidU
+    ? t(
+        "Vul U in van 0 t/m 1 000 000 µm met maximaal 3 decimalen.",
+        "Enter U from 0 to 1 000 000 µm with up to 3 decimal places.",
+      )
+    : measured.trim() && !validMeasured
       ? t("Vul een geldige gemeten diameter in.", "Enter a valid measured diameter.")
       : !ready
         ? t(
@@ -407,10 +521,24 @@ export function WorkshopMeasureCheck() {
               aria-invalid={Boolean(measured.trim()) && !validMeasured}
             />
           </div>
+          <div className="workshop-lookup__field">
+            <label htmlFor="workshop-check-u">
+              {t(
+                "Uitgebreide meetonzekerheid U (µm, optioneel)",
+                "Expanded uncertainty U (µm, optional)",
+              )}
+            </label>
+            <NumInput
+              id="workshop-check-u"
+              value={uncertainty}
+              onChange={setUncertainty}
+              aria-invalid={invalidU}
+            />
+          </div>
         </div>
         <div role="status" aria-atomic="true" className="workshop-check-result">
           {result ? <strong>{result}</strong> : <p>{hint}</p>}
-          {missed !== 0 && (
+          {result && missed !== 0 && (
             <p>
               {(Math.abs(missed) / 1000).toLocaleString(locale, {
                 maximumFractionDigits: 3,
@@ -427,9 +555,18 @@ export function WorkshopMeasureCheck() {
               {t("Grensmaten", "Limits")}: {format(limits.min)} – {format(limits.max)} mm
             </p>
           )}
-          {result && (
-            <p>{t("Zonder meetonzekerheid (U)", "Without measurement uncertainty (U)")}</p>
-          )}
+          {result &&
+            (uncertainty === "" ? (
+              <p>{t("Zonder meetonzekerheid (U)", "Without measurement uncertainty (U)")}</p>
+            ) : (
+              <p>
+                U = {(u * 1000).toLocaleString(locale, { maximumFractionDigits: 3 })} µm ·{" "}
+                {t("Meting ± U", "Reading ± U")}: {format(measuredNumber! - u)} –{" "}
+                {format(measuredNumber! + u)} mm
+                {decision === "inconclusive" &&
+                  t(" · deels binnen de grensmaten", " · partly within limits")}
+              </p>
+            ))}
         </div>
         {measured && (
           <button
@@ -458,11 +595,11 @@ export function WorkshopThreadSize({ favorite }: { favorite: boolean }) {
   const { locale } = useLocale();
   const t = (nl: string, en: string) => (locale === "nl" ? nl : en);
   const [params, setParams] = useSearchParams();
-  const [unknown, setUnknown] = useState(false);
-  const [outside, setOutside] = useState("");
-  const [pitch, setPitch] = useState("");
-  const [unit, setUnit] = useState("mm");
-  const [shape, setShape] = useState("unknown");
+  const [unknown, setUnknown] = useWorkshopState("unknown", false);
+  const [outside, setOutside] = useWorkshopState("outside", "");
+  const [pitch, setPitch] = useWorkshopState("pitch", "");
+  const [unit, setUnit] = useWorkshopState("unit", "mm");
+  const [shape, setShape] = useWorkshopState("shape", "unknown");
   const row = THREAD_CATALOG.find(({ name }) => name === params.get("size"));
   const format = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 3 });
   const od = decimal(outside);
@@ -596,6 +733,20 @@ export function WorkshopThreadSize({ favorite }: { favorite: boolean }) {
                         {candidate.shape === "straight"
                           ? t("cilindrisch", "parallel")
                           : t("conisch", "tapered")}
+                        <p>
+                          {candidate.shape === "straight"
+                            ? t(
+                                "Meet Ø op de eerste, vierde en laatste volle gang. Verwacht gelijke waarden rond",
+                                "Measure Ø at the first, fourth and last full threads. Expect equal readings near",
+                              )
+                            : t(
+                                "Meet Ø op de eerste, vierde en laatste volle gang. Verwacht een toenemende Ø, bij de vierde circa",
+                                "Measure Ø at the first, fourth and last full threads. Expect an increasing diameter, about this size at the fourth thread:",
+                              )}{" "}
+                          {format(candidate.od)} mm.{" "}
+                          {t("Controleer de profielhoek", "Check the thread angle")}{" "}
+                          {candidate.family === "BSPP" || candidate.family === "BSPT" ? 55 : 60}°.
+                        </p>
                       </li>
                     ))}
                   </ul>

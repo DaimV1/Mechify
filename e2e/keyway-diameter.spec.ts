@@ -21,7 +21,7 @@ for (const locale of ["nl", "en"] as const) {
         await expect(input).toHaveAttribute("aria-invalid", "true");
         await expect(input).toHaveAttribute("aria-describedby", "key-diameter-error");
         await expect(page.locator("#key-diameter-error")).toHaveText(
-          locale === "en" ? "Enter a shaft Ø in whole mm." : "Vul een as-Ø in hele mm in.",
+          locale === "en" ? "Enter a shaft Ø in mm." : "Vul een as-Ø in mm in.",
         );
         await expect.poll(() => new URL(page.url()).searchParams.get("d")).toBe("");
         await expect.poll(() => new URL(page.url()).searchParams.get("keep")).toBe("example");
@@ -36,7 +36,9 @@ for (const locale of ["nl", "en"] as const) {
       }
       await input.fill("20");
       await expect(input).toHaveAttribute("aria-invalid", "false");
-      await expect(page.locator("dl")).toContainText((locale === "en" ? "3.5 +0.1/0 mm" : "3,5 +0,1/0 mm"));
+      await expect(page.locator("dl")).toContainText(
+        locale === "en" ? "3.5 +0.1/0 mm" : "3,5 +0,1/0 mm",
+      );
       await expect(page.getByRole("button", { name: cadName, exact: true })).toBeVisible();
       await input.fill("");
       await expect.poll(() => new URL(page.url()).searchParams.get("d")).toBe("");
@@ -46,7 +48,7 @@ for (const locale of ["nl", "en"] as const) {
       await expect(input).toHaveValue(remembered ?? "20");
     });
   }
-  for (const raw of ["bad", "Infinity", "20.5", "-1", "0", "6", "111"]) {
+  for (const raw of ["bad", "Infinity", "20.0000001", "-1", "0", "6", "111"]) {
     test(`keyway invalid diameter ${raw} stays explicit (${locale})`, async ({ page }) => {
       await page.goto(`${path}?d=${encodeURIComponent(raw)}`, { waitUntil: "networkidle" });
       const input = page.locator("#key-diameter");
@@ -59,7 +61,9 @@ for (const locale of ["nl", "en"] as const) {
       await expect(input).toHaveValue(raw);
       await expect.poll(() => new URL(page.url()).searchParams.get("d")).toBe(raw);
       for (const [diameter, key] of [
+        ["6,001", "2 × 2"],
         ["7", "2 × 2"],
+        ["20.5", "6 × 6"],
         ["22", "6 × 6"],
         ["23", "8 × 7"],
         ["110", "28 × 16"],

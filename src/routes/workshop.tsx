@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ChevronDown,
@@ -8,12 +8,15 @@ import {
   LayoutGrid,
   Nut,
   Ruler,
+  Wrench,
   Search,
   Star,
   X,
 } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/layout/page-shell";
+import { WorkshopInputs } from "@/lib/workshop-session";
+import { WorkshopAssembly } from "@/components/workshop-assembly";
 import { WorkshopRoughness } from "@/components/workshop-roughness";
 import { WorkshopSpindle } from "@/components/workshop-spindle";
 import { WorkshopLookup } from "@/components/workshop-lookup";
@@ -132,12 +135,35 @@ const groups = [
         aliases: "spie spiebaan sleuf groefdiepte frees keyseat slot",
         icon: Nut,
       },
+      {
+        id: "assembly",
+        label: ["Montage (proef)", "Assembly (pilot)"],
+        detail: [
+          "Welke sleutel of bit past en hoeveel kopruimte heb ik nodig?",
+          "Which wrench or bit fits and how much head clearance do I need?",
+        ],
+        aliases: "bout sleutelmaat inbus dop bit zeskant bolt socket hex spanner 4017 4762",
+        icon: Wrench,
+      },
     ],
   },
 ] as const;
 
 const cards = groups.flatMap(({ cards }) => [...cards]);
 type Card = (typeof cards)[number];
+const fieldsByTask: Record<Card["id"], string[]> = {
+  threads: ["thread", "tapRef", "tapMethod"],
+  "rpm-drill": ["drillD"],
+  "rpm-mill": [],
+  "rpm-turn": [],
+  taper: [],
+  fits: ["fitD", "fitSide", "fitClass", "fit"],
+  measure: ["measureNominal", "measureClass", "assumed"],
+  roughness: ["surface", "limit", "measured"],
+  "thread-id": ["size"],
+  keyways: ["keyD"],
+  assembly: ["boltStandard", "boltSize"],
+};
 const defaults = ["threads", "keyways", "fits"] as const;
 const storageKey = "mechify.workshop.quick-favorites.v1";
 const max = 5;
@@ -187,7 +213,7 @@ function parseSearch(term: string) {
         : "";
     const fit = fitMatch[3] ? fitClass + "/" + fitMatch[3] : "";
     if (fitSide && bandIndex(Number(fitD)) >= 0 && (!fit || computeFit(Number(fitD), fit)))
-      return { id: "fits", fields: { fitD, fitClass, fitSide, fit } };
+      return { id: "fits", fields: { fitD, fitClass, fitSide: fit ? "pair" : fitSide, fit } };
   }
   const pipe = /^([gr])\s*(\d(?:\s*\/\s*\d)?)$/i.exec(term);
   const metric = /^m\s*(\d{1,2})\s*[x×]\s*(\d(?:[.,]\d{1,3})?)$/i.exec(term);
@@ -202,6 +228,7 @@ function parseSearch(term: string) {
 }
 
 function QuickCard({ id, favorite = false }: { id: Card["id"]; favorite?: boolean }) {
+  if (id === "assembly") return <WorkshopAssembly favorite={favorite} />;
   if (id === "roughness") return <WorkshopRoughness />;
   if (id === "measure") return <WorkshopMeasureCheck />;
   if (id === "fits") return <WorkshopFitLookup favorite={favorite} />;
@@ -252,14 +279,73 @@ export function Workshop() {
   const isFavorites =
     explicitView === "favorites" || (explicitView !== "all" && !mode && selection.length > 0);
   const activeFavorite = mode && selection.includes(mode) ? mode : selection[0];
-  // A transfer from Fits opens a different card, possibly hidden by the search.
-  const measurementTask = useRef<HTMLDivElement>(null);
-  const transferred = mode === "measure" && params.has("measureNominal") && !isFavorites;
+  const active = isFavorites ? activeFavorite : mode;
+  const task = useRef<HTMLDivElement>(null);
+  const { state, key } = useLocation();
+  const transferred = state?.workshopTransfer === true && !isFavorites;
   useEffect(() => {
     if (!transferred) return;
     if (query) setQuery("");
-    else measurementTask.current?.scrollIntoView({ block: "center" });
-  }, [transferred, query]);
+    else task.current?.scrollIntoView({ block: "center" });
+  }, [transferred, query, key]);
+
+  // A handoff URL contains only the destination. Remember the other cards' URL
+  // fields as well as local inputs so a return to the source keeps the drawing.
+  const [inputs] = useState(() => new Map(cards.map(({ id }) => [id, new Map<string, unknown>()])));
+  // A new drawing or drill must never inherit an earlier reading or speed.
+  // Normal card switches resume the current inputs instead.
+  const transferKey = transferred ? key : null;
+  const freshInputs = useMemo(
+    () => (transferKey ? new Map<string, unknown>() : null),
+    [transferKey],
+  );
+  const [remembered] = useState(() => new URLSearchParams());
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    if (freshInputs) inputs.set(active, freshInputs);
+    for (const field of fieldsByTask[active]) {
+      remembered.delete(field);
+      for (const value of params.getAll(field)) remembered.append(field, value);
+    }
+  }, [active, params, remembered, inputs, freshInputs]);
+
+  function nextParams() {
+    const next = new URLSearchParams(params);
+    for (const field of new Set(remembered.keys())) {
+      next.delete(field);
+      for (const value of remembered.getAll(field)) next.append(field, value);
+    }
+    return next;
+  }
+
+  function clearTask(next: URLSearchParams, id: Card["id"]) {
+    for (const field of fieldsByTask[id]) next.delete(field);
+    inputs.get(id)!.clear();
+  }
+
+  function reset(id: Card["id"]) {
+    const next = nextParams();
+    clearTask(next, id);
+    startTransition(() => {
+      setQuery("");
+      setRevision((n) => n + 1);
+      setParams(next, { replace: true, preventScrollReset: true });
+    });
+  }
+
+  function renderTask(id: Card["id"], favorite = false) {
+    return (
+      <>
+        <WorkshopInputs.Provider key={id + revision} value={freshInputs ?? inputs.get(id)!}>
+          <QuickCard id={id} favorite={favorite} />
+        </WorkshopInputs.Provider>
+        <button className="workshop-action workshop-reset" type="button" onClick={() => reset(id)}>
+          {t("Invoer herstellen", "Reset inputs")}
+        </button>
+      </>
+    );
+  }
   const term = query.trim().toLowerCase();
   const preset = parseSearch(query.trim());
   const filtered = groups.map((group) => ({
@@ -322,7 +408,7 @@ export function Workshop() {
     save(next);
   }
   function changeView(nextView: "all" | "favorites") {
-    const next = new URLSearchParams(params);
+    const next = nextParams();
     next.set("view", nextView);
     next.delete("mode");
     setParams(next, { replace: true, preventScrollReset: true });
@@ -330,12 +416,13 @@ export function Workshop() {
     setMessage("");
   }
   function open(id: Card["id"], favorites: boolean) {
-    const next = new URLSearchParams(params);
+    const next = nextParams();
     next.set("view", favorites ? "favorites" : "all");
     const fields = !favorites && preset?.id === id ? Object.entries(preset.fields) : [];
     if (!favorites && mode === id && fields.every(([key, value]) => next.get(key) === value))
       next.delete("mode");
     else {
+      if (fields.length) clearTask(next, id);
       next.set("mode", id);
       for (const [key, value] of fields) if (value !== undefined) next.set(key, value);
     }
@@ -484,7 +571,7 @@ export function Workshop() {
                     );
                   })}
                 </div>
-                <QuickCard id={activeFavorite} favorite />
+                {renderTask(activeFavorite, true)}
               </>
             ) : (
               <p className="workshop-muted">
@@ -549,7 +636,7 @@ export function Workshop() {
                         <div
                           key={card.id}
                           className="workshop-task"
-                          ref={card.id === "measure" ? measurementTask : undefined}
+                          ref={active ? task : undefined}
                         >
                           <div className="workshop-task-line">
                             <button
@@ -571,7 +658,7 @@ export function Workshop() {
                             </button>
                             {renderPin(card)}
                           </div>
-                          {active && <QuickCard id={card.id} />}
+                          {active && renderTask(card.id)}
                         </div>
                       );
                     })}

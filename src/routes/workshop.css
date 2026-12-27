@@ -231,3 +231,6 @@
 .workshop-editor-row input {
   flex-shrink: 0;
 }
+.workshop-reset {
+  margin-block: 4px 12px;
+}

@@ -26,7 +26,7 @@ export function WorkshopDrawing(props: Props) {
   const number = (v: number, precision = 0) =>
     v.toLocaleString(locale === "nl" ? "nl-NL" : "en-GB", {
       minimumFractionDigits: precision,
-      maximumFractionDigits: 3,
+      maximumFractionDigits: 6,
     });
   const shaft = tx(locale, "As", "Shaft");
   let title;
@@ -101,13 +101,19 @@ export function WorkshopDrawing(props: Props) {
           <path markerEnd={arrow} d="M18 167H102L148 141" />
           <path markerEnd={arrow} d="M385 167H300L218 77" />
           <g {...labels}>
+            <text x="44" y="40">
+              {shaft}
+            </text>
             <text x="44" y="72">
               {t1}
+            </text>
+            <text x="355" y="22">
+              {tx(locale, "Naaf", "Hub")}
             </text>
             <text x="355" y="47">
               {t2}
             </text>
-            <text x="60" y="158">
+            <text x="56" y="158" fontSize="16">
               Ø{number(props.d)}
             </text>
             <text x="393" textAnchor="end" y="201" fontSize="18">
