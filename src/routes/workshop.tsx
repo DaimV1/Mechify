@@ -5,6 +5,8 @@ import {
   ChevronUp,
   Cog,
   Drill,
+  Droplet,
+  RulerDimensionLine,
   LayoutGrid,
   Nut,
   Ruler,
@@ -16,6 +18,8 @@ import {
 import { useLocation, useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/layout/page-shell";
 import { WorkshopInputs } from "@/lib/workshop-session";
+import { WorkshopBoltLength } from "@/components/workshop-bolt-length";
+import { WorkshopLocking } from "@/components/workshop-locking";
 import { WorkshopAssembly } from "@/components/workshop-assembly";
 import { WorkshopRoughness } from "@/components/workshop-roughness";
 import { WorkshopSpindle } from "@/components/workshop-spindle";
@@ -135,6 +139,30 @@ const groups = [
         aliases: "spie spiebaan sleuf groefdiepte frees keyseat slot",
         icon: Nut,
       },
+    ],
+  },
+  {
+    title: ["Montage & assemblage", "Assembly & installation"],
+    cards: [
+      {
+        id: "bolt-length",
+        label: ["Boutlengte", "Bolt length"],
+        detail: ["Welke lengte past bij deze plaatdiktes?", "Which length fits this plate stack?"],
+        aliases:
+          "bout moer borgmoer ring sluitring tapgat getapt gat inschroeflengte nut locknut washer tapped hole grip",
+        icon: RulerDimensionLine,
+      },
+      {
+        id: "locking",
+        label: ["Borgen & smeren", "Locking & lubrication"],
+        detail: [
+          "Welke borging, afdichting of smering past hier?",
+          "Which locking compound, sealant or lubricant fits?",
+        ],
+        aliases:
+          "loctite 243 641 638 542 8009 schroefdraad lager bus fitting perslucht rvs vreten vet o-ring oring geleiding thk parker grease sleeve bearing seal anti-seize threadlocker",
+        icon: Droplet,
+      },
       {
         id: "assembly",
         label: ["Montage (proef)", "Assembly (pilot)"],
@@ -162,6 +190,8 @@ const fieldsByTask: Record<Card["id"], string[]> = {
   roughness: ["surface", "limit", "measured"],
   "thread-id": ["size"],
   keyways: ["keyD"],
+  "bolt-length": [],
+  locking: [],
   assembly: ["boltStandard", "boltSize"],
 };
 const defaults = ["threads", "keyways", "fits"] as const;
@@ -228,6 +258,8 @@ function parseSearch(term: string) {
 }
 
 function QuickCard({ id, favorite = false }: { id: Card["id"]; favorite?: boolean }) {
+  if (id === "bolt-length") return <WorkshopBoltLength />;
+  if (id === "locking") return <WorkshopLocking />;
   if (id === "assembly") return <WorkshopAssembly favorite={favorite} />;
   if (id === "roughness") return <WorkshopRoughness />;
   if (id === "measure") return <WorkshopMeasureCheck />;
