@@ -2,7 +2,7 @@ type Field = [
   nl: string,
   en: string,
   unit: string,
-  initial: number,
+  initial: number | string,
   domain?: "signed" | "nonnegative" | "percent",
 ];
 type Model = {
@@ -24,7 +24,7 @@ export const advancedModels: Record<string, Model> = {
       bending: ["Buigmoment M", "Bending moment M", "N·m", 100, "nonnegative"],
       torque: ["Torsiekoppel T", "Torque T", "N·m", 80, "nonnegative"],
       diameter: ["Asdiameter d", "Shaft diameter d", "mm", 25],
-      stress: ["Von Mises-spanning σᵥ", "Von Mises stress σᵥ", "MPa", 100],
+      stress: ["Von Mises-spanning σᵥ", "Von Mises stress σᵥ", "MPa", ""],
       normal: ["Buigspanning σ", "Bending stress σ", "MPa", 0],
       shear: ["Torsiespanning τ", "Torsional stress τ", "MPa", 0],
     },
@@ -94,13 +94,14 @@ export const advancedModels: Record<string, Model> = {
     fields: {
       load: ["Langskracht F", "Longitudinal load F", "kN", 12],
       throat: ["Keelhoogte a", "Throat thickness a", "mm", 4],
-      length: ["Totale effectieve laslengte L", "Total effective weld length L", "mm", 100],
-      shear: ["Gemiddelde schuifspanning τ", "Average shear stress τ", "MPa", 60],
+      length: ["Effectieve lengte per las L", "Effective length per weld L", "mm", 100],
+      welds: ["Aantal gelijke lassen n", "Number of equal welds n", "", 1],
+      shear: ["Gemiddelde schuifspanning τ", "Average shear stress τ", "MPa", ""],
       area: ["Effectief keeloppervlak A", "Effective throat area A", "mm²", 0],
     },
     targets: ["shear", "throat", "length"],
     outputs: ["area"],
-    formula: "A = aL · τ = 1000F/A · F [kN], A [mm²]",
+    formula: "A = naL · τ = 1000F/A · F [kN], A [mm²]",
     scope: [
       "Hoeklassen met gelijke a-maat en een centrische belasting evenwijdig aan de lassen. Veronderstelt gelijkmatige afschuiving. Gebruik een onderbouwde toelaatbare spanning. Geen normtoets. Controleer excentriciteit, effectieve lengte, basismateriaal en vermoeiing apart.",
       "Fillet welds of equal throat thickness under concentric loading parallel to the welds. Assumes uniform shear. Supply a justified allowable stress. No code check. Verify eccentricity, effective length, parent metal and fatigue separately.",
@@ -110,12 +111,12 @@ export const advancedModels: Record<string, Model> = {
       "https://steelconstruction.info/upload/Wiki-Files/6/6a/SCI_P362.pdf#page=89",
     ],
     compute(target, v) {
-      const area = target === "shear" ? v.throat * v.length : (1000 * v.load) / v.shear;
+      const area = target === "shear" ? v.welds * v.throat * v.length : (1000 * v.load) / v.shear;
       return {
         area,
         shear: (1000 * v.load) / area,
-        throat: target === "throat" ? area / v.length : v.throat,
-        length: target === "length" ? area / v.throat : v.length,
+        throat: target === "throat" ? area / (v.welds * v.length) : v.throat,
+        length: target === "length" ? area / (v.welds * v.throat) : v.length,
       };
     },
   },
@@ -135,17 +136,24 @@ export const advancedModels: Record<string, Model> = {
       speed: ["Bandsnelheid v", "Belt speed v", "m/s", 0.5],
       rpm: ["Trommeltoerental n", "Drum speed n", "rpm", 100],
       efficiency: ["Aandrijfrendement η", "Drive efficiency η", "%", 85, "percent"],
-      force: ["Trekkracht F", "Tractive force F", "N", 0],
-      torque: ["Trommelkoppel T", "Drum torque T", "N·m", 0],
-      power: ["Trommelvermogen", "Drum power", "kW", 0],
-      motor: ["Motorasvermogen P", "Motor shaft power P", "kW", 0.1],
+      force: ["Trekkracht bij versnellen F", "Tractive force during acceleration F", "N", 0],
+      torque: ["Trommelkoppel bij versnellen T", "Drum torque during acceleration T", "N·m", 0],
+      power: ["Trommelvermogen bij versnellen", "Drum power during acceleration", "kW", 0],
+      motor: [
+        "Motorasvermogen bij versnellen P",
+        "Motor shaft power during acceleration P",
+        "kW",
+        0.1,
+      ],
+      runningTorque: ["Continu trommelkoppel", "Continuous drum torque", "N·m", 0],
+      runningMotor: ["Continu motorasvermogen", "Continuous motor shaft power", "kW", 0],
     },
     targets: ["motor", "rpm", "speed"],
-    outputs: ["force", "torque", "power"],
+    outputs: ["force", "torque", "power", "runningTorque", "runningMotor"],
     formula: "v = πDn/60000 · F = R + ma · T = FD/2000 · P = Fv/(1000η) · D [mm], η = %/100",
     scope: [
-      "Horizontaal, zonder slip, op het gekozen werkpunt. Tel band en omgerekende draaiende massa op bij de productmassa. Geef de totale loopweerstand bij die belasting op. Controleer aanloopkoppel, grip, inschakelduur en bedrijfsfactor apart.",
-      "Horizontal, no slip, at the selected operating point. Include belt and reflected rotating inertia in the other moving mass. Enter total resistance at that load. Check starting torque, traction, duty cycle and service factor separately.",
+      "Horizontaal, zonder slip, op het gekozen werkpunt. Tel band en omgerekende draaiende massa op bij de productmassa. Geef de totale loopweerstand bij die belasting op. Vermogen bij de opgegeven snelheid, continu met a = 0. Controleer losbreekkoppel, grip, inschakelduur en bedrijfsfactor apart.",
+      "Horizontal, no slip, at the selected operating point. Include belt and reflected rotating inertia in the other moving mass. Enter total resistance at that load. Power at the specified speed, continuous operation with a = 0. Check breakaway torque, traction, duty cycle and service factor separately.",
     ],
     reference: [
       "Interroll · RollerDrive EC5000",
@@ -162,6 +170,8 @@ export const advancedModels: Record<string, Model> = {
         torque: (force * v.diameter) / 2000,
         power,
         motor: power / (v.efficiency / 100),
+        runningMotor: (v.resistance * speed) / (10 * v.efficiency),
+        runningTorque: (v.resistance * v.diameter) / 2000,
       };
     },
   },
@@ -236,6 +246,7 @@ export function evaluateAdvanced(id: string, target: string, raw: Record<string,
       errors[key] = "range";
     else if (domain === "percent" && (n <= 0 || n > 100)) errors[key] = "percent";
     else if (domain === "nonnegative" && n < 0) errors[key] = "nonnegative";
+    else if (key === "welds" && !Number.isSafeInteger(n)) errors[key] = "integer";
     else if (!domain && n <= 0) errors[key] = "positive";
     values[key] = n;
   }
@@ -244,4 +255,59 @@ export function evaluateAdvanced(id: string, target: string, raw: Record<string,
   if (typeof result === "string") return { error: result } as const;
   if (outputs.some((k) => !Number.isFinite(result[k]))) return { error: "range" } as const;
   return { result } as const;
+}
+
+// Nominal closed and ground ends. At contact the linear spring model stops.
+export function springTravel(
+  wire: number,
+  stroke: number,
+  active: number,
+  total: number,
+  free: number,
+) {
+  if (
+    ![wire, stroke, active, total, free].every((n) => Number.isFinite(n) && n > 0) ||
+    total <= active
+  )
+    return null;
+  const solid = wire * total;
+  const remaining = free - solid - stroke;
+  return { solid, remaining, blocked: remaining <= 1e-12 * Math.max(free, solid, stroke) };
+}
+
+// Same datum and constant expansion coefficients as the single-temperature model.
+export function thermalClearance(
+  length: number,
+  alpha: number,
+  beta: number,
+  start: number,
+  low: number,
+  high: number,
+  initialGap: number,
+) {
+  if (
+    ![length, alpha, beta, start, low, high, initialGap].every(Number.isFinite) ||
+    length <= 0 ||
+    low < -273.15 ||
+    start < low ||
+    start > high ||
+    initialGap < 0
+  )
+    return null;
+  const changes = [low - start, high - start];
+  if (changes.some((dt) => [alpha, beta].some((c) => 1 + (c * dt) / 1e6 <= 0))) return null;
+  const critical = alpha >= beta ? high : low;
+  const closure = ((alpha - beta) * length * (critical - start)) / 1e6;
+  // Include the reference point. Treat numerical noise at contact as zero.
+  const remaining = initialGap - closure;
+  const roundoff =
+    8 *
+    Number.EPSILON *
+    Math.max(
+      initialGap,
+      Math.abs(closure),
+      (Math.abs(alpha - beta) * length * (Math.abs(critical) + Math.abs(start))) / 1e6,
+      (Math.max(Math.abs(alpha), Math.abs(beta)) * length * Math.abs(critical - start)) / 1e6,
+    );
+  return { critical, remaining: Math.abs(remaining) <= roundoff ? 0 : remaining };
 }

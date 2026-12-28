@@ -74,6 +74,21 @@ export function BoltLength() {
   const [values, setValues] = useState(() => new URLSearchParams(search));
   function change(key: string, v: string) {
     const next = new URLSearchParams(values);
+    if (key === "thread") {
+      for (const field of [
+        "nut",
+        "washers",
+        "projection",
+        "engagement",
+        "usable",
+        "coneD",
+        "headD",
+        "height",
+        "length",
+      ]) {
+        next.set(field, "");
+      }
+    }
     next.set(key, v);
     setValues(next);
     navigate({ search: next.toString(), hash }, { replace: true, preventScrollReset: true });
@@ -107,8 +122,12 @@ export function BoltLength() {
     );
     return raw;
   }
-  function num(key: string, label: string, preset: number, zero = false) {
-    const raw = values.get(key) ?? String(preset).replace(".", locale === "nl" ? "," : ".");
+  function num(key: string, label: string, preset: number | "", zero = false) {
+    const needsMeasure =
+      (values.get("thread") ?? "8") !== "8" && !["t", "angle", "radial", "setback"].includes(key);
+    const raw =
+      values.get(key) ??
+      (needsMeasure ? "" : String(preset).replace(".", locale === "nl" ? "," : "."));
     const v = /^\d+(?:[.,]\d{1,3})?$/.test(raw.trim()) ? Number(raw.replace(",", ".")) : NaN;
     const bad =
       !Number.isFinite(v) || v > 100000 || (!zero && v === 0) || (key === "angle" && v >= 180);
@@ -181,7 +200,11 @@ export function BoltLength() {
   const length = checking
     ? num("length", t("Aanwezige lengte L", "Existing length L"), 30)
     : undefined;
-  const result = valid ? boltLength({ thread, thickness, head, joint, length }) : null;
+  const top = kind === "pocket" ? num("top", t("Bovenplaat", "Top plate"), "") : thickness;
+  const candidate = valid ? boltLength({ thread, thickness, head, joint, length }) : null;
+  const topError =
+    candidate && kind === "pocket" && (top > thickness || candidate.depth >= top - 1e-10);
+  const result = topError ? null : candidate;
   const mm = (v: number) =>
     (Math.abs(v) < 1e-10 ? 0 : v).toLocaleString(locale === "nl" ? "nl-NL" : "en-GB", {
       maximumFractionDigits: 6,
@@ -226,8 +249,8 @@ export function BoltLength() {
         <h2>{t("Opbouw", "Joint dimensions")}</h2>
         <p className="shop-note">
           {t(
-            "Voorbeeldmaten blijven staan als je de draad wijzigt. Vul de werkelijke maten van je onderdelen in.",
-            "Example dimensions stay fixed when the thread changes. Enter your actual component dimensions.",
+            "Startwaarden zijn een M8-voorbeeld. Bij een andere draad vervallen de boutgebonden maten. Vul de werkelijke maten van je onderdelen in.",
+            "Initial values are an M8 example. Changing thread clears bolt-specific dimensions. Enter your actual component dimensions.",
           )}
         </p>
         <div className="shop-fields">{controls}</div>
@@ -277,15 +300,20 @@ export function BoltLength() {
             </>
           ) : (
             <p id="bolt-input-error" className="shop-error">
-              {valid
+              {topError
                 ? t(
-                    "De kop moet breder zijn dan het doorgangsgat en de verzinking minder diep dan t.",
-                    "The head must exceed the clearance hole diameter and the recess must be shallower than t.",
+                    "De bovenplaat mag niet dikker zijn dan de stapel en moet dikker zijn dan de kamerdiepte.",
+                    "The top plate cannot exceed the stack and must be thicker than the pocket depth.",
                   )
-                : t(
-                    "Controleer de gemarkeerde velden. Gebruik positieve getallen tot 100000 met maximaal drie decimalen en een tophoek onder 180°.",
-                    "Check highlighted fields. Use positive values up to 100000 with at most three decimals and an included angle below 180°.",
-                  )}
+                : valid
+                  ? t(
+                      "De kop moet breder zijn dan het doorgangsgat en de verzinking minder diep dan t.",
+                      "The head must exceed the clearance hole diameter and the recess must be shallower than t.",
+                    )
+                  : t(
+                      "Controleer de gemarkeerde velden. Gebruik positieve getallen tot 100000 met maximaal drie decimalen en een tophoek onder 180°.",
+                      "Check highlighted fields. Use positive values up to 100000 with at most three decimals and an included angle below 180°.",
+                    )}
             </p>
           )}
         </div>

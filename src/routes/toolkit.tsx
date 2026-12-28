@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/layout/page-shell";
 import { Eyebrow, ToolTile, readFavorites } from "@/components/brand-ui";
+import { recognizeTask } from "@/lib/task-search";
 import { matchTools } from "@/lib/tools";
 import { useDocumentMeta } from "@/lib/use-document-meta";
 import { tx, useLocale } from "@/lib/i18n/locale";
@@ -25,6 +26,14 @@ export function Toolkit() {
   const query = draft ?? search.get("q") ?? "",
     category = search.get("categorie") || "Alle",
     favorites = search.get("favorieten") === "1";
+  const [blocked, setBlocked] = useState(false);
+  useEffect(() => {
+    try {
+      window.localStorage.getItem("mechify.favorites");
+    } catch {
+      setBlocked(true);
+    }
+  }, []);
   const categories: Record<string, string> = {
     Alle: tx(locale, "Alle", "All"),
     tools: tx(locale, "Maatvoering & verbindingen", "Dimensions & connections"),
@@ -38,6 +47,7 @@ export function Toolkit() {
     navigate({ search: next.toString(), hash }, { replace: true });
   }
   const favoriteLabel = tx(locale, "Mijn favorieten", "My favorites");
+  const match = recognizeTask(query);
   const list = matchTools(query).filter(
     (t) =>
       (category === "Alle" || t.section === category) &&
@@ -59,6 +69,15 @@ export function Toolkit() {
         </p>
       </section>
       <section className="wrap listing toolkit-list">
+        {blocked && (
+          <p role="status">
+            {tx(
+              locale,
+              "Opslag geblokkeerd. Tijdelijke favorieten vervallen bij herladen of wisselen van taal.",
+              "Storage blocked. Temporary favorites are lost on reload or language change.",
+            )}
+          </p>
+        )}
         <div className="search-row">
           <label className="search">
             <Search size={20} aria-hidden />
@@ -110,10 +129,20 @@ export function Toolkit() {
         <div className="tool-grid full-grid">
           {list.length ? (
             list.map((t) => (
-              <ToolTile key={t.id} tool={t} onFavorite={() => refresh((n) => n + 1)} />
+              <ToolTile
+                key={t.id}
+                tool={t}
+                fields={match?.toolkit[t.id]}
+                onFavorite={() => refresh((n) => n + 1)}
+              />
             ))
           ) : (
             <div className="empty">
+              {favorites && (
+                <button className="filter-favorite" onClick={() => update("favorieten", "")}>
+                  {tx(locale, "Toon ook andere tools", "Show non-favorites")}
+                </button>
+              )}
               <span>⌕</span>
               <h2>
                 {tx(
@@ -135,8 +164,8 @@ export function Toolkit() {
         <p className="local-note">
           {tx(
             locale,
-            "Favorieten blijven in deze browser. Zoekopdracht en filters zijn deelbaar via de URL.",
-            "Favorites stay in this browser. Search and filters are shareable via the URL.",
+            "Favorieten blijven bij beschikbare opslag in deze browser. Zoekopdracht en filters zijn deelbaar via de URL.",
+            "Favorites stay here if browser storage is available. Search and filters are shareable via the URL.",
           )}{" "}
           <Link to="/tables">
             {tx(locale, "Bekijk ook de referentietabellen", "Also see the reference tables")} ↗

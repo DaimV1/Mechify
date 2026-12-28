@@ -51,12 +51,12 @@ const T = {
   nl: {
     heading: "Doorlaat, sleutelmaat en aandraaimoment",
     intro:
-      "T = K · F · d / 1000, met F in N, d in mm en T in N·m. Voor deze schatting nemen we F = 0,75 · Rp0,2 · A_s. Controleer K voor de gekozen smering en afwerking.",
+      "T = K · F · d / 1000, met F in N, d in mm en T in N·m. Voor deze schatting nemen we F = 0,75 · Rp0,2 · A_s. Controleer K voor de gekozen smering en afwerking. Gebruik een fractie zoals 0,20. Schatting, geen montagevoorschrift.",
     threadSize: "Draadmaat",
     invalidSize: "Kies een ondersteunde draadmaat om de maten en het aandraaimoment te bepalen.",
     chooseSize: "Kies een draadmaat",
     propertyClass: "Sterkteklasse",
-    nutFactor: "Moerfactor K",
+    nutFactor: "Moerfactor K (dimensieloos, 0 < K < 1)",
     holeFine: "Doorlaat fijn",
     holeMedium: "Doorlaat middel",
     holeCoarse: "Doorlaat grof",
@@ -92,12 +92,12 @@ const T = {
   en: {
     heading: "Clearance hole, wrench size and tightening torque",
     intro:
-      "T = K · F · d / 1000, with F in N, d in mm and T in N·m. This estimate assumes F = 0.75 · Rp0.2 · A_s. Check K for the selected lubrication and finish.",
+      "T = K · F · d / 1000, with F in N, d in mm and T in N·m. This estimate assumes F = 0.75 · Rp0.2 · A_s. Check K for the selected lubrication and finish. Enter a fraction such as 0.20. Estimate only, not a tightening instruction.",
     threadSize: "Thread size",
     invalidSize: "Choose a supported thread size to determine dimensions and tightening torque.",
     chooseSize: "Choose a thread size",
     propertyClass: "Property class",
-    nutFactor: "Nut factor K",
+    nutFactor: "Nut factor K (dimensionless, 0 < K < 1)",
     holeFine: "Clearance fine",
     holeMedium: "Clearance medium",
     holeCoarse: "Clearance coarse",
@@ -171,20 +171,28 @@ export function FastenersCalc() {
   const torque = parseQty(rawTorque);
   const minK = parseQty(rawMin);
   const maxK = parseQty(rawMax);
+  const kRangeError = tr(
+    "Deze schatting vereist K < 1. Gebruik een fractie, geen procenten.",
+    "This estimate requires K < 1. Enter a fraction, not a percentage.",
+  );
   const minError = !withRange
     ? undefined
     : !minK || minK < 0
       ? t.positiveNumber
-      : parsedK && minK > parsedK
-        ? tr("K min moet ≤ K zijn.", "K min must be ≤ K.")
-        : undefined;
+      : minK >= 1
+        ? kRangeError
+        : parsedK && minK > parsedK
+          ? tr("K min moet ≤ K zijn.", "K min must be ≤ K.")
+          : undefined;
   const maxError = !withRange
     ? undefined
     : !maxK || maxK < 0
       ? t.positiveNumber
-      : parsedK && maxK < parsedK
-        ? tr("K max moet ≥ K zijn.", "K max must be ≥ K.")
-        : undefined;
+      : maxK >= 1
+        ? kRangeError
+        : parsedK && maxK < parsedK
+          ? tr("K max moet ≥ K zijn.", "K max must be ≥ K.")
+          : undefined;
   const torqueError =
     torque == null || torque < 0
       ? tr("Vul een moment van 0 N·m of meer in.", "Enter a torque of 0 N·m or more.")
@@ -202,8 +210,10 @@ export function FastenersCalc() {
       ? t.positiveNumber
       : !kProducesFiniteResults
         ? t.smallerNumber
-        : undefined;
-  const kVal = kProducesFiniteResults ? parsedK : null;
+        : parsedK >= 1
+          ? kRangeError
+          : undefined;
+  const kVal = kProducesFiniteResults && parsedK < 1 ? parsedK : null;
   const torqueResult =
     kVal != null && cls && supportedSize ? computeTorque(supportedSize, cls, kVal) : null;
   const hole = supportedSize ? CLEARANCE_HOLES[supportedSize] : null;
@@ -466,7 +476,9 @@ export function FastenersCalc() {
                 ? t.invalidClass
                 : kError === t.smallerNumber
                   ? t.smallerNumber
-                  : t.invalidK}
+                  : kError === kRangeError
+                    ? kError
+                    : t.invalidK}
           </p>
         )}
         <div className="flex flex-wrap gap-2">

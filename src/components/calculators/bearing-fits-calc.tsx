@@ -250,6 +250,10 @@ export function BearingFitsCalc() {
     tr("Gemeten huisboring (mm)", "Measured housing bore (mm)"),
   ];
   const values = measured.map(parseQty);
+  const seatScope = tr(
+    "De zitting wordt vergeleken met het advies. De werkelijke passing hangt ook af van de ringmaat. De inwendige lagerspeling wordt niet berekend.",
+    "This checks the bearing seat against the guidance. The actual fit also depends on the ring dimension. Internal bearing clearance is not calculated.",
+  );
   const scope = tr(
     "Alleen de gemeten diameters worden getoetst aan het gekozen advies. Controleer ook de lagercatalogus, meetonzekerheid, vorm en montagemethode.",
     "Only measured diameters are checked against the selected guidance. Verify the bearing catalogue, measurement uncertainty, form and mounting method separately.",
@@ -272,8 +276,8 @@ export function BearingFitsCalc() {
               " mm",
             measurement: (locale === "nl" ? reading.replace(".", ",") : reading) + " mm",
             status: within
-              ? tr("Binnen grenzen", "Within limits")
-              : tr("Buiten grenzen", "Outside limits"),
+              ? tr("Zitting binnen advies", "Seat within guidance")
+              : tr("Zitting buiten advies", "Seat outside guidance"),
             within,
           };
         })
@@ -296,6 +300,7 @@ export function BearingFitsCalc() {
         `${numberFor(locale, fmtAbsolute, shaftLimits.min)} / ${numberFor(locale, fmtAbsolute, shaftLimits.max)}`,
         `${numberFor(locale, fmtAbsolute, housingLimits.min)} / ${numberFor(locale, fmtAbsolute, housingLimits.max)}`,
       ),
+      seatScope,
       metaCopyLine(BEARING_META, locale),
     ].join("\n");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -419,6 +424,7 @@ export function BearingFitsCalc() {
             {housingError}
           </p>
         )}
+        <Note>{seatScope}</Note>
         {checking ? (
           <>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">

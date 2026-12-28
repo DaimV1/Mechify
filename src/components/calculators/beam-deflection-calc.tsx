@@ -423,8 +423,18 @@ function Forward() {
   const sameLocation =
     result != null && !isUDL && Math.abs(result.deflectionAtLoad - result.deflectionMax) < 1e-9;
   const ratio = result && result.deflectionMax > 0 && Lraw ? Lraw / result.deflectionMax : null;
+  const highDeflection = ratio !== null && ratio <= 100;
+  const modelNote =
+    locale === "nl"
+      ? "Alleen kleine vervormingen. Controleer knik en stabiliteit afzonderlijk."
+      : "Small deflections only. Check buckling and stability separately.";
+  const deflectionNote = highDeflection
+    ? locale === "nl"
+      ? "δ_max/L ≥ 1%. Voorzichtige signaleringsgrens van Mechify, geen normgrens. Controleer geometrische niet-lineariteit vóór beoordeling."
+      : "δ_max/L ≥ 1%. Conservative Mechify screening threshold, not a code limit. Check geometric nonlinearity before assessment."
+    : modelNote;
   const allowableOk =
-    result != null && !overYield && allowableRaw != null && allowableRaw > 0
+    result != null && !overYield && !highDeflection && allowableRaw != null && allowableRaw > 0
       ? result.deflectionMax <= allowableRaw
       : null;
   const span = profileInput(Lraw);
@@ -467,6 +477,7 @@ function Forward() {
       `M_max = ${numberFor(locale, fmtBeamNum, result.momentMax, 0)} N·mm`,
       `${reactionALabel} = ${numberFor(locale, fmtBeamNum, result.reactionA, 0)} N, ${reactionBLabel} = ${numberFor(locale, fmtBeamNum, result.reactionB, 0)} N`,
       sigma != null ? `σ_max = ${numberFor(locale, fmtBeamNum, sigma, 1)} N/mm²` : "",
+      deflectionNote,
       ratio != null ? `L/δ_max ≈ ${numberFor(locale, fmtBeamNum, ratio, 0)}` : "",
       allowableOk != null
         ? allowableOk
@@ -488,6 +499,7 @@ function Forward() {
     udl,
     material,
     ratio,
+    deflectionNote,
     sigma,
     overYield,
     rp02,
@@ -785,6 +797,11 @@ function Forward() {
                 ].filter(Boolean) as { label: string; value: string }[]
               }
             />
+            <p
+              className={highDeflection ? "mt-3 text-sm text-amber-300" : "mt-3 text-sm text-muted"}
+            >
+              {deflectionNote}
+            </p>
             {sameLocation ? (
               <p className="mt-3 text-sm leading-relaxed text-muted" role="status">
                 {t.sameNote}

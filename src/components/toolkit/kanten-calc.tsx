@@ -5,7 +5,6 @@ import { useBendingSearchParams } from "@/lib/bending-search-params";
 import {
   bendAllowance90,
   bendDeduction90,
-  DEFAULT_K_FACTOR,
   KANTEN_SOURCE,
   KINDS,
   MATERIALS,
@@ -32,12 +31,15 @@ import {
 } from "./calc-ui";
 import { BendSection, SchemaPanel } from "./schema";
 
-function parseK(raw: string): number | null {
-  const n = parseBendDimension(raw);
-  return n != null && n > 0 && n <= 0.5 ? n : null;
-}
-
-export function KantenCalc() {
+export function KantenCalc({
+  kRaw,
+  setKRaw,
+  kFactor,
+}: {
+  kRaw: string;
+  setKRaw: (v: string) => void;
+  kFactor: number | null;
+}) {
   const { locale } = useLocale();
   const dashMm = (n: number | null) =>
     locale === "en" ? dashMmNl(n).replace(",", ".") : dashMmNl(n);
@@ -65,9 +67,6 @@ export function KantenCalc() {
     "Choose steel, aluminium, stainless steel or high-strength.",
   );
   const kindError = tx(locale, "Kies haaks of scherp.", "Choose right angle or sharp.");
-  const [kRaw, setKRaw] = useState(
-    search.k ?? String(DEFAULT_K_FACTOR).replace(".", locale === "nl" ? "," : "."),
-  );
 
   useEffect(() => {
     setParams(
@@ -79,7 +78,7 @@ export function KantenCalc() {
           t: tRaw,
           material,
           kind,
-          k: kRaw || undefined,
+          k: kRaw,
         })) {
           if (value === undefined) next.delete(key);
           else next.set(key, value);
@@ -109,7 +108,7 @@ export function KantenCalc() {
           return r && r.s != null && r.w != null && r.s <= length ? [r] : [];
         })
       : [];
-  const kFactor = parseK(kRaw);
+
   const ri = row?.ri ?? null;
   const bendMath = useMemo(
     () =>

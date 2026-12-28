@@ -384,10 +384,10 @@ describe("tool search (@/lib/tools)", () => {
     assert.equal(ids.includes("seeger-grooves"), false);
   });
 
-  it("H7 finds fit-tolerances and measurement via tags", () => {
+  it("a single class opens measurement without assuming a mating class", () => {
     assert.deepEqual(
       matchTools("h7").map((t) => t.id),
-      ["fit-tolerances", "measurement"],
+      ["measurement"],
     );
   });
 

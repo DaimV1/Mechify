@@ -44,6 +44,7 @@ function ShopTool({ tool }: { tool: "machining" | "bolt-circle" | "taper" }) {
     if (key === "solve" || key === "angle") {
       for (const [field, value] of Object.entries(solvedFields)) next.set(field, value);
     }
+    if (["op", "speed"].includes(key)) next.delete("setting");
     next.set(key, raw);
     setValues(next);
     navigate({ search: next.toString(), hash }, { replace: true, preventScrollReset: true });
@@ -52,6 +53,7 @@ function ShopTool({ tool }: { tool: "machining" | "bolt-circle" | "taper" }) {
   const inputs: string[] = [];
   const results: { label: string; value: string }[] = [];
   const rows: string[][] = [];
+  let xy = "";
   const id = useId();
   const paint = (name: string) => "url(#" + id + "-" + name + ")";
   const teal = "var(--bp-teal, #48e5d0)";
@@ -186,12 +188,36 @@ function ShopTool({ tool }: { tool: "machining" | "bolt-circle" | "taper" }) {
         : mode === "rate"
           ? num("vf", rateLabel + " (mm/min)", null)
           : num(mill ? "fz" : "fn", stepLabel + " (" + unit + ")", null);
+    const selected =
+      !byRpm &&
+      choice("compare", t("Machine-instelling", "Machine setting"), [
+        ["off", t("Alleen berekening", "Calculation only")],
+        ["on", t("Vergelijk toerental", "Compare spindle speed")],
+      ]) === "on";
+    const setting = selected
+      ? num("setting", t("Ingesteld toerental (rpm)", "Set speed (rpm)"), null)
+      : null;
     const a = machining(d, speed, byRpm, feed, mode === "rate", z);
     if (a) {
       if (byRpm) add(vcLabel, a.vc, "m/min");
       else add(rpmLabel, a.rpm, "rpm");
       if (mode === "rate" && a.step !== null) add(stepLabel, a.step, unit);
       if (mode === "step" && a.rate !== null) add(rateLabel, a.rate, "mm/min");
+      if (setting !== null) {
+        const actual = machining(d, setting, true, feed, mode === "rate", z);
+        if (!actual) invalid = true;
+        else {
+          add(
+            t("Werkelijke snijsnelheid", "Actual cutting speed"),
+            actual.vc >= 0.01 ? Number(actual.vc.toFixed(2)) : actual.vc,
+            "m/min",
+          );
+          if (mode === "step" && actual.rate !== null)
+            add(t("Voeding bij instelling", "Feed at setting"), actual.rate, "mm/min");
+          if (mode === "rate" && actual.step !== null)
+            add(stepLabel + " · " + t("ingesteld", "at setting"), actual.step, unit);
+        }
+      }
     }
     formula =
       "n = 1000 vc / (π D)" +
@@ -248,13 +274,28 @@ function ShopTool({ tool }: { tool: "machining" | "bolt-circle" | "taper" }) {
         Number(v.toFixed(6))
           .toString()
           .replace(".", locale === "nl" ? "," : ".");
+      xy = [
+        t("Nulpunt (0, 0) · middelpunt", "Origin (0, 0) · centre") +
+          " X=" +
+          coord(x) +
+          " mm Y=" +
+          coord(y) +
+          " mm",
+        "X (mm)\tY (mm)",
+        ...a.points.map((p) => coord(p.x) + "\t" + coord(p.y)),
+      ].join("\n");
       const points = a.points.map((p) => [
         180 + ((p.x - x) * 132) / a.pcd,
         98 - ((p.y - y) * 132) / a.pcd,
       ]);
       rows.push(
         ["#", "°", "X (mm)", "Y (mm)"],
-        ...a.points.map((p, i) => [String(i + 1), coord(p.angle), coord(p.x), coord(p.y)]),
+        ...a.points.map((p, i) => [
+          String(i + 1),
+          coord(Number(p.angle.toFixed(6)) % 360),
+          coord(p.x),
+          coord(p.y),
+        ]),
       );
       diagram = (
         <>
@@ -424,6 +465,7 @@ function ShopTool({ tool }: { tool: "machining" | "bolt-circle" | "taper" }) {
                 ].join("\n")}
               />
             )}
+            {valid && xy && <CopyResult label={t("Kopieer X/Y", "Copy X/Y")} text={xy} />}
             <CopyLink />
           </div>
         </div>

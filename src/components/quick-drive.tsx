@@ -8,6 +8,7 @@ import {
   driveQueryNumber,
   driveResult,
   ratioResult,
+  transmissionPower,
   forceResult,
   type DriveTarget,
   type Values,
@@ -118,10 +119,14 @@ function ForwardDrive({ compact = false, kind = "drive" }: { compact?: boolean; 
       results = [[labels[target][0][locale], driveResult(target, v), labels[target][1][locale]]];
     } else if (kind === "ratio") {
       const r = ratioResult(v);
+      const power = transmissionPower(v);
       outputTorque = r.torque;
       results = [
         [tx(locale, "Uitgaand toerental", "Output speed"), r.speed, RPM[locale]],
         [tx(locale, "Uitgaand koppel", "Output torque"), r.torque, "N·m"],
+        [tx(locale, "Ingaand vermogen", "Input power"), power.input * 1000, "W"],
+        [tx(locale, "Uitgaand vermogen", "Output power"), power.output * 1000, "W"],
+        [tx(locale, "Vermogensverlies", "Power loss"), power.loss * 1000, "W"],
       ];
     } else {
       const r = forceResult(v);
@@ -139,7 +144,14 @@ function ForwardDrive({ compact = false, kind = "drive" }: { compact?: boolean; 
         ),
       );
   } catch (e) {
-    error = (e as Error).message;
+    error =
+      kind === "ratio"
+        ? tx(
+            locale,
+            "Controleer de invoer. Gebruik i > 0, 0 < η ≤ 100% en niet-negatieve ingaande waarden.",
+            "Check the inputs. Use i > 0, 0 < η ≤ 100% and non-negative input speed and torque.",
+          )
+        : (e as Error).message;
   }
   let operatingPoint: ReturnType<typeof driveOperatingPoint> | null = null;
   if (kind === "drive" && !error) {
@@ -155,7 +167,7 @@ function ForwardDrive({ compact = false, kind = "drive" }: { compact?: boolean; 
     kind === "drive"
       ? "P = T · 2πn / 60000"
       : kind === "ratio"
-        ? "n₂ = n₁ / i · T₂ = T₁ · i · η"
+        ? "n₂ = n₁ / i · T₂ = T₁ · i · η · P₁ = 2πn₁T₁/60 [W] · P₂ = ηP₁"
         : "Fuit = p · πD² / 4 · η; Fin = p · π(D² − d²) / 4 · η";
   return (
     <div className={"calculator " + (compact ? "compact" : "")}>

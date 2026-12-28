@@ -443,8 +443,7 @@ export function DesignDrawing({
     description =
       "Ø" +
       fmt(g.bore) +
-      " / Ø" +
-      fmt(g.rod) +
+      (g.retract ? " / Ø" + fmt(g.rod) : "") +
       " mm · " +
       fmt(g.pressure) +
       " bar · " +
@@ -452,7 +451,7 @@ export function DesignDrawing({
       " " +
       fmt(g.stroke) +
       " mm";
-    const h = (72 * g.rod) / g.bore;
+    const h = g.retract ? (72 * g.rod) / g.bore : 26;
     drawing = (
       <>
         <rect

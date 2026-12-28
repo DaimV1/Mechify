@@ -54,6 +54,13 @@ export function sectionArea(shape: string, b: number, h: number, t: number) {
   return null;
 }
 
+export function catalogMass(perMetre: number, quantity: number, byMass: boolean, value: number) {
+  if (!positive(perMetre, quantity, value) || !Number.isSafeInteger(quantity)) return null;
+  const length = byMass ? (1000 * value) / (perMetre * quantity) : value;
+  const kg = byMass ? value : (length * quantity * perMetre) / 1000;
+  return positive(length, kg, kg * 9.80665) ? { kg, length, weight: kg * 9.80665 } : null;
+}
+
 export function material(
   area: number,
   rho: number,
@@ -89,44 +96,57 @@ export function countersink(hole: number, top: number, angle: number) {
 // terra infrastructure HEA (cm^4), checked 2026-12-18. Links in the UI.
 export const profiles = {
   IPE: [
-    [80, 0.8014],
-    [100, 1.71],
-    [120, 3.178],
-    [140, 5.412],
-    [160, 8.693],
-    [180, 13.17],
-    [200, 19.43],
-    [220, 27.72],
-    [240, 38.92],
-    [270, 57.9],
-    [300, 83.56],
-  ].map(([size, i]) => ({ size, i: i * 1e6 })),
+    [80, 0.8014, 6],
+    [100, 1.71, 8.1],
+    [120, 3.178, 10.4],
+    [140, 5.412, 12.9],
+    [160, 8.693, 15.8],
+    [180, 13.17, 18.8],
+    [200, 19.43, 22.4],
+    [220, 27.72, 26.2],
+    [240, 38.92, 30.7],
+    [270, 57.9, 36.1],
+    [300, 83.56, 42.2],
+  ].map(([size, i, mass]) => ({ size, mass, height: size, i: i * 1e6 })),
   HEA: [
-    [100, 349],
-    [120, 606],
-    [140, 1033],
-    [160, 1673],
-    [180, 2510],
-    [200, 3692],
-    [220, 5410],
-    [240, 7763],
-    [260, 10455],
-    [280, 13673],
-    [300, 18263],
-  ].map(([size, i]) => ({ size, i: i * 1e4 })),
+    [100, 349, 17.1, 96],
+    [120, 606, 20.4, 114],
+    [140, 1033, 25.3, 133],
+    [160, 1673, 31.2, 152],
+    [180, 2510, 36.4, 171],
+    [200, 3692, 43, 190],
+    [220, 5410, 52, 210],
+    [240, 7763, 62, 230],
+    [260, 10455, 70, 250],
+    [280, 13673, 78, 270],
+    [300, 18263, 90, 290],
+  ].map(([size, i, mass, height]) => ({ size, mass, height, i: i * 1e4 })),
 };
 export function boxInertia(b: number, h: number, t: number) {
   if (!positive(b, h, t) || 2 * t >= Math.min(b, h)) return null;
   // Two flanges and two webs, sharp corners. Avoid subtracting nearly equal moments.
   return (b * t * (3 * h * h - 6 * h * t + 4 * t * t) + t * (h - 2 * t) ** 3) / 6;
 }
-export function beamScreen(span: number, e: number, limit: number, load: number, i: number) {
+export function beamScreen(
+  span: number,
+  e: number,
+  limit: number,
+  load: number,
+  i: number,
+  massPerMetre = 0,
+) {
   if (!positive(span, e, limit, load, i)) return null;
   const c = span ** 3 / (48 * e);
-  const required = (load * c) / limit;
-  const deflection = (load * c) / i;
-  const maxLoad = (i * limit) / c;
-  return positive(required, deflection, maxLoad) ? { required, deflection, maxLoad } : null;
+  if (!Number.isFinite(massPerMetre) || massPerMetre < 0) return null;
+  const weight = (massPerMetre * 9.80665 * span) / 1000;
+  // A full-span uniform weight W gives the same centre displacement as a 5W/8 point load.
+  const equivalent = (5 * weight) / 8;
+  const required = ((load + equivalent) * c) / limit;
+  const deflection = ((load + equivalent) * c) / i;
+  const maxLoad = (i * limit) / c - equivalent;
+  return positive(required, deflection) && Number.isFinite(maxLoad)
+    ? { required, deflection, maxLoad, weight }
+    : null;
 }
 
 // Isothermal swept volume at constant chamber pressure. Same reference as pneumatic.ts.
@@ -139,7 +159,8 @@ export function strokeFlow(
   mode: string,
   value: number,
 ) {
-  if (!positive(bore, rod, stroke, gaugeBar, value) || rod >= bore) return null;
+  if (!positive(bore, stroke, gaugeBar, value) || (retract && (!positive(rod) || rod >= bore)))
+    return null;
   const area = (Math.PI / 4) * (retract ? (bore - rod) * (bore + rod) : bore * bore);
   const litres = ((area * stroke) / 1e6) * (1 + gaugeBar / 1.013);
   const time =
@@ -152,5 +173,8 @@ export function strokeFlow(
           : NaN;
   const speed = stroke / time;
   const flow = (litres * 60) / time;
-  return positive(area, litres, time, speed, flow) ? { area, litres, time, speed, flow } : null;
+  const chamberFlow = (60 * area * stroke) / 1e6 / time;
+  return positive(area, litres, time, speed, flow, chamberFlow)
+    ? { area, litres, time, speed, flow, chamberFlow }
+    : null;
 }

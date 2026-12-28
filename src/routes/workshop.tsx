@@ -31,9 +31,8 @@ import {
   WorkshopThreadSize,
 } from "@/components/workshop-quick-check";
 import { tx, useLocale } from "@/lib/i18n/locale";
-import { THREAD_CATALOG } from "@/lib/calculators/thread-id";
-import { threads } from "@/lib/calculators/design-tools";
-import { bandIndex, computeFit, HOLE_FIELDS, SHAFT_FIELDS } from "@/lib/calculators/iso286";
+import { recognizeTask } from "@/lib/task-search";
+import { Link } from "react-router-dom";
 import { useDocumentMeta } from "@/lib/use-document-meta";
 import "./workshop.css";
 
@@ -216,47 +215,6 @@ function readSelection(): Card["id"][] {
   return [];
 }
 
-function parseSearch(term: string) {
-  const surface = /^r([az])\s*(\d{1,7}(?:[.,]\d{1,6})?)\s*(?:[µμu]m)?$/i.exec(term);
-  if (surface) {
-    const limit = surface[2].replace(",", ".");
-    if (Number(limit) > 0)
-      return {
-        id: "roughness",
-        fields: { surface: "R" + surface[1].toLowerCase(), limit, measured: "" },
-      };
-  }
-  const thread = /^m\s*(\d{1,2})$/i.exec(term)?.[1];
-  if (thread && threads.some(([diameter]) => String(diameter) === thread))
-    return { id: "threads", fields: { thread, tapRef: "" } };
-  const fitMatch =
-    /^[øØ]?\s*(\d{1,4}(?:[.,]\d{1,6})?)\s*(?:mm)?\s*([A-Za-z]+\d{1,2})(?:\s*\/\s*([a-z]+\d{1,2}))?$/.exec(
-      term,
-    );
-  if (fitMatch) {
-    const fitD = fitMatch[1].replace(",", ".");
-    const fitClass = fitMatch[2];
-    const fitSide = HOLE_FIELDS.includes(fitClass)
-      ? "hole"
-      : SHAFT_FIELDS.includes(fitClass)
-        ? "shaft"
-        : "";
-    const fit = fitMatch[3] ? fitClass + "/" + fitMatch[3] : "";
-    if (fitSide && bandIndex(Number(fitD)) >= 0 && (!fit || computeFit(Number(fitD), fit)))
-      return { id: "fits", fields: { fitD, fitClass, fitSide: fit ? "pair" : fitSide, fit } };
-  }
-  const pipe = /^([gr])\s*(\d(?:\s*\/\s*\d)?)$/i.exec(term);
-  const metric = /^m\s*(\d{1,2})\s*[x×]\s*(\d(?:[.,]\d{1,3})?)$/i.exec(term);
-  const row = THREAD_CATALOG.find((item) =>
-    pipe
-      ? item.name === pipe[1].toUpperCase() + " " + pipe[2].replace(/\s/g, "")
-      : metric && item.name === "M" + metric[1] + " × " + Number(metric[2].replace(",", ".")),
-  );
-  if (row && metric) return { id: "threads", fields: { thread: String(row.od), tapRef: row.name } };
-  if (row) return { id: "thread-id", fields: { size: row.name } };
-  return null;
-}
-
 function QuickCard({ id, favorite = false }: { id: Card["id"]; favorite?: boolean }) {
   if (id === "bolt-length") return <WorkshopBoltLength />;
   if (id === "locking") return <WorkshopLocking />;
@@ -379,7 +337,7 @@ export function Workshop() {
     );
   }
   const term = query.trim().toLowerCase();
-  const preset = parseSearch(query.trim());
+  const preset = recognizeTask(query)?.workshop;
   const filtered = groups.map((group) => ({
     ...group,
     items: group.cards.filter(
@@ -653,7 +611,10 @@ export function Workshop() {
                 {t(
                   "Geen snelkaarten gevonden. Probeer een andere zoekterm.",
                   "No quick cards found. Try another search term.",
-                )}
+                )}{" "}
+                <Link to={"/toolkit?" + new URLSearchParams({ q: query })}>
+                  {t("Zoek in de Toolkit", "Search the Toolkit")} →
+                </Link>
               </p>
             )}
             {filtered.map(

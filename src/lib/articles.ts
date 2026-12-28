@@ -326,10 +326,7 @@ export const articles = [
     reviewedDate: ARTICLE_REVIEWED_DATE,
     reviewedDateIso: ARTICLE_REVIEWED_DATE_ISO,
     slug: "toleranties-en-assemblage",
-    source: [
-      "MITcalc · Tolerance analysis",
-      "https://www.mitcalc.com/en/pr_tanalysis.htm",
-    ],
+    source: ["MITcalc · Tolerance analysis", "https://www.mitcalc.com/en/pr_tanalysis.htm"],
     basis: {
       nl: "Lineaire worst-case tolerantiestapeling van maatgrenzen, rekenregel. Geen vorm-, ligging-, temperatuur- of vervormingseffecten — claimt geen normconformiteit voor een specifieke passing.",
       en: "Linear worst-case tolerance stack-up of dimension limits, a calculation rule. No form, position, temperature or deformation effects — makes no claim of standard conformance for a specific fit.",
@@ -860,8 +857,8 @@ export const articles = [
           en: "Depth and width each do a different job",
         },
         {
-          nl: "De groefdiepte volgt uit de samendrukking: diepte = koorddiameter × (1 − squeeze%). Statische afdichtingen gebruiken doorgaans 15–30% (standaard 20%); dynamische afdichtingen minder, 10–16% (standaard 12%), om wrijving en slijtage te beperken. De groefbreedte, dwars op de samendrukkingsrichting, krijgt ruimte voor het verdrongen volume en thermische uitzetting: breedte = koorddiameter × breedtefactor, doorgaans 1,3–1,4×.",
-          en: "Groove depth follows from the squeeze: depth = cord diameter × (1 − squeeze%). Static seals typically use 15-30% (default 20%); dynamic seals use less, 10-16% (default 12%), to limit friction and wear. Groove width, across the squeeze direction, gives room for the displaced volume and thermal expansion: width = cord diameter × width factor, typically 1.3-1.4×.",
+          nl: "De gesloten hoogte H volgt uit koorddiameter × (1 − squeeze%). Trek voor de radiale groefdiepte de eenzijdige spleet af van H. Bij gesloten axiale vlakken is de diepte gelijk aan H. Statische afdichtingen gebruiken doorgaans 15–30% (standaard 20%); dynamische afdichtingen minder, 10–16% (standaard 12%), om wrijving en slijtage te beperken. De groefbreedte, dwars op de samendrukkingsrichting, krijgt ruimte voor het verdrongen volume en thermische uitzetting: breedte = koorddiameter × breedtefactor, doorgaans 1,3–1,4×.",
+          en: "Closed height H equals cord diameter × (1 − squeeze%). Subtract the one-sided clearance from H for radial groove depth. For closed axial faces the depth equals H. Static seals typically use 15-30% (default 20%); dynamic seals use less, 10-16% (default 12%), to limit friction and wear. Groove width, across the squeeze direction, gives room for the displaced volume and thermal expansion: width = cord diameter × width factor, typically 1.3-1.4×.",
         },
       ],
       [
@@ -870,15 +867,15 @@ export const articles = [
           en: "Worked example: 3.55 mm cord, 20% squeeze",
         },
         {
-          nl: "Met een breedtefactor van 1,4 geeft dit een diepte van 3,55 × 0,8 = 2,84 mm en een breedte van 3,55 × 1,4 = 4,97 mm. Het O-ring-oppervlak is π·3,55²/4 ≈ 9,90 mm²; het groefoppervlak is 2,84 × 4,97 ≈ 14,11 mm². De vulling komt daarmee op ongeveer 70% — een nominale schatting, geen bewijs van voldoende marge voor zwelling of toleranties. Controleer de maximale groefvulling met ongunstigste toleranties, zwelling en thermische uitzetting.",
-          en: "With a width factor of 1.4, this gives a depth of 3.55 × 0.8 = 2.84 mm and a width of 3.55 × 1.4 = 4.97 mm. The O-ring's cross-section is π·3.55²/4 ≈ 9.90 mm²; the groove's cross-section is 2.84 × 4.97 ≈ 14.11 mm². The fill comes out to about 70% — a nominal estimate, not proof of adequate swelling or tolerance margin. Check worst-case gland fill with dimensional tolerances, swelling and thermal expansion.",
+          nl: "Met een breedtefactor van 1,4 geeft dit een gesloten hoogte van 3,55 × 0,8 = 2,84 mm en een breedte van 3,55 × 1,4 = 4,97 mm. Bij 0,10 mm radiale spleet per zijde is de groefdiepte 2,74 mm. Het O-ring-oppervlak is π·3,55²/4 ≈ 9,90 mm²; het groefoppervlak is 2,84 × 4,97 ≈ 14,11 mm². De vulling komt daarmee op ongeveer 70% — een nominale schatting, geen bewijs van voldoende marge voor zwelling of toleranties. Controleer de maximale groefvulling met ongunstigste toleranties, zwelling en thermische uitzetting.",
+          en: "With a width factor of 1.4, this gives a closed height of 3.55 × 0.8 = 2.84 mm and a width of 3.55 × 1.4 = 4.97 mm. At 0.10 mm radial clearance per side the groove depth is 2.74 mm. The O-ring's cross-section is π·3.55²/4 ≈ 9.90 mm²; the groove's cross-section is 2.84 × 4.97 ≈ 14.11 mm². The fill comes out to about 70% — a nominal estimate, not proof of adequate swelling or tolerance margin. Check worst-case gland fill with dimensional tolerances, swelling and thermal expansion.",
         },
       ],
       [
         { nl: "Wanneer de ring niet past", en: "When the ring doesn't fit" },
         {
-          nl: "Neem dezelfde koorddiameter met 30% squeeze en een krappe breedtefactor van 1,1: diepte 2,485 mm, breedte 3,905 mm, vulling ≈ 102%. Dat is geen krappe marge maar een fysiek ongeldige geometrie — het nominale O-ring-oppervlak past niet in de groef, nog vóórdat zwelling, toleranties of thermische uitzetting worden meegerekend. Mechify's `overfilled`-vlag vangt precies dit geval; alleen het squeeze-percentage binnen de aanbevolen range controleren was niet genoeg om dit te ontdekken.",
-          en: "Take the same cord diameter with 30% squeeze and a tight 1.1 width factor: depth 2.485 mm, width 3.905 mm, fill ≈ 102%. That isn't a tight margin — it's a physically invalid geometry: the O-ring's nominal cross-section doesn't fit in the groove, before swelling, tolerances or thermal expansion are even factored in. Mechify's `overfilled` flag catches exactly this case; checking only whether the squeeze percentage fell in the recommended range wasn't enough to catch it.",
+          nl: "Neem dezelfde koorddiameter met 30% squeeze en een krappe breedtefactor van 1,1: gesloten hoogte 2,485 mm, breedte 3,905 mm, vulling ≈ 102%. Dat is geen krappe marge maar een fysiek ongeldige geometrie — het nominale O-ring-oppervlak past niet in de groef, nog vóórdat zwelling, toleranties of thermische uitzetting worden meegerekend. Mechify's `overfilled`-vlag vangt precies dit geval; alleen het squeeze-percentage binnen de aanbevolen range controleren was niet genoeg om dit te ontdekken.",
+          en: "Take the same cord diameter with 30% squeeze and a tight 1.1 width factor: closed height 2.485 mm, width 3.905 mm, fill ≈ 102%. That isn't a tight margin — it's a physically invalid geometry: the O-ring's nominal cross-section doesn't fit in the groove, before swelling, tolerances or thermal expansion are even factored in. Mechify's `overfilled` flag catches exactly this case; checking only whether the squeeze percentage fell in the recommended range wasn't enough to catch it.",
         },
       ],
       [

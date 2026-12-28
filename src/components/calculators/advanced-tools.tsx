@@ -1,7 +1,14 @@
 import { ShaftKeywayLink } from "./shaft-keyway-link";
 import { useId, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { advancedModels, evaluateAdvanced, fieldKeys } from "@/lib/calculators/advanced-tools";
+import { G } from "@/lib/toolkit/motor";
+import {
+  springTravel,
+  thermalClearance,
+  advancedModels,
+  evaluateAdvanced,
+  fieldKeys,
+} from "@/lib/calculators/advanced-tools";
 import { useLocale } from "@/lib/i18n/locale";
 import { CalcPanel, CopyLink, CopyResult, Field, NumInput, SelectInput } from "./calc-ui";
 
@@ -10,6 +17,7 @@ import { Dimension, DrawingHint } from "./dimension";
 import "./advanced-dimensions.css";
 
 const errors: Record<string, [string, string]> = {
+  integer: ["Voer een positief geheel getal in.", "Enter a positive integer."],
   number: ["Vul een geldig getal in.", "Enter a valid number."],
   range: [
     "Gebruik 0 of een absolute waarde van 10⁻¹² tot 10¹² binnen het veldbereik.",
@@ -306,10 +314,99 @@ export function AdvancedTool({ id }: { id: string }) {
     );
   }
   const scope = model.scope[i];
+  const tr = (nl: string, en: string) => (i ? en : nl);
   const values = {
     ...Object.fromEntries(inputs.map((k) => [k, Number(raw[k].replace(",", "."))])),
     ...result,
   };
+  const extras: [string, string][] =
+    id === "spring"
+      ? [
+          ["free", tr("Vrije lengte (mm)", "Free length (mm)")],
+          ["total", tr("Totaal aantal windingen", "Total coils")],
+        ]
+      : id === "thermal-expansion"
+        ? [
+            ["start", tr("Begintemperatuur (°C)", "Initial temperature (°C)")],
+            ["low", tr("Minimum (°C)", "Minimum (°C)")],
+            ["high", tr("Maximum (°C)", "Maximum (°C)")],
+            ["initialGap", tr("Beginspleet (mm)", "Initial gap (mm)")],
+          ]
+        : [];
+  const extra = (key: string) => {
+    const text = params.get(key)?.trim().replace(",", ".") ?? "";
+    const n = Number(text);
+    return /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(text) && Math.abs(n) <= 1e12 ? n : NaN;
+  };
+  const display = (n: number) =>
+    n.toLocaleString(i ? "en" : "nl", { maximumSignificantDigits: 8, useGrouping: false });
+  const travel =
+    result && id === "spring"
+      ? springTravel(values.wire, values.stroke, values.active, extra("total"), extra("free"))
+      : null;
+  const clearance =
+    result && id === "thermal-expansion"
+      ? thermalClearance(
+          values.length,
+          values.alpha,
+          values.reference,
+          extra("start"),
+          extra("low"),
+          extra("high"),
+          extra("initialGap"),
+        )
+      : null;
+  const check = travel
+    ? [
+        tr("Bloklengte ≈ ", "Solid height ≈ ") + display(travel.solid) + " mm",
+        travel.blocked
+          ? tr(
+              "Slag bereikt of overschrijdt de bloklengte. Lineaire uitkomst niet bruikbaar.",
+              "Stroke reaches or exceeds solid height. Linear result is not usable.",
+            )
+          : tr("Resterende slag tot blok ", "Travel to solid ") + display(travel.remaining) + " mm",
+      ]
+    : clearance
+      ? [
+          tr("Kleinste resterende spleet ", "Minimum remaining gap ") +
+            display(clearance.remaining) +
+            " mm " +
+            tr("bij ", "at ") +
+            display(clearance.critical) +
+            " °C",
+          clearance.remaining <= 0
+            ? tr(
+                "Contact of overlap. Vrije uitzetting wordt belemmerd.",
+                "Contact or interference. Free expansion is constrained.",
+              )
+            : "",
+        ]
+      : id === "spring"
+        ? [
+            tr(
+              "Slag niet getoetst. Vul de vrije lengte en meer totale dan actieve windingen in.",
+              "Travel not checked. Enter free length and more total than active coils.",
+            ),
+          ]
+        : id === "thermal-expansion"
+          ? [
+              tr(
+                "Temperatuurbereik niet getoetst. Controleer minimum ≤ begintemperatuur ≤ maximum, temperaturen ≥ −273,15 °C, positieve eindlengtes en beginspleet ≥ 0.",
+                "Temperature range not checked. Verify minimum ≤ initial temperature ≤ maximum, temperatures ≥ −273.15 °C, positive final lengths and initial gap ≥ 0.",
+              ),
+            ]
+          : [];
+  const extraScope =
+    id === "spring"
+      ? tr(
+          "Gesloten, geslepen uiteinden. Bloklengte ≈ totaal aantal windingen × draaddiameter. Houd extra slagreserve aan.",
+          "Closed and ground ends. Solid height ≈ total coils × wire diameter. Allow extra travel reserve.",
+        )
+      : tr(
+          "Bereik apart van ΔT hierboven. Beginlengte en spleet gelden bij de begintemperatuur.",
+          "Range separate from ΔT above. Initial length and gap apply at the initial temperature.",
+        );
+  const mass = values.payload + values.belt;
   return (
     <CalcPanel>
       <div className="grid min-w-0 items-start gap-6 lg:grid-cols-2">
@@ -357,10 +454,45 @@ export function AdvancedTool({ id }: { id: string }) {
               );
             })}
           </div>
+          {extras.length > 0 && (
+            <fieldset className="grid gap-2 sm:grid-cols-2">
+              <legend className="mb-2">
+                {id === "spring"
+                  ? tr("Slagcontrole", "Travel check")
+                  : tr("Spleet over temperatuurbereik", "Gap across temperature range")}
+              </legend>
+              {extras.map(([key, title]) => (
+                <Field key={key} label={title}>
+                  <NumInput
+                    id={id + "-" + key}
+                    value={params.get(key) ?? ""}
+                    onChange={(v) => update(key, v)}
+                  />
+                </Field>
+              ))}
+              <p className="text-sm text-muted sm:col-span-2">{extraScope}</p>
+            </fieldset>
+          )}
         </div>
         <div className="min-w-0 [overflow-wrap:anywhere]">
           {result ? (
             <>
+              {check.length > 0 && (
+                <div
+                  role="status"
+                  className={
+                    travel?.blocked ||
+                    (clearance && clearance.remaining <= 0) ||
+                    (!travel && !clearance)
+                      ? "text-amber-300"
+                      : "text-ink"
+                  }
+                >
+                  {check.map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
+                </div>
+              )}
               <figure>
                 <figcaption>
                   {i ? "Schematic · not to scale" : "Schematisch · niet op schaal"}
@@ -384,6 +516,39 @@ export function AdvancedTool({ id }: { id: string }) {
               </dl>
               {id === "combined-shaft" && inputs.includes("diameter") && params.has("diameter") && (
                 <ShaftKeywayLink diameter={raw.diameter} />
+              )}
+              {id === "conveyor" && mass > 0 && result.motor > 0 && (
+                <div className="mt-4">
+                  <Link
+                    className="text-accent underline"
+                    to={
+                      "/calculators/motor-specification?" +
+                      new URLSearchParams({
+                        speed: String(values.speed),
+                        unit: "m/s",
+                        d: raw.diameter,
+                        mass: String(mass),
+                        duty: "band",
+                        mu: String(values.resistance / (G * mass)),
+                        eta: String(values.efficiency / 100),
+                        a: raw.acceleration,
+                        fb: "",
+                      })
+                    }
+                  >
+                    {tr(
+                      "Neem het versnellingspunt over in Motorselectie",
+                      "Transfer acceleration point to motor sizing",
+                    )}{" "}
+                    →
+                  </Link>
+                  <p className="text-sm text-muted">
+                    {tr(
+                      "Zelfde trommelkoppel en toerental via equivalente massa en μ = R/(mg). Kies de bedrijfsfactor.",
+                      "Same drum torque and speed via equivalent mass and μ = R/(mg). Choose a service factor.",
+                    )}
+                  </p>
+                </div>
               )}
               {id === "conveyor" && result.rpm <= 1e12 && result.power <= 1e12 && (
                 <Link
@@ -417,6 +582,16 @@ export function AdvancedTool({ id }: { id: string }) {
       <div className="mt-6 grid gap-3 border-t border-border pt-5 text-sm text-muted">
         <code className="text-ink [overflow-wrap:anywhere]">{model.formula}</code>
         <p>{scope}</p>
+        {id === "spring" && (
+          <a
+            href="https://www.amft.com/docs/Associated-Springs-Spring-Guide-2025.pdf#page=45"
+            target="_blank"
+            rel="noreferrer"
+            className="underline"
+          >
+            Associated Spring · {tr("Bloklengte", "Solid height")} ↗
+          </a>
+        )}
         <a className="w-fit underline" href={model.reference[1]} target="_blank" rel="noreferrer">
           {model.reference[0]} ↗
         </a>
@@ -427,6 +602,12 @@ export function AdvancedTool({ id }: { id: string }) {
             text={[
               ...outputs.map((k) => label(k) + " = " + format(k)),
               ...inputs.map((k) => label(k) + " = " + raw[k] + " " + unit(k)),
+              ...extras.map(
+                ([key, title]) =>
+                  title + " = " + (Number.isFinite(extra(key)) ? params.get(key) : "—"),
+              ),
+              ...check,
+              ...(extras.length ? [extraScope] : []),
               model.formula,
               scope,
               model.reference[1],

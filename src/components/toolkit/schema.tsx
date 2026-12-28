@@ -552,11 +552,21 @@ export function CirclipSection({
   );
 }
 
-export function OringGroove({ kind, t, b }: { kind: OringKind; t?: number; b?: number }) {
+export function OringGroove({
+  kind,
+  t,
+  b,
+  height,
+}: {
+  kind: OringKind;
+  t?: number;
+  b?: number;
+  height?: number;
+}) {
   const { locale } = useLocale();
   const uid = useId().replace(/:/g, "");
   const axial = kind === "axial";
-  const tl = t != null ? `t ${numberFor(locale, fmtOring, t)}` : "t";
+  const tl = t != null ? `t ${numberFor(locale, fmtOring, t, t < 0.005 ? 8 : 2)}` : "t";
   const bl = b != null ? `b ${numberFor(locale, fmtOring, b)}` : "b";
 
   return (
@@ -571,7 +581,19 @@ export function OringGroove({ kind, t, b }: { kind: OringKind; t?: number; b?: n
       )}
     >
       <BlueprintPaints id={uid} />
-      {/* One continuous outline: no fitted seal or opposing face is implied. */}
+      {height != null && t != null && height > t && (
+        <g>
+          <path d="M40 68H400" stroke="currentColor" strokeDasharray="5 3" />
+          <Ext x1={170} y1={150} x2={100} y2={150} />
+          <DimV
+            x={96}
+            y1={68}
+            y2={150}
+            label={"H " + numberFor(locale, fmtOring, height)}
+            side="left"
+          />
+        </g>
+      )}
       <path
         className="bp-profile"
         pathLength="1"

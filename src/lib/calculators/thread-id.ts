@@ -76,7 +76,7 @@ export const THREAD_CATALOG: readonly Thread[] = [
     {
       family: "UNC",
       name: size + "-" + coarse + " UNC",
-      od: inches * 25.4,
+      od: Number((inches * 25.4).toFixed(6)),
       tpi: coarse,
       pitch: 25.4 / coarse,
       shape: "straight",
@@ -85,7 +85,7 @@ export const THREAD_CATALOG: readonly Thread[] = [
     {
       family: "UNF",
       name: size + "-" + fine + " UNF",
-      od: inches * 25.4,
+      od: Number((inches * 25.4).toFixed(6)),
       tpi: fine,
       pitch: 25.4 / fine,
       shape: "straight",

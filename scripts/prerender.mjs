@@ -10,6 +10,7 @@ import viteReact from "@vitejs/plugin-react";
 import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
+import { checkDiscovery } from "./check-discovery.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -58,6 +59,7 @@ async function main() {
     fs.writeFileSync(filePath, after);
     injected++;
   }
+  checkDiscovery(path.join(root, "dist"), routes);
   console.log(
     `[prerender] injected server-rendered content into ${injected}/${routes.length} routes`,
   );

@@ -7,7 +7,7 @@ for (const locale of ["nl", "en"] as const) {
   const angleLabel = locale === "en" ? "Angular size" : "Hoekmaat";
   const warning =
     locale === "en" ? "Dimensional tolerances omitted" : "Dimensionele toleranties ontbreken";
-  const geo = locale === "en" ? "Straightness/flatness" : "Rechtheid/vlakheid";
+  const geo = locale === "en" ? "Straightness" : "Rechtheid";
 
   for (const key of ["lc", "linear"]) {
     for (const invalid of ["unknown", "", "constructor"]) {
@@ -28,7 +28,7 @@ for (const locale of ["nl", "en"] as const) {
           await expect(page.locator("#iso2768-linear-class-error")).toBeVisible();
           await expect(panel.locator("dl")).toHaveCount(0);
           await expect(page.locator("dl")).toContainText(
-            locale === "en" ? "Straightness / flatness" : "Rechtheid / vlakheid",
+            locale === "en" ? "Straightness" : "Rechtheid",
           );
           await expect(panel.locator("table")).toHaveCount(3);
           await expect.poll(() => new URL(page.url()).searchParams.get("lc")).toBe(invalid);
@@ -48,12 +48,12 @@ for (const locale of ["nl", "en"] as const) {
         await select.selectOption("m");
         await expect(select).toHaveAttribute("aria-invalid", "false");
         await expect(panel.locator("dl")).toContainText(angleLabel);
-        await expect(panel.locator("dl")).toContainText((locale === "en" ? "±0.3 mm" : "±0,3 mm"));
+        await expect(panel.locator("dl")).toContainText(locale === "en" ? "±0.3 mm" : "±0,3 mm");
         await expect(panel.locator("dl")).toContainText("±0°30'");
         await page.getByRole("button", { name: copyName, exact: true }).first().click();
         const copied = await page.evaluate(() => navigator.clipboard.readText());
         expect(copied).toContain("±0°30'");
-        expect(copied).toContain((locale === "en" ? "±0.3 mm" : "±0,3 mm"));
+        expect(copied).toContain(locale === "en" ? "±0.3 mm" : "±0,3 mm");
         expect(copied).not.toContain(warning);
         await expect.poll(() => new URL(page.url()).searchParams.get("lc")).toBe("m");
       });
@@ -66,7 +66,7 @@ for (const locale of ["nl", "en"] as const) {
     await expect(select).toHaveValue("m");
     await expect(select).toHaveAttribute("aria-invalid", "false");
     const panel = select.locator("xpath=ancestor::section[1]");
-    await expect(panel.locator("dl")).toContainText((locale === "en" ? "±0.3 mm" : "±0,3 mm"));
+    await expect(panel.locator("dl")).toContainText(locale === "en" ? "±0.3 mm" : "±0,3 mm");
     await expect(panel.locator("dl")).toContainText("±0°30'");
   });
 }

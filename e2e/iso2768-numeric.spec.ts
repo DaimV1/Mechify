@@ -13,7 +13,7 @@ const fields = [
     id: "iso2768-geo-length",
     restore: "100",
     omitted:
-      /Rechtheid\/vlakheid \(|Straightness\/flatness \(|Loodrechtheid \(|Perpendicularity \(|Symmetrie \(|Symmetry \(/,
+      /Rechtheid \(|Straightness \(|Loodrechtheid \(|Perpendicularity \(|Symmetrie \(|Symmetry \(/,
   },
 ] as const;
 
@@ -25,12 +25,12 @@ for (const locale of ["nl", "en"] as const) {
       ? [
           "Linear and radius/chamfer tolerances omitted",
           "Angular tolerance omitted",
-          "Length-dependent geometric tolerances omitted",
+          "Straightness omitted",
         ]
       : [
           "Lineaire en radius-/afschuiningstoleranties ontbreken",
           "Hoektolerantie ontbreekt",
-          "Lengteafhankelijke geometrische toleranties ontbreken",
+          "Rechtheid ontbreekt",
         ];
   for (const [index, field] of fields.entries()) {
     for (const raw of ["", "bad", "Infinity", "0", "-1"]) {
@@ -64,15 +64,21 @@ for (const locale of ["nl", "en"] as const) {
             await expect(dimensions.locator("dd").nth(1)).toHaveText("—");
             await expect(dimensions.locator("dd").nth(2)).toHaveText("±0°30'");
           } else if (field.key === "leg") {
-            await expect(dimensions.locator("dd").nth(0)).toHaveText((locale === "en" ? "±0.3 mm" : "±0,3 mm"));
+            await expect(dimensions.locator("dd").nth(0)).toHaveText(
+              locale === "en" ? "±0.3 mm" : "±0,3 mm",
+            );
             await expect(dimensions.locator("dd").nth(2)).toHaveText("—");
           } else {
             await expect(geometry.locator("dd").nth(0)).toHaveText("—");
             await expect(geometry.locator("dd").nth(1)).toHaveText("—");
             await expect(geometry.locator("dd").nth(2)).toHaveText("—");
-            await expect(dimensions.locator("dd").nth(0)).toHaveText((locale === "en" ? "±0.3 mm" : "±0,3 mm"));
+            await expect(dimensions.locator("dd").nth(0)).toHaveText(
+              locale === "en" ? "±0.3 mm" : "±0,3 mm",
+            );
           }
-          await expect(geometry.locator("dd").nth(3)).toHaveText((locale === "en" ? "0.2 mm" : "0,2 mm"));
+          await expect(geometry.locator("dd").nth(4)).toHaveText(
+            locale === "en" ? "0.2 mm" : "0,2 mm",
+          );
           await expect(page.locator("table")).toHaveCount(6);
           for (const section of [
             page.locator("#iso2768-linear-class").locator("xpath=ancestor::section[1]"),
@@ -133,18 +139,46 @@ for (const locale of ["nl", "en"] as const) {
     await expect(dimensions.nth(0)).toHaveText("—");
     await expect(dimensions.nth(1)).toHaveText("—");
     await page.locator("#iso2768-size").fill("0.5");
-    await expect(dimensions.nth(0)).toHaveText((locale === "en" ? "±0.1 mm" : "±0,1 mm"));
-    await expect(dimensions.nth(1)).toHaveText((locale === "en" ? "±0.2 mm" : "±0,2 mm"));
+    await expect(dimensions.nth(0)).toHaveText(locale === "en" ? "±0.1 mm" : "±0,1 mm");
+    await expect(dimensions.nth(1)).toHaveText(locale === "en" ? "±0.2 mm" : "±0,2 mm");
     await page.locator("#iso2768-size").fill("4001");
     await expect(dimensions.nth(0)).toHaveText("—");
     await expect(dimensions.nth(1)).toHaveText("±1 mm");
     await expect(page.locator("#iso2768-size")).not.toHaveAttribute("aria-invalid", "true");
     await page.locator("#iso2768-geo-length").fill("3000");
-    await expect(geometry.nth(0)).toHaveText((locale === "en" ? "0.8 mm" : "0,8 mm"));
-    await expect(geometry.nth(1)).toHaveText("1 mm");
+    await expect(geometry.nth(0)).toHaveText(locale === "en" ? "0.8 mm" : "0,8 mm");
+    for (const id of ["flat", "perp", "sym"]) await page.locator("#iso2768-" + id).fill("3000");
+    await expect(geometry.nth(1)).toHaveText(locale === "en" ? "0.8 mm" : "0,8 mm");
+    await expect(geometry.nth(3)).toHaveText("1 mm");
     await expect(geometry.nth(2)).toHaveText("1 mm");
     await page.locator("#iso2768-geo-length").fill("3001");
-    for (let i = 0; i < 3; i++) await expect(geometry.nth(i)).toHaveText("—");
-    await expect(geometry.nth(3)).toHaveText((locale === "en" ? "0.2 mm" : "0,2 mm"));
+    await expect(geometry.nth(0)).toHaveText("—");
+    await expect(geometry.nth(2)).toHaveText("1 mm");
+    for (const id of ["flat", "perp", "sym"]) await page.locator("#iso2768-" + id).fill("3001");
+    for (let i = 0; i < 4; i++) await expect(geometry.nth(i)).toHaveText("—");
+    await expect(geometry.nth(4)).toHaveText(locale === "en" ? "0.2 mm" : "0,2 mm");
   });
 }
+test("80 × 200 mm uses the shorter side for perpendicularity and the longer side for flatness", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/tools/iso-2768?gc=K&gl=100", { waitUntil: "networkidle" });
+  const dd = page.locator("dl").last().locator("dd");
+  await expect(dd.nth(2)).toHaveText("—");
+  await page.locator("#iso2768-flat").fill("200");
+  await page.locator("#iso2768-perp").fill("80");
+  await page.locator("#iso2768-sym").fill("400");
+  await expect(dd).toHaveText(["0,2 mm", "0,4 mm", "0,4 mm", "0,8 mm", "0,2 mm"]);
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await expect(dd).toHaveText(["0.2 mm", "0.4 mm", "0.4 mm", "0.8 mm", "0.2 mm"]);
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Copy result", exact: true }).last().click();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toContain("Perpendicularity (80 mm)");
+  await page.locator("#iso2768-perp").fill("200");
+  await expect(dd.nth(2)).toHaveText("0.6 mm");
+  await expect(dd.nth(1)).toHaveText("0.4 mm");
+});

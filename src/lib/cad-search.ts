@@ -1,4 +1,14 @@
+function normalize(value: string) {
+  return value
+    .toLowerCase()
+    .replace(/\b(din|iso)(?=\d)/g, "$1 ")
+    .replace(/(^|\s)\.?ste?p\b/g, "$1step")
+    .trim();
+}
+
 export function matchesCad(query: string, ...fields: string[]) {
-  const content = fields.join(" ").toLowerCase();
-  return query.toLowerCase().trim().split(/\s+/).every(term => content.includes(term));
+  const content = normalize(fields.join(" "));
+  return normalize(query)
+    .split(/\s+/)
+    .every((term) => content.includes(term));
 }

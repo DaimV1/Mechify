@@ -45,8 +45,10 @@ export function Closing() {
     </section>
   );
 }
+let temporaryFavorites: string[] | undefined;
 export function readFavorites(): string[] {
   if (typeof window === "undefined") return [];
+  if (temporaryFavorites) return temporaryFavorites;
   try {
     const value = JSON.parse(localStorage.getItem("mechify.favorites") || "[]");
     return Array.isArray(value) ? value.filter((v) => typeof v === "string") : [];
@@ -54,7 +56,17 @@ export function readFavorites(): string[] {
     return [];
   }
 }
-export function ToolTile({ tool, onFavorite }: { tool: Tool; onFavorite?: () => void }) {
+export function ToolTile({
+  tool,
+  fields,
+  onFavorite,
+}: {
+  tool: Tool;
+  fields?: Record<string, string>;
+  onFavorite?: () => void;
+}) {
+  const params = new URLSearchParams(fields).toString();
+  const href = toolHref(tool) + (params ? "?" + params : "");
   // The server cannot read browser-local favourites. Keep the first browser
   // render identical to the prerendered button, then restore local state once
   // hydration has finished.
@@ -81,8 +93,9 @@ export function ToolTile({ tool, onFavorite }: { tool: Tool; onFavorite?: () => 
               : [...ids, tool.id];
             try {
               localStorage.setItem("mechify.favorites", JSON.stringify(next));
+              temporaryFavorites = undefined;
             } catch {
-              /* Browser storage is optional. */
+              temporaryFavorites = next;
             }
             setFavorite(!favorite);
             onFavorite?.();
@@ -93,10 +106,10 @@ export function ToolTile({ tool, onFavorite }: { tool: Tool; onFavorite?: () => 
       </div>
       <span className="mono muted">{tool.standardLabel?.[locale] ?? tool.standard}</span>
       <h3>
-        <Link to={toolHref(tool)}>{tool.title[locale]}</Link>
+        <Link to={href}>{tool.title[locale]}</Link>
       </h3>
       <p>{tool.blurb[locale]}</p>
-      <Link className="text-link" to={toolHref(tool)}>
+      <Link className="text-link" to={href}>
         {t.openTool} <span>↗</span>
       </Link>
     </article>

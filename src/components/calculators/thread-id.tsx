@@ -211,6 +211,15 @@ export function ThreadId() {
                     <dd>{mm(row.od)}</dd>
                   </div>
                   <div>
+                    <dt>
+                      {t("Meting − referentie (Ø / spoed)", "Measured − reference (Ø / pitch)")}
+                    </dt>
+                    <dd>
+                      {mm(decimal(od) - row.od)} /{" "}
+                      {mm((unit === "tpi" ? 25.4 / decimal(pitch) : decimal(pitch)) - row.pitch)}
+                    </dd>
+                  </div>
+                  <div>
                     <dt>{t("Spoed", "Pitch")}</dt>
                     <dd>
                       {mm(row.pitch)}

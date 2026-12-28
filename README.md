@@ -27,12 +27,13 @@ npm run test:e2e
 - src/lib/calculators: rekenlogica voor onder meer aandrijvingen, maatketens, profielen en materiaalkeuze.
 - src/lib/toolkit: originele aanvullende rekenlogica van Damianvink.
 - src/components/toolkit/schema.tsx: acht oorspronkelijke reactieve SVG-visuals.
-- src/lib/tools.ts: 30 tooldefinities, gekoppeld via src/lib/calculator-registry.tsx.
+- src/lib/tools.ts: 37 tooldefinities, gekoppeld via src/lib/calculator-registry.tsx.
 - src/lib/articles.ts: uitbreidbare inhoud.
 - src/styles/brand.css: eigen Mechify-identiteit en responsive gedrag.
 - src/components/shaft-blueprint.tsx: parametrische asdoorsnede met H7/g6-passing, maatvoering en ondersteuning voor verminderde beweging.
 - public/macros: 13 VBA-downloads. SolidWorks DXF blijft buiten de build in cad/quarantine tot de praktijktest op modelkopieën is vastgelegd.
 - docs/MIGRATION.md en migration-manifest.json: volledige inventarisatie, verschillen en tests.
+- [Toetsregister fase D](docs/phase-d.md) koppelt de 20 eerdere beoordelingen aan de 37 Toolkit-pagina’s. De build controleert ook statische inhoud, sitemap, taalalternatieven en robots.txt.
 
 De originele tool-URL’s blijven bestaan. Oude /toolkit/:slug-links worden met behoud van invoer omgezet. Relevante zoekfilters staan in de URL; favorieten blijven lokaal in de browser.
 

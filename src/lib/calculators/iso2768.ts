@@ -79,7 +79,7 @@ export const ANGULAR_BANDS: AngularBand[] = [
 
 type GeoBand = { over: number; to: number; label: string; H: number; K: number; L: number };
 
-/** ISO 2768-2 Tabel 4: rechtheid en vlakheid (mm), o.b.v. nominale lengte. */
+/** ISO 2768-2 Tabel 1: rechtheid en vlakheid (mm), o.b.v. nominale lengte. */
 export const STRAIGHTNESS_FLATNESS_BANDS: GeoBand[] = [
   { over: 0, to: 10, label: "≤10", H: 0.02, K: 0.05, L: 0.1 },
   { over: 10, to: 30, label: ">10 – 30", H: 0.05, K: 0.1, L: 0.2 },
@@ -89,7 +89,7 @@ export const STRAIGHTNESS_FLATNESS_BANDS: GeoBand[] = [
   { over: 1000, to: 3000, label: ">1000 – 3000", H: 0.4, K: 0.8, L: 1.6 },
 ];
 
-/** ISO 2768-2 Tabel 5: loodrechtheid (mm), o.b.v. lengte kortste zijde. */
+/** ISO 2768-2 Tabel 2: loodrechtheid (mm), o.b.v. lengte kortste zijde. */
 export const PERPENDICULARITY_BANDS: GeoBand[] = [
   { over: 0, to: 100, label: "≤100", H: 0.2, K: 0.4, L: 0.6 },
   { over: 100, to: 300, label: ">100 – 300", H: 0.3, K: 0.6, L: 1.0 },
@@ -97,7 +97,7 @@ export const PERPENDICULARITY_BANDS: GeoBand[] = [
   { over: 1000, to: 3000, label: ">1000 – 3000", H: 0.5, K: 1.0, L: 2.0 },
 ];
 
-/** ISO 2768-2 Tabel 6: symmetrie (mm), o.b.v. nominale lengte. */
+/** ISO 2768-2 Tabel 3: symmetrie (mm), o.b.v. nominale lengte. */
 export const SYMMETRY_BANDS: GeoBand[] = [
   { over: 0, to: 100, label: "≤100", H: 0.5, K: 0.6, L: 0.6 },
   { over: 100, to: 300, label: ">100 – 300", H: 0.5, K: 0.6, L: 1.0 },
@@ -105,7 +105,7 @@ export const SYMMETRY_BANDS: GeoBand[] = [
   { over: 1000, to: 3000, label: ">1000 – 3000", H: 0.5, K: 1.0, L: 2.0 },
 ];
 
-/** ISO 2768-2 Tabel 7: rondloop (mm) — één waarde per klasse, onafhankelijk van lengte. */
+/** ISO 2768-2 Tabel 4: rondloop (mm) — één waarde per klasse, onafhankelijk van lengte. */
 export const RUNOUT: Record<GeoClass, number> = { H: 0.1, K: 0.2, L: 0.5 };
 
 function findBand<T extends { over: number; to: number }>(bands: T[], size: number): T | null {

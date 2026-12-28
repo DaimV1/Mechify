@@ -142,3 +142,54 @@
   overflow-wrap: anywhere;
   hyphens: auto;
 }
+
+/* Keep the model limits and all project actions visible above the first field. */
+@media screen and (max-width: 480px) {
+  main .tool-layout-header {
+    padding-top: 14px;
+  }
+  .tool-layout-header .back {
+    margin-bottom: 10px;
+  }
+  .tool-layout-header .eyebrow {
+    margin-block: 0 6px;
+  }
+  main .tool-layout-header h1 {
+    font-size: clamp(26px, 7vw, 32px);
+    margin-block: 4px;
+  }
+  main .tool-layout-header > p {
+    font-size: 14px;
+    margin-top: 6px;
+    line-height: 1.4;
+  }
+  .migration-tool .tool-toolbar {
+    margin: 12px 0;
+    gap: 5px;
+  }
+  .migration-tool .tool-toolbar:has(.project-actions) {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr 1fr;
+    align-items: stretch;
+  }
+  .tool-toolbar .project-actions {
+    display: contents;
+  }
+  .migration-tool .tool-toolbar button {
+    padding: 5px;
+    min-height: 44px;
+    justify-content: center;
+    line-height: 1.25;
+  }
+  .tool-toolbar .project-actions svg {
+    display: none;
+  }
+  .migration-tool .calc-workbench section > .font-mono.uppercase:first-child + h2 {
+    font-size: 20px;
+    line-height: 1.25;
+  }
+  .migration-tool .calc-workbench section > h2 + p.text-muted {
+    margin-top: 6px;
+    line-height: 1.45;
+  }
+}

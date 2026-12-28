@@ -1,4 +1,5 @@
 import { numberFor } from "@/lib/i18n/number";
+import { DEFAULT_K_FACTOR, parseBendDimension } from "@/lib/toolkit/kanten";
 import { KantenCalc } from "@/components/toolkit/kanten-calc";
 import { useEffect, useMemo, useState } from "react";
 import { useBendingSearchParams } from "@/lib/bending-search-params";
@@ -7,7 +8,6 @@ import {
   bendDeduction,
   singleBendFlatLength,
   fmtBendNum,
-  kFactorFor,
 } from "@/lib/calculators/bending";
 import { useLocale } from "@/lib/i18n/locale-context";
 import {
@@ -26,7 +26,7 @@ import { metaCopyLine, type EngineeringSourceMeta } from "@/lib/engineering-meta
 
 const KFACTOR_META: EngineeringSourceMeta = {
   basisType: "heuristic",
-  reference: "K-factor rule of thumb by Ri/T band (<1 -> 0.33, 1-<3 -> 0.40, >=3 -> 0.50)",
+  reference: "BA = θ (Ri + KT), shared K",
   status: "estimate",
   checkedDate: "2026-09-17",
   assumptions: {
@@ -38,10 +38,9 @@ const KFACTOR_META: EngineeringSourceMeta = {
 const TXT = {
   nl: {
     heading: "Buigtoeslag (K-factor)",
-    intro:
-      "BA = θ·(Ri + K·T), BD = 2·(Ri+T)·tan(θ/2) − BA. K volgt hier automatisch uit de vuistregel Ri/T: <1 → 0,33, 1–<3 → 0,40, ≥3 → 0,50.",
+    intro: "BA = θ·(Ri + K·T), BD = 2·(Ri+T)·tan(θ/2) − BA. θ in radialen in de formule.",
     differsFromMain:
-      "Let op: de rekentool hierboven gebruikt een handmatig ingevulde K (standaard 0,33) in plaats van deze automatische Ri/T-regel — bij dezelfde 90°-buiging kunnen de twee tools dus een ander getal geven als je Ri/T-verhouding niet rond 1 ligt.",
+      "Beide berekeningen delen K (0 < K ≤ 0,5). Dikte en straal zijn hier vrij te kiezen, los van de gereedschapstabel.",
     thickness: "Plaatdikte T (mm)",
     innerRadius: "Binnenstraal Ri (mm)",
     bendAngle: "Buighoek θ (° vanuit vlak; 90° = haaks)",
@@ -58,10 +57,9 @@ const TXT = {
   },
   en: {
     heading: "Bend allowance (K-factor)",
-    intro:
-      "BA = θ·(Ri + K·T), BD = 2·(Ri+T)·tan(θ/2) − BA. K here follows automatically from the rule of thumb Ri/T: <1 → 0.33, 1–<3 → 0.40, ≥3 → 0.50.",
+    intro: "BA = θ·(Ri + K·T), BD = 2·(Ri+T)·tan(θ/2) − BA. The formula uses θ in radians.",
     differsFromMain:
-      "Note: the tool above uses a manually entered K (default 0.33) instead of this automatic Ri/T rule — for the same 90° bend the two tools can give a different number if your Ri/T ratio isn't close to 1.",
+      "Both calculations share K (0 < K ≤ 0.5). Thickness and radius here are independent of the tooling table.",
     thickness: "Sheet thickness T (mm)",
     innerRadius: "Inside radius Ri (mm)",
     bendAngle: "Bend angle θ (° from flat; 90° = right angle)",
@@ -111,7 +109,11 @@ export function EdgesCalc() {
   const L1 = parseNum(leg1);
   const L2 = parseNum(leg2);
 
-  const K = T != null && Ri != null && T > 0 ? kFactorFor(Ri / T) : null;
+  const [kRaw, setKRaw] = useState(
+    search.get("k") ?? String(DEFAULT_K_FACTOR).replace(".", locale === "nl" ? "," : "."),
+  );
+  const value = parseBendDimension(kRaw);
+  const K = value != null && value > 0 && value <= 0.5 ? value : null;
   const valid =
     T != null &&
     T > 0 &&
@@ -131,7 +133,7 @@ export function EdgesCalc() {
   const copy = useMemo(() => {
     if (!finiteResults || BA == null || BD == null) return "";
     const lines = [
-      `T=${thickness} mm, Ri=${radius} mm, θ=${angle}°, K=${numberFor(locale, fmtBendNum, K!, 2)}`,
+      `T=${thickness} mm, Ri=${radius} mm, θ=${angle}°, K=${numberFor(locale, fmtBendNum, K!, 8)}`,
       `${t.ba} = ${numberFor(locale, fmtBendNum, BA, 2)} mm`,
       `${t.bd} = ${numberFor(locale, fmtBendNum, BD, 2)} mm`,
     ];
@@ -143,7 +145,7 @@ export function EdgesCalc() {
 
   return (
     <>
-      <KantenCalc />
+      <KantenCalc kRaw={kRaw} setKRaw={setKRaw} kFactor={K} />
       <details className="mt-10">
         <summary className="cursor-pointer font-display text-xl text-ink">
           {locale === "nl"
@@ -158,6 +160,9 @@ export function EdgesCalc() {
           <Note>{t.intro}</Note>
           <Note>{t.differsFromMain}</Note>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            <Field label={t.kFactor}>
+              <NumInput id="edge-k" value={kRaw} onChange={setKRaw} aria-invalid={K === null} />
+            </Field>
             <Field label={t.thickness}>
               <NumInput id="edge-t" value={thickness} onChange={setThickness} />
             </Field>
@@ -181,14 +186,16 @@ export function EdgesCalc() {
                 ? locale === "nl"
                   ? "De berekening valt buiten het numerieke bereik. Gebruik kleinere afmetingen."
                   : "The calculation exceeds the numerical range. Use smaller dimensions."
-                : t.fillValid}
+                : K === null
+                  ? "0 < K ≤ 0.5"
+                  : t.fillValid}
             </p>
           ) : (
             <>
               <ResultGrid
                 items={
                   [
-                    { label: t.kFactor, value: numberFor(locale, fmtBendNum, K!, 2) },
+                    { label: t.kFactor, value: numberFor(locale, fmtBendNum, K!, 8) },
                     { label: t.ba, value: `${numberFor(locale, fmtBendNum, BA!, 2)} mm` },
                     { label: t.bd, value: `${numberFor(locale, fmtBendNum, BD!, 2)} mm` },
                     flat != null

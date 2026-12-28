@@ -45,7 +45,8 @@ export function boltCircle(
   if (!positive(pcd, chord)) return null;
   const pitch = 360 / count;
   const points = Array.from({ length: count }, (_, i) => {
-    const angle = start + (i * 360) / count;
+    const raw = (start + (i * 360) / count) % 360;
+    const angle = raw < 0 ? 360 + raw : raw || 0;
     const rad = (angle * Math.PI) / 180;
     // Exact quadrants avoid residuals on centre lines.
     const u = (angle - 90) % 180 === 0 ? 0 : Math.cos(rad);

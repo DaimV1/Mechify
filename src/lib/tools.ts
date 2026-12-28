@@ -1,3 +1,4 @@
+import { recognizeTask } from "./task-search.ts";
 import type { Locale, Localized } from "@/lib/i18n/locale-context";
 
 export type ToolSection = "tools" | "calculators" | "cad";
@@ -902,6 +903,8 @@ export function storeDiameter(value: string) {
 
 /** Matches against both languages' title/blurb regardless of the active UI locale, so search works either way. */
 export function matchTools(query: string, tools: Tool[] = TOOLS): Tool[] {
+  const recognized = recognizeTask(query);
+  if (recognized) return tools.filter((tool) => Object.hasOwn(recognized.toolkit, tool.id));
   const tokens = foldQuery(query).split(" ").filter(Boolean);
   if (tokens.length === 0) return tools;
   return tools.filter((tool) => {

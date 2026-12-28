@@ -5,7 +5,7 @@ for (const [tool, field, change, expected] of [
   ["material-weight", "length", "2000", "15.7 kg"],
   ["threads", "engagement", "12", "M8 × 1.25"],
   ["profile-selector", "load", "1000", "IPE 100"],
-  ["pneumatic-flow", "bore", "60", "Ø60 / Ø20 mm"],
+  ["pneumatic-flow", "bore", "60", "Ø60 mm"],
 ]) {
   test(`design view for ${tool} updates and hides on invalid input`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });

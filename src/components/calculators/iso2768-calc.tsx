@@ -33,7 +33,6 @@ import {
   CopyResult,
   Note,
   ValidatedNumField,
-  parseNum,
   ResultGrid,
   SelectInput,
   SourceBadge,
@@ -65,8 +64,8 @@ const GEOMETRIC_META: EngineeringSourceMeta = {
   status: "withdrawn-legacy",
   checkedDate: "2026-09-17",
   validityRange: {
-    nl: "Tabellen 4-7, geometrische tolerantieklassen H/K/L",
-    en: "Tables 4-7, geometric tolerance classes H/K/L",
+    nl: "Tabellen 1-4, geometrische tolerantieklassen H/K/L",
+    en: "Tables 1-4, geometric tolerance classes H/K/L",
   },
   assumptions: {
     nl: "ISO 2768-2:1989 is ingetrokken. ISO 22081:2021 is het huidige algemene GPS-raamwerk dat deze vervangt — gebruik deze H/K/L-klassen alleen om bestaande tekeningen te interpreteren, niet voor nieuwe ontwerpen.",
@@ -85,8 +84,7 @@ const T = {
     invalidSizeCopy:
       "Lineaire en radius-/afschuiningstoleranties ontbreken: corrigeer de nominale maat.",
     invalidLegCopy: "Hoektolerantie ontbreekt: corrigeer de lengte van het kortste been.",
-    invalidLengthCopy:
-      "Lengteafhankelijke geometrische toleranties ontbreken: corrigeer de nominale lengte.",
+    invalidLengthCopy: "Rechtheid ontbreekt. Controleer de lijnlengte.",
     geoClassError: "Kies een geldige geometrische tolerantieklasse (H, K of L).",
     invalidGeoCopy: "Geometrische toleranties ontbreken: kies een geldige klasse (H, K of L).",
     classError: "Kies een geldige tolerantieklasse (f, m, c of v).",
@@ -111,16 +109,17 @@ const T = {
     geoZoneNote:
       "Deze waarden zijn de totale breedte van de tolerantiezone, geen ±afwijking — een vlakheid van 0,2 mm betekent dat het hele oppervlak binnen een zone van 0,2 mm dik moet liggen, niet ±0,2 mm rond een nominale waarde.",
     classLabel: "Klasse",
-    nominalLength: "Nominale lengte (mm)",
-    straightnessFlatness: "Rechtheid / vlakheid",
+    nominalLength: "Rechtheid · lijnlengte (mm)",
+    straightness: "Rechtheid",
+    flatness: "Vlakheid",
     perpendicularity: "Loodrechtheid",
     symmetry: "Symmetrie",
     runout: "Rondloop (onafh. van lengte)",
     thStraightness: "Rechtheid/vlakheid (mm)",
     thPerpendicularity: "Loodrechtheid (mm)",
     thSymmetry: "Symmetrie (mm)",
-    tables47Note:
-      "ISO 2768-2, Tabellen 4-7. Rondloop heeft één waarde per klasse, onafhankelijk van lengte.",
+    geometryTablesNote:
+      "ISO 2768-2, Tabellen 1-4. Rondloop heeft één waarde per klasse, onafhankelijk van lengte.",
     sourceBadge:
       "Tabelwaarden getranscribeerd van veelgebruikte, publiek gepubliceerde samenvattingen van ISO 2768-1/-2. Verifieer tegen de originele norm voor contractueel bindende tekeningen.",
     copyLinear: (size: string, cls: string, dev: string) =>
@@ -128,8 +127,8 @@ const T = {
     copyRadius: (dev: string) => `Radius/afschuining: ${dev} mm`,
     copyAngle: (leg: string, cls: string, angle: string) =>
       `Hoek (been ${leg} mm), klasse ${cls}: ${angle}`,
-    copyStraight: (len: string, cls: string, dev: string) =>
-      `Rechtheid/vlakheid (${len} mm), klasse ${cls}: totale zone ${dev} mm (geen ±)`,
+    copyForm: (name: string, len: string, cls: string, dev: string) =>
+      `${name} (${len} mm), klasse ${cls}: totale zone ${dev} mm (geen ±)`,
     copyPerp: (len: string, cls: string, dev: string) =>
       `Loodrechtheid (${len} mm), klasse ${cls}: totale zone ${dev} mm (geen ±)`,
     copySym: (len: string, cls: string, dev: string) =>
@@ -145,7 +144,7 @@ const T = {
     positiveInput: "Enter a valid number greater than 0.",
     invalidSizeCopy: "Linear and radius/chamfer tolerances omitted: correct the nominal size.",
     invalidLegCopy: "Angular tolerance omitted: correct the shortest leg length.",
-    invalidLengthCopy: "Length-dependent geometric tolerances omitted: correct the nominal length.",
+    invalidLengthCopy: "Straightness omitted. Check the line length.",
     geoClassError: "Select a valid geometric tolerance class (H, K or L).",
     invalidGeoCopy: "Geometric tolerances omitted: select a valid class (H, K or L).",
     classError: "Select a valid tolerance class (f, m, c or v).",
@@ -170,16 +169,17 @@ const T = {
     geoZoneNote:
       "These values are the total width of the tolerance zone, not a ± deviation — a flatness of 0.2 mm means the whole surface must lie within a 0.2 mm thick zone, not ±0.2 mm around a nominal value.",
     classLabel: "Class",
-    nominalLength: "Nominal length (mm)",
-    straightnessFlatness: "Straightness / flatness",
+    nominalLength: "Straightness · line length (mm)",
+    straightness: "Straightness",
+    flatness: "Flatness",
     perpendicularity: "Perpendicularity",
     symmetry: "Symmetry",
     runout: "Circular run-out (length-independent)",
     thStraightness: "Straightness/flatness (mm)",
     thPerpendicularity: "Perpendicularity (mm)",
     thSymmetry: "Symmetry (mm)",
-    tables47Note:
-      "ISO 2768-2, Tables 4-7. Circular run-out has one value per class, independent of length.",
+    geometryTablesNote:
+      "ISO 2768-2, Tables 1-4. Circular run-out has one value per class, independent of length.",
     sourceBadge:
       "Table values transcribed from commonly used, publicly published summaries of ISO 2768-1/-2. Verify against the original standard for contractually binding drawings.",
     copyLinear: (size: string, cls: string, dev: string) =>
@@ -187,8 +187,8 @@ const T = {
     copyRadius: (dev: string) => `Radius/chamfer: ${dev} mm`,
     copyAngle: (leg: string, cls: string, angle: string) =>
       `Angle (leg ${leg} mm), class ${cls}: ${angle}`,
-    copyStraight: (len: string, cls: string, dev: string) =>
-      `Straightness/flatness (${len} mm), class ${cls}: total zone ${dev} mm (not ±)`,
+    copyForm: (name: string, len: string, cls: string, dev: string) =>
+      `${name} (${len} mm), class ${cls}: total zone ${dev} mm (not ±)`,
     copyPerp: (len: string, cls: string, dev: string) =>
       `Perpendicularity (${len} mm), class ${cls}: total zone ${dev} mm (not ±)`,
     copySym: (len: string, cls: string, dev: string) =>
@@ -224,6 +224,10 @@ export function Iso2768Calc() {
   const geoClassError = validGeoClass === undefined ? t.geoClassError : undefined;
   const [geoLength, setGeoLength] = useState(normalizedSearch.get("gl") ?? "100");
 
+  // A legacy gl is a single length, not evidence for the other three features.
+  const [flat, setFlat] = useState(search.get("gf") ?? "");
+  const [perp, setPerp] = useState(search.get("gp") ?? "");
+  const [sym, setSym] = useState(search.get("gs") ?? "");
   useEffect(() => {
     const next = normalizeIso2768LegacyParams(search);
     next.set("lc", linearClass);
@@ -231,13 +235,21 @@ export function Iso2768Calc() {
     next.set("leg", legLength);
     next.set("gc", geoClass);
     next.set("gl", geoLength);
+    for (const [key, value] of [
+      ["gf", flat],
+      ["gp", perp],
+      ["gs", sym],
+    ]) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
     if (lookup && !deviation) next.delete("mode");
     else next.set("mode", mode);
     if (deviation) next.set("rev0", deviation);
     else next.delete("rev0");
     navigate({ search: next.toString(), hash }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linearClass, size, legLength, geoClass, geoLength, mode, deviation]);
+  }, [linearClass, size, legLength, geoClass, geoLength, flat, perp, sym, mode, deviation]);
 
   const parsedSize = parseQty(size);
   const sizeError =
@@ -280,18 +292,21 @@ export function Iso2768Calc() {
   const linearDev = linearRow && validLinearClass ? linearRow[validLinearClass] : null;
   const radiusDev = radiusRow && validLinearClass ? radiusRow[validLinearClass] : null;
 
-  const parsedLeg = parseNum(legLength);
+  const parsedLeg = parseQty(legLength);
   const legError = parsedLeg == null || parsedLeg <= 0 ? t.positiveInput : undefined;
   const leg = legError ? null : parsedLeg;
   const angularRow = leg != null ? lookupAngular(leg) : null;
   const angularDev = angularRow && validLinearClass ? angularRow[validLinearClass] : null;
 
-  const parsedLength = parseNum(geoLength);
-  const lengthError = parsedLength == null || parsedLength <= 0 ? t.positiveInput : undefined;
-  const gl = lengthError ? null : parsedLength;
-  const straightRow = gl != null ? lookupStraightnessFlatness(gl) : null;
-  const perpRow = gl != null ? lookupPerpendicularity(gl) : null;
-  const symRow = gl != null ? lookupSymmetry(gl) : null;
+  const straightRow = lookupStraightnessFlatness(parseQty(geoLength) ?? NaN);
+  const flatRow = lookupStraightnessFlatness(parseQty(flat) ?? NaN);
+  const perpRow = lookupPerpendicularity(parseQty(perp) ?? NaN);
+  const symRow = lookupSymmetry(parseQty(sym) ?? NaN);
+  const lengthHint = tr(
+    "Gebruik een lengte groter dan 0 t/m 3000 mm.",
+    "Use a length above 0 and up to 3000 mm.",
+  );
+  const lengthError = straightRow ? undefined : lengthHint;
 
   const copy = useMemo(() => {
     const lines: string[] = [];
@@ -308,20 +323,32 @@ export function Iso2768Calc() {
     if (geoClassError) lines.push(t.invalidGeoCopy);
     if (validGeoClass && straightRow)
       lines.push(
-        t.copyStraight(
+        t.copyForm(
+          t.straightness,
           geoLength,
           geoClass,
           numberFor(locale, fmtGeoZone, straightRow[validGeoClass]),
         ),
       );
+    if (validGeoClass && flatRow)
+      lines.push(
+        t.copyForm(
+          t.flatness,
+          flat,
+          geoClass,
+          numberFor(locale, fmtGeoZone, flatRow[validGeoClass]),
+        ),
+      );
+    for (const [label, value, row] of [
+      [t.flatness, flat, flatRow],
+      [t.perpendicularity, perp, perpRow],
+      [t.symmetry, sym, symRow],
+    ] as const)
+      if (value && !row) lines.push(label + " · " + lengthHint);
     if (validGeoClass && perpRow)
-      lines.push(
-        t.copyPerp(geoLength, geoClass, numberFor(locale, fmtGeoZone, perpRow[validGeoClass])),
-      );
+      lines.push(t.copyPerp(perp, geoClass, numberFor(locale, fmtGeoZone, perpRow[validGeoClass])));
     if (validGeoClass && symRow)
-      lines.push(
-        t.copySym(geoLength, geoClass, numberFor(locale, fmtGeoZone, symRow[validGeoClass])),
-      );
+      lines.push(t.copySym(sym, geoClass, numberFor(locale, fmtGeoZone, symRow[validGeoClass])));
     if (validGeoClass)
       lines.push(t.copyRunout(geoClass, numberFor(locale, fmtGeoZone, RUNOUT[validGeoClass])));
     if (validLinearClass && (linearRow || radiusRow || angularRow))
@@ -341,6 +368,10 @@ export function Iso2768Calc() {
     radiusRow,
     angularRow,
     straightRow,
+    flatRow,
+    flat,
+    perp,
+    sym,
     perpRow,
     symRow,
     geoClass,
@@ -636,6 +667,28 @@ export function Iso2768Calc() {
           </h2>
           <Note>{t.geoIntro}</Note>
           <Note>{t.geoZoneNote}</Note>
+          <figure className="mt-4 flex flex-wrap items-center gap-4 rounded-md border border-border p-3 text-sm text-muted">
+            <svg viewBox="0 0 202 108" width="202" aria-hidden="true">
+              <g fill="none" stroke="currentColor">
+                <path d="M42 14H192V74H42Z M42 62H54V74 M42 80V92 M192 80V92 M24 14H36 M24 74H36" />
+                <path stroke="var(--color-accent)" strokeWidth="2" d="M30 14V74 M42 86H192" />
+              </g>
+              <g textAnchor="middle" fill="currentColor" fontSize="14">
+                <text x="13" y="49">
+                  80
+                </text>
+                <text x="117" y="103">
+                  200
+                </text>
+              </g>
+            </svg>
+            <figcaption className="min-w-0 flex-1 basis-52">
+              {tr(
+                "Voorbeeld 80 × 200 mm. Neem voor vlakheid 200 mm en voor loodrechtheid 80 mm. De lange zijde is de referentie. Vul elke maat afzonderlijk in.",
+                "Example 80 × 200 mm. Use 200 mm for flatness and 80 mm for perpendicularity. The long side is the datum. Enter each dimension separately.",
+              )}
+            </figcaption>
+          </figure>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2 text-sm text-muted">
               <label htmlFor="iso2768-geo-class">{t.classLabel}</label>
@@ -671,14 +724,56 @@ export function Iso2768Calc() {
               error={lengthError}
               validateInitially={normalizedSearch.has("gl")}
             />
+            <ValidatedNumField
+              id="iso2768-flat"
+              label={tr("Vlakheid · langste zijde of Ø (mm)", "Flatness · longer side or Ø (mm)")}
+              value={flat}
+              onChange={setFlat}
+              error={flat && !flatRow ? lengthHint : undefined}
+              validateInitially={search.has("gf")}
+            />
+            <ValidatedNumField
+              id="iso2768-perp"
+              label={tr(
+                "Loodrechtheid · kortste zijde (mm)",
+                "Perpendicularity · shorter side (mm)",
+              )}
+              value={perp}
+              onChange={setPerp}
+              error={perp && !perpRow ? lengthHint : undefined}
+              validateInitially={search.has("gp")}
+            />
+            <ValidatedNumField
+              id="iso2768-sym"
+              label={tr(
+                "Symmetrie · lengte van te toetsen element (mm)",
+                "Symmetry · controlled feature length (mm)",
+              )}
+              value={sym}
+              onChange={setSym}
+              error={sym && !symRow ? lengthHint : undefined}
+              validateInitially={search.has("gs")}
+            />
+            <p className="self-end text-sm text-muted">
+              {tr(
+                "Bij symmetrie is het langste element de referentie. Bij gelijke lengte mag je een van beide kiezen.",
+                "For symmetry, use the longer feature as datum. At equal lengths either can serve as datum.",
+              )}
+            </p>
           </div>
           {validGeoClass && (
             <ResultGrid
               items={[
                 {
-                  label: t.straightnessFlatness,
+                  label: t.straightness,
                   value: straightRow
                     ? `${numberFor(locale, fmtGeoZone, straightRow[validGeoClass])} mm`
+                    : "—",
+                },
+                {
+                  label: t.flatness,
+                  value: flatRow
+                    ? `${numberFor(locale, fmtGeoZone, flatRow[validGeoClass])} mm`
                     : "—",
                 },
                 {
@@ -722,7 +817,7 @@ export function Iso2768Calc() {
                 {STRAIGHTNESS_FLATNESS_BANDS.map((b) => (
                   <tr
                     key={tr(b.label, b.label.replace(",", "."))}
-                    className={b === straightRow ? "is-active" : ""}
+                    className={b === straightRow || b === flatRow ? "is-active" : ""}
                   >
                     <th scope="row" className="normal-case">
                       {tr(b.label, b.label.replace(",", "."))}
@@ -791,7 +886,7 @@ export function Iso2768Calc() {
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-xs text-subtle">{t.tables47Note}</p>
+          <p className="mt-2 text-xs text-subtle">{t.geometryTablesNote}</p>
 
           <SourceBadge>{t.sourceBadge}</SourceBadge>
         </section>

@@ -187,7 +187,7 @@ export function ResultGrid({ items }: { items: { label: ReactNode; value: string
   );
 }
 
-export function CopyResult({ text }: { text: string }) {
+export function CopyResult({ text, label }: { text: string; label?: string }) {
   const { locale } = useLocale();
   const t = COMMON[locale];
   const [done, setDone] = useState(false);
@@ -209,7 +209,7 @@ export function CopyResult({ text }: { text: string }) {
         }}
       >
         {done ? <Check className="size-4" /> : <Copy className="size-4" />}
-        {done ? t.copied : t.copyResult}
+        {done ? t.copied : (label ?? t.copyResult)}
       </Button>
       {denied ? (
         <span role="status" className="text-sm text-muted">

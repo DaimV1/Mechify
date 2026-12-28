@@ -1,9 +1,10 @@
 import { DesignDrawing } from "./design-drawing";
 import { useState, type ReactNode, type ComponentProps } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useLocale } from "@/lib/i18n/locale-context";
 import {
   beamScreen,
+  catalogMass,
   boxInertia,
   countersink,
   material,
@@ -40,6 +41,8 @@ export function DesignTool({ id }: { id: string }) {
   const [values, setValues] = useState(() => new URLSearchParams(search));
   function change(key: string, v: string) {
     const next = new URLSearchParams(values);
+    if (id === "profile-selector" && ["height", "width", "wall", "family"].includes(key))
+      next.delete("mass");
     next.set(key, v);
     setValues(next);
     navigate({ search: next.toString(), hash }, { replace: true, preventScrollReset: true });
@@ -86,7 +89,7 @@ export function DesignTool({ id }: { id: string }) {
     inputs.push(label + " = " + item?.[1]);
     return item ? raw : fallback;
   }
-  function num(key: string, label: string, fallback: number, zero = false, integer = false) {
+  function num(key: string, label: string, fallback: number | "", zero = false, integer = false) {
     const raw = values.get(key) ?? String(fallback).replace(".", locale === "nl" ? "," : ".");
     const x = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(raw.trim())
       ? Number(raw.replace(",", "."))
@@ -190,6 +193,7 @@ export function DesignTool({ id }: { id: string }) {
       ["tube", t("Buis", "Round tube")],
       ["box", t("Koker", "Rectangular tube")],
       ["volume", t("Eigen volume", "Custom volume")],
+      ["catalog", t("Catalogusmassa", "Catalogue mass")],
     ]);
     const volume = shape === "volume";
     const byMass =
@@ -202,57 +206,82 @@ export function DesignTool({ id }: { id: string }) {
             : t("Lengte per stuk", "Length per part"),
         ],
       ]) === "dimension";
-    const preset = choice("material", t("Materiaal · kg/m³", "Material · kg/m³"), [
-      ["7850", t("Staal", "Steel") + " · 7850"],
-      ["2700", t("Aluminium", "Aluminium") + " · 2700"],
-      ["8000", t("RVS", "Stainless steel") + " · 8000"],
-      ["custom", t("Eigen waarde", "Custom")],
-    ]);
-    const density =
-      preset === "custom"
-        ? num("density", t("Dichtheid (kg/m³)", "Density (kg/m³)"), 7850)
-        : Number(preset);
-    const round = shape === "round" || shape === "tube";
-    const b = volume
-      ? 1
-      : num("b", round ? t("Buiten-Ø (mm)", "Outer Ø (mm)") : t("Breedte (mm)", "Width (mm)"), 100);
-    const h =
-      volume || round ? 1 : num("h", t("Hoogte (mm)", "Height (mm)"), shape === "plate" ? 10 : 50);
-    const wall =
-      shape === "tube" || shape === "box" ? num("wall", t("Wand (mm)", "Wall (mm)"), 3) : 0;
-    const quantity = num("qty", t("Aantal", "Quantity"), 1, false, true);
-    const v = byMass
-      ? num("mass", t("Totale massa (kg)", "Total mass (kg)"), 10)
-      : volume
-        ? num("volume", t("Volume per stuk (cm³)", "Volume per part (cm³)"), 1000)
+    if (shape === "catalog") {
+      const perMetre = num("perMetre", t("Catalogusmassa (kg/m)", "Catalogue mass (kg/m)"), "");
+      const quantity = num("qty", t("Aantal", "Quantity"), 1, false, true);
+      const v = byMass
+        ? num("mass", t("Totale massa (kg)", "Total mass (kg)"), 10)
         : num("length", t("Lengte per stuk (mm)", "Length per part (mm)"), 1000);
-    const area = volume ? 1000 : sectionArea(shape, b, h, wall);
-    const a = area && material(area, density, quantity, byMass, v);
-    if (a) {
-      add(t("Totale massa", "Total mass"), a.kg, "kg");
-      if (byMass)
-        add(
-          volume
-            ? t("Volume per stuk", "Volume per part")
-            : t("Lengte per stuk", "Length per part"),
-          a.length,
-          volume ? "cm³" : "mm",
-        );
-      add(t("Gewichtskracht", "Weight force"), a.weight, "N");
-      add(t("Totaal volume", "Total volume"), a.volume / 1000, "cm³");
-      if (!volume) add(t("Doorsnede", "Section area"), area, "mm²");
-      if (byMass) results.unshift(...results.splice(1, 1));
-      geometry = { kind: "mass", byMass, shape, b, h, wall, quantity, length: a.length };
-    } else
-      warning = t(
-        "Twee keer de wanddikte moet kleiner zijn dan elke buitenmaat.",
-        "Twice the wall must be smaller than each outer dimension.",
+      const a = catalogMass(perMetre, quantity, byMass, v);
+      if (a) {
+        if (byMass) add(t("Lengte per stuk", "Length per part"), a.length);
+        add(t("Totale massa", "Total mass"), a.kg, "kg");
+        add(t("Gewichtskracht", "Weight force"), a.weight, "N");
+      } else failed = true;
+      formula = "m = (kg/m) × L [mm] × n / 1000";
+      note = t(
+        "Gebruik de massa per meter van het gekozen handelsprofiel. Geen correctie voor bewerkingen.",
+        "Use the selected profile’s mass per metre. No allowance for machining.",
       );
-    formula = "m = ρV · F = m × 9.80665 m/s²";
-    note = t(
-      "Indicatieve dichtheden. Controleer de legering en werkelijke afmetingen. Scherpe hoeken, geen uitsparingen.",
-      "Approximate densities. Check alloy and actual dimensions. Sharp corners, no cut-outs.",
-    );
+    } else {
+      const preset = choice("material", t("Materiaal · kg/m³", "Material · kg/m³"), [
+        ["7850", t("Staal", "Steel") + " · 7850"],
+        ["2700", t("Aluminium", "Aluminium") + " · 2700"],
+        ["8000", t("RVS", "Stainless steel") + " · 8000"],
+        ["custom", t("Eigen waarde", "Custom")],
+      ]);
+      const density =
+        preset === "custom"
+          ? num("density", t("Dichtheid (kg/m³)", "Density (kg/m³)"), 7850)
+          : Number(preset);
+      const round = shape === "round" || shape === "tube";
+      const b = volume
+        ? 1
+        : num(
+            "b",
+            round ? t("Buiten-Ø (mm)", "Outer Ø (mm)") : t("Breedte (mm)", "Width (mm)"),
+            100,
+          );
+      const h =
+        volume || round
+          ? 1
+          : num("h", t("Hoogte (mm)", "Height (mm)"), shape === "plate" ? 10 : 50);
+      const wall =
+        shape === "tube" || shape === "box" ? num("wall", t("Wand (mm)", "Wall (mm)"), 3) : 0;
+      const quantity = num("qty", t("Aantal", "Quantity"), 1, false, true);
+      const v = byMass
+        ? num("mass", t("Totale massa (kg)", "Total mass (kg)"), 10)
+        : volume
+          ? num("volume", t("Volume per stuk (cm³)", "Volume per part (cm³)"), 1000)
+          : num("length", t("Lengte per stuk (mm)", "Length per part (mm)"), 1000);
+      const area = volume ? 1000 : sectionArea(shape, b, h, wall);
+      const a = area && material(area, density, quantity, byMass, v);
+      if (a) {
+        add(t("Totale massa", "Total mass"), a.kg, "kg");
+        if (byMass)
+          add(
+            volume
+              ? t("Volume per stuk", "Volume per part")
+              : t("Lengte per stuk", "Length per part"),
+            a.length,
+            volume ? "cm³" : "mm",
+          );
+        add(t("Gewichtskracht", "Weight force"), a.weight, "N");
+        add(t("Totaal volume", "Total volume"), a.volume / 1000, "cm³");
+        if (!volume) add(t("Doorsnede", "Section area"), area, "mm²");
+        if (byMass) results.unshift(...results.splice(1, 1));
+        geometry = { kind: "mass", byMass, shape, b, h, wall, quantity, length: a.length };
+      } else
+        warning = t(
+          "Twee keer de wanddikte moet kleiner zijn dan elke buitenmaat.",
+          "Twice the wall must be smaller than each outer dimension.",
+        );
+      formula = "m = ρV · F = m × 9.80665 m/s²";
+      note = t(
+        "Indicatieve dichtheden. Controleer de legering en werkelijke afmetingen. Scherpe hoeken, geen uitsparingen.",
+        "Approximate densities. Check alloy and actual dimensions. Sharp corners, no cut-outs.",
+      );
+    }
   } else if (id === "threads") {
     const reverse =
       choice("solve", t("Zoeken op", "Look up by"), [
@@ -310,8 +339,8 @@ export function DesignTool({ id }: { id: string }) {
       );
     formula = "n = L/P · h = (D − d)/(2 tan(α/2))";
     note = t(
-      "Acht grove maten M3–M16. Voor snijtappen, niet voor vormtappen. Controleer tap, materiaal en schroefkop. Geen sterktetoets.",
-      "Eight coarse sizes M3–M16. For cutting taps only. Check tap, material and screw head. Engagement geometry only.",
+      "Grove maten M3, M4, M5, M6, M8, M10, M12 en M16. Voor snijtappen, niet voor vormtappen. Controleer tap, materiaal en schroefkop. Geen sterktetoets.",
+      "Coarse sizes M3, M4, M5, M6, M8, M10, M12 and M16. For cutting taps only. Check tap, material and screw head. Engagement geometry only.",
     );
     source = ["ARNELL · M3–M16", "https://b2b.arnell.de/en/lp/tap-drill-size-chart-metric"];
   } else if (id === "profile-selector") {
@@ -331,8 +360,16 @@ export function DesignTool({ id }: { id: string }) {
     const limit = num("limit", t("Doorbuigingsgrens (mm)", "Deflection limit (mm)"), 2);
     const load = reverse ? 1 : num("load", t("Middenlast (N)", "Midspan load (N)"), 3000);
     const entries = family === "HEA" ? profiles.HEA : profiles.IPE;
-    const target = beamScreen(span, e, limit, load, 1);
-    if (!reverse && target) add(t("Vereist I", "Required I"), target.required, "mm⁴");
+    const weightOn =
+      choice("self", t("Eigengewicht", "Self-weight"), [
+        ["off", t("Buiten beschouwing", "Excluded")],
+        [
+          "on",
+          box
+            ? t("Eigen massa invoeren", "Enter linear mass")
+            : t("Catalogusmassa", "Catalogue mass"),
+        ],
+      ]) === "on";
     const size =
       reverse && !box
         ? Number(
@@ -344,14 +381,28 @@ export function DesignTool({ id }: { id: string }) {
           )
         : 0;
     const profile = entries.find((x) =>
-      reverse ? x.size === size : x.i >= (target?.required ?? Infinity),
+      reverse
+        ? x.size === size
+        : (beamScreen(span, e, limit, load, x.i, weightOn ? x.mass : 0)?.deflection ?? Infinity) <=
+          limit,
     );
     const width = box ? num("width", t("Breedte (mm)", "Width (mm)"), 50) : 0;
     const height = box ? num("height", t("Verticale hoogte (mm)", "Vertical depth (mm)"), 100) : 0;
     const wall = box ? num("wall", t("Wand (mm)", "Wall (mm)"), 4) : 0;
     const inertia = box ? boxInertia(width, height, wall) : profile?.i;
-    const a = inertia && beamScreen(span, e, limit, load, inertia);
-    if (a) {
+    const mass = weightOn
+      ? box
+        ? num("mass", t("Massa per meter (kg/m)", "Linear mass (kg/m)"), "")
+        : profile?.mass
+      : 0;
+    const a = inertia && beamScreen(span, e, limit, load, inertia, mass);
+    if (a && a.maxLoad <= 0)
+      warning = t(
+        "Eigengewicht bereikt of overschrijdt de grens. Geen ruimte voor een extra middenlast.",
+        "Self-weight reaches or exceeds the limit. No capacity for an added midspan load.",
+      );
+    else if (a) {
+      if (!reverse) add(t("Vereist I", "Required I"), a.required, "mm⁴");
       if (profile && !box)
         results.unshift({ label: t("Profiel", "Section"), value: family + " " + profile.size });
       add("I", inertia, "mm⁴");
@@ -359,6 +410,13 @@ export function DesignTool({ id }: { id: string }) {
       add(t("Last bij grens", "Load at limit"), a.maxLoad, "N");
       if (reverse) results.unshift(...results.splice(-1));
       else if (box) results.unshift(...results.splice(2, 1));
+      const depth = box ? height : profile!.height;
+      const moment = span * ((reverse ? a.maxLoad : load) / 4 + a.weight / 8);
+      add(t("Buigspanning", "Bending stress"), (moment * depth) / (2 * inertia), "MPa");
+      if (weightOn) {
+        add(t("Massa per meter", "Linear mass"), mass!, "kg/m");
+        add(t("Eigengewicht totaal", "Total self-weight"), a.weight, "N");
+      }
       geometry = {
         kind: "beam",
         reverse,
@@ -383,10 +441,10 @@ export function DesignTool({ id }: { id: string }) {
             "Geen profiel in de geselecteerde reeks voldoet.",
             "No section in this series meets the limit.",
           );
-    formula = "δ = FL³/(48EI)";
+    formula = "δ = (F + 5W/8)L³/(48EI) · σ = (FL/4 + WL/8)h/(2I)";
     note = t(
-      "Vrij opgelegd, middenlast, sterke as voor IPE/HEA t/m 300. Koker met scherpe hoeken. Kleine doorbuiging, zonder eigengewicht of afschuifvervorming. Toets sterkte en stabiliteit apart.",
-      "Simply supported, midspan point load, strong axis for IPE/HEA up to 300. Sharp-corner tube. Small deflection, excluding self-weight and shear deformation. Check strength and stability separately.",
+      "Vrij opgelegd, middenlast, sterke as voor IPE/HEA t/m 300. Koker met scherpe hoeken. Selectie op kleine doorbuiging. W is het verdeelde eigengewicht (totaal in N, g = 9,80665 m/s²) of nul. Zonder afschuifvervorming. Controleer sterkte, knik en kip apart.",
+      "Simply supported, midspan point load, strong axis for IPE/HEA up to 300. Sharp-corner tube. Selection by small deflection. W is distributed self-weight (total in N, g = 9.80665 m/s²) or zero. Excludes shear deformation. Check strength, buckling and lateral torsional stability separately.",
     );
     if (!box)
       source =
@@ -414,7 +472,7 @@ export function DesignTool({ id }: { id: string }) {
         ["retract", t("In", "Retract")],
       ]) === "retract";
     const bore = num("bore", t("Boring (mm)", "Bore (mm)"), 50);
-    const rod = num("rod", t("Stang Ø (mm)", "Rod Ø (mm)"), 20);
+    const rod = retract ? num("rod", t("Stang Ø (mm)", "Rod Ø (mm)"), 20) : 0;
     const stroke = num("stroke", t("Slag (mm)", "Stroke (mm)"), 200);
     const p = num("pressure", t("Kamerdruk (bar overdruk)", "Chamber pressure (bar gauge)"), 6);
     const a = strokeFlow(
@@ -436,6 +494,7 @@ export function DesignTool({ id }: { id: string }) {
       add(t("Slagtijd", "Stroke time"), a.time, "s");
       if (mode === "duration") results.unshift(...results.splice(2, 1));
       if (mode === "speed") results.unshift(...results.splice(1, 1));
+      add(t("Debiet bij kamerdruk", "Flow at chamber pressure"), a.chamberFlow, "L/min");
       add(t("Vrije lucht per slag", "Free air per stroke"), a.litres, "L");
       add(t("Werkzaam oppervlak", "Effective area"), a.area, "mm²");
       geometry = { kind: "air", bore, rod, retract, stroke, pressure: p };
@@ -467,7 +526,17 @@ export function DesignTool({ id }: { id: string }) {
           {valid && results.length > 0 && <ResultGrid items={results} />}
           <p className="mt-4 font-mono text-sm text-accent">{formula}</p>
           <p className="mt-3 text-sm text-muted">{note}</p>
+          {id === "threads" && (
+            <Link className="block mt-3 text-accent" to="/calculators/thread-id">
+              {t("Fijne draad en andere draadsoorten →", "Fine threads and other series →")}
+            </Link>
+          )}
           {source && <SourceLink href={source[1]}>{source[0]}</SourceLink>}
+          {id === "profile-selector" && source?.[0] === "Eurocode Applied · IPE" && (
+            <SourceLink href="https://sections.arcelormittal.com/repository2/Sections/Sections_MB_ArcelorMittal_FR_EN_DE_V2026-3.pdf#page=52">
+              ArcelorMittal · IPE (kg/m)
+            </SourceLink>
+          )}
           <div className="flex flex-wrap gap-3">
             {valid && results.length > 0 && (
               <CopyResult

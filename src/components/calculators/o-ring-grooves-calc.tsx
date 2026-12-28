@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   computeOringGroove,
+  validOringGap,
   fmtOring,
   SEAL_TYPES,
   STANDARD_CORDS,
@@ -65,7 +66,7 @@ const T = {
   nl: {
     heading: "Voorontwerp O-ringgroef bij koorddiameter",
     intro:
-      "Groefdiepte = koord × (1 − squeeze%). Groefbreedte = koord × breedtefactor (ruimte voor volumeverplaatsing en thermische uitzetting).",
+      "Gesloten hoogte H = koord × (1 − squeeze%). Groefdiepte t = H − eenzijdige radiale spleet. Axiaal geldt t = H bij vlakcontact. Groefbreedte = koord × breedtefactor (ruimte voor volumeverplaatsing en thermische uitzetting).",
     cordDiameter: "Koorddiameter (mm)",
     direction: "Richting",
     radial: "Radiaal (as/boring)",
@@ -107,7 +108,7 @@ const T = {
   en: {
     heading: "Preliminary O-ring groove design at cord diameter",
     intro:
-      "Groove depth = cord × (1 − squeeze%). Groove width = cord × width factor (room for volume displacement and thermal expansion).",
+      "Closed height H = cord × (1 − squeeze%). Groove depth t = H − one-sided radial clearance. For closed axial faces t = H. Groove width = cord × width factor (room for volume displacement and thermal expansion).",
     cordDiameter: "Cord diameter (mm)",
     direction: "Direction",
     radial: "Radial (shaft/bore)",
@@ -182,6 +183,10 @@ export function OringGroovesCalc() {
   const sealLabel = (s: { label: string; labelEn: string }) =>
     locale === "nl" ? s.label : s.labelEn;
   const [squeeze, setSqueeze] = useState(search.get("sq") ?? (seal ? String(seal.default) : ""));
+  const [gap, setGap] = useState(search.get("gap") ?? "0");
+  const gapValue = direction === "radiaal" ? (parseQty(gap) ?? NaN) : 0;
+  const heightLabel = tr("Gesloten hoogte H", "Closed height H");
+  const gapLabel = tr("Radiale spleet per zijde", "Radial clearance per side");
   const [widthFactor, setWidthFactor] = useState(search.get("wf") ?? "1.4");
 
   useEffect(() => {
@@ -197,9 +202,10 @@ export function OringGroovesCalc() {
     next.set("seal", sealType);
     next.set("sq", squeeze);
     next.set("wf", widthFactor);
+    next.set("gap", gap);
     navigate({ search: `?${next}`, hash: location.hash }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cord, direction, sealType, squeeze, widthFactor, mode, depth, width]);
+  }, [cord, direction, sealType, squeeze, widthFactor, mode, depth, width, gap]);
 
   function onSealType(id: SealType) {
     setSealType(id);
@@ -216,9 +222,19 @@ export function OringGroovesCalc() {
       : "Choose a supported cord diameter.";
   const squeezeVal = parseNum(squeeze);
   const widthFactorVal = parseNum(widthFactor) ?? NaN;
+  const invalidGap =
+    !(gapValue >= 0) ||
+    !!(
+      cordValid &&
+      cordVal &&
+      squeezeVal != null &&
+      squeezeVal >= 0 &&
+      squeezeVal < 100 &&
+      !validOringGap(cordVal * (1 - squeezeVal / 100), gapValue)
+    );
   const resultCandidate =
     cordValid && cordVal != null && squeezeVal != null
-      ? computeOringGroove(cordVal, squeezeVal, widthFactorVal)
+      ? computeOringGroove(cordVal, squeezeVal, widthFactorVal, gapValue)
       : null;
   const widthError =
     !Number.isFinite(widthFactorVal) || widthFactorVal <= 1
@@ -284,7 +300,7 @@ export function OringGroovesCalc() {
       });
     const fillText =
       percent(fill) === "100" && fill !== 100 ? (fill > 100 ? ">100" : "<100") : percent(fill);
-    const depthLabel = direction === "radiaal" ? t.depthRadial : t.depthAxial;
+    const depthLabel = heightLabel;
     const summary = [
       tr("Bestaande groef", "Existing groove"),
       t.copy(
@@ -332,10 +348,12 @@ export function OringGroovesCalc() {
         sealLabel(seal),
         squeeze,
         depthLabel,
-        numberFor(locale, fmtOring, result.depth),
+        numberFor(locale, fmtOring, result.depth, result.depth < 0.005 ? 8 : 2),
         numberFor(locale, fmtOring, result.width),
         formatFill(locale, result.fillPercent),
       ),
+      heightLabel + " = " + numberFor(locale, fmtOring, result.height) + " mm",
+      ...(direction === "radiaal" ? [gapLabel + " = " + formatQty(gapValue, locale) + " mm"] : []),
       t.estimate,
       ...(outOfRange
         ? [t.outOfRange(squeeze, seal.squeezeMin, seal.squeezeMax, sealLabel(seal))]
@@ -343,7 +361,18 @@ export function OringGroovesCalc() {
       metaCopyLine(ORING_META, locale),
     ].join("\n");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [result, cord, sealType, squeeze, direction, locale, outOfRange]);
+  }, [
+    result,
+    cord,
+    sealType,
+    squeeze,
+    direction,
+    locale,
+    outOfRange,
+    heightLabel,
+    gapLabel,
+    gapValue,
+  ]);
 
   return (
     <>
@@ -455,7 +484,7 @@ export function OringGroovesCalc() {
           {checking && (
             <>
               <ValidatedNumField
-                label={tr("Effectieve groefdiepte (mm)", "Effective groove depth (mm)")}
+                label={heightLabel + " (mm)"}
                 id="oring-depth-check"
                 value={depth}
                 onChange={setDepth}
@@ -474,6 +503,16 @@ export function OringGroovesCalc() {
           )}
           {design && (
             <>
+              {direction === "radiaal" && (
+                <Field label={gapLabel + " (mm)"}>
+                  <NumInput
+                    id="oring-gap"
+                    value={gap}
+                    onChange={setGap}
+                    aria-invalid={invalidGap}
+                  />
+                </Field>
+              )}
               <Field label={seal ? t.squeeze(seal.squeezeMin, seal.squeezeMax) : "Squeeze %"}>
                 <NumInput id="oring-squeeze" value={squeeze} onChange={setSqueeze} />
               </Field>
@@ -493,7 +532,12 @@ export function OringGroovesCalc() {
           checkResult()
         ) : !design || cordError || widthError || !seal || !directionValid ? null : !result ? (
           <p className="mt-5 text-sm text-muted" role="status">
-            {t.fillValid}
+            {invalidGap
+              ? tr(
+                  "Vul een spleet van 0 tot minder dan de gesloten hoogte in.",
+                  "Enter clearance from zero to less than the closed height.",
+                )
+              : t.fillValid}
           </p>
         ) : (
           <>
@@ -511,8 +555,9 @@ export function OringGroovesCalc() {
               items={[
                 {
                   label: direction === "radiaal" ? t.depthRadial : t.depthAxial,
-                  value: `${numberFor(locale, fmtOring, result.depth)} mm`,
+                  value: `${numberFor(locale, fmtOring, result.depth, result.depth < 0.005 ? 8 : 2)} mm`,
                 },
+                { label: heightLabel, value: numberFor(locale, fmtOring, result.height) + " mm" },
                 { label: t.grooveWidth, value: `${numberFor(locale, fmtOring, result.width)} mm` },
                 {
                   label: t.fillPercent,
@@ -541,6 +586,7 @@ export function OringGroovesCalc() {
           <OringGroove
             kind={direction === "axiaal" ? "axial" : "radial"}
             t={result?.depth}
+            height={result?.height}
             b={result?.width}
           />
         </SchemaPanel>
@@ -569,13 +615,19 @@ export function OringGroovesCalc() {
               </thead>
               <tbody>
                 {STANDARD_CORDS.map((c) => {
-                  const r = seal ? computeOringGroove(c, seal.default, widthFactorVal) : null;
+                  const r = seal
+                    ? computeOringGroove(c, seal.default, widthFactorVal, gapValue)
+                    : null;
                   return (
                     <tr key={c} className={cordVal === c ? "is-active" : ""}>
                       <th scope="row" className="normal-case">
                         {c.toFixed(2)}
                       </th>
-                      <td>{r ? `${numberFor(locale, fmtOring, r.depth)} mm` : "—"}</td>
+                      <td>
+                        {r
+                          ? `${numberFor(locale, fmtOring, r.depth, r.depth < 0.005 ? 8 : 2)} mm`
+                          : "—"}
+                      </td>
                       <td>{r ? `${numberFor(locale, fmtOring, r.width)} mm` : "—"}</td>
                       <td className={r?.overfilled ? "text-danger" : undefined}>
                         {r

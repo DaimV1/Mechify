@@ -45,10 +45,18 @@ export function driveQueryNumber(n: number): string {
 export function ratioResult(v: Values) {
   const i = value(v.ratio, "verhouding");
   if (!i) throw Error("De verhouding moet groter zijn dan nul.");
+  const eta = value(v.efficiency, "rendement", 0, 100);
+  if (!eta) throw Error("Rendement moet groter zijn dan nul.");
   return {
     speed: value(v.speed, "toerental") / i,
-    torque: (value(v.torque, "koppel") * i * value(v.efficiency, "rendement", 0, 100)) / 100,
+    torque: (value(v.torque, "koppel") * i * eta) / 100,
   };
+}
+export function transmissionPower(v: Values) {
+  const ratio = ratioResult(v);
+  const input = driveResult("power", v);
+  const output = driveResult("power", { speed: String(ratio.speed), torque: String(ratio.torque) });
+  return { input, output, loss: (input * (100 - value(v.efficiency, "rendement", 0, 100))) / 100 };
 }
 export function forceResult(v: Values) {
   const p = value(v.pressure, "druk", 0, 1000) * 0.1,

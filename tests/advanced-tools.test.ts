@@ -58,9 +58,14 @@ test("Close-coiled spring, k=10 N/mm, linear elastic point and Wahl stress", () 
   );
 });
 test("Weld force is converted from kN and uses total effective throat area", () => {
-  check("weld", "shear", { load: "12", throat: "4", length: "100" }, { area: 400, shear: 30 });
-  check("weld", "throat", { load: "12", shear: "30", length: "100" }, { throat: 4 });
-  check("weld", "length", { load: "12", shear: "30", throat: "4" }, { length: 100 });
+  check(
+    "weld",
+    "shear",
+    { welds: "1", load: "12", throat: "4", length: "100" },
+    { area: 400, shear: 30 },
+  );
+  check("weld", "throat", { welds: "1", load: "12", shear: "30", length: "100" }, { throat: 4 });
+  check("weld", "length", { welds: "1", load: "12", shear: "30", throat: "4" }, { length: 100 });
 });
 test("Conveyor conserves drum work, separates upstream losses and inverts speed", () => {
   const base = {
@@ -116,12 +121,19 @@ test("Thermal growth respects signs, differential closing, coefficient units and
     "length",
   );
 });
-test("All targets work by default and reject malformed URLs or missing fields", () => {
+test("All targets work with design limits and reject malformed URLs or missing fields", () => {
   for (const [id, m] of Object.entries(advancedModels)) {
     assert.equal(evaluateAdvanced(id, "constructor", {}).error, "mode");
     for (const target of m.targets) {
       const { inputs, outputs } = fieldKeys(id, target);
       const raw = Object.fromEntries(inputs.map((k) => [k, String(m.fields[k][3])]));
+      if (
+        (id === "weld" && target !== "shear") ||
+        (id === "combined-shaft" && target === "diameter")
+      ) {
+        assert.equal(evaluateAdvanced(id, target, raw).result, undefined);
+        raw[id === "weld" ? "shear" : "stress"] = "50";
+      }
       const { result } = evaluateAdvanced(id, target, raw);
       assert.ok(result);
       for (const k of outputs) assert.ok(Number.isFinite(result[k]));

@@ -65,7 +65,8 @@ const T = {
     grooveWidth: "Groefbreedte",
     edge: "Minimale randafstand Y",
     grooveDepth: "Groefdiepte (nominale referentie)",
-    widthLimit: "W is de minimumbreedte. Deze bron geeft geen bovengrens voor de groefbreedte.",
+    widthLimit:
+      "W is de minimumbreedte. Er is geen bovengrens bekend. Controleer de toegestane axiale speling en de fabrikanttekening vóór montage.",
     verified: "Geverifieerd t.o.v. fabrikant-datasheet.",
     notVerified:
       "Niet geverifieerd — controleer tegen DIN 471/472 of de fabrikantcatalogus vóór productie.",
@@ -98,7 +99,7 @@ const T = {
     edge: "Minimum edge margin Y",
     grooveDepth: "Groove depth (nominal reference)",
     widthLimit:
-      "W is the minimum width. This source does not establish an upper groove-width limit.",
+      "W is the minimum width. No upper limit is known. Check allowable axial play and the manufacturer’s drawing before assembly.",
     verified: "Verified against a manufacturer datasheet.",
     notVerified:
       "Not verified — confirm against DIN 471/472 or the manufacturer catalog before production.",
@@ -415,7 +416,7 @@ export function SeegerGroovesCalc() {
                       : tooNarrow
                         ? tr("Te smal", "Too narrow")
                         : source.widthMinimumSource
-                          ? tr("Minimum gehaald", "Minimum met")
+                          ? tr("Alleen minimum getoetst", "Only the minimum checked")
                           : tr("Geen tolerantie bekend", "Tolerance unknown")) +
                     " · " +
                     widthText(locale, groove) +

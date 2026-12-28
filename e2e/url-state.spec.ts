@@ -25,7 +25,7 @@ test.describe("URL state persistence", () => {
 test("edges: custom-angle flat pattern survives a shared URL", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/tools/edges?ba_t=2&ba_r=2&ba_a=60&ba_l1=30&ba_l2=30", {
+  await page.goto("/tools/edges?k=0.4&ba_t=2&ba_r=2&ba_a=60&ba_l1=30&ba_l2=30", {
     waitUntil: "networkidle",
   });
   const extra = page.locator("details").filter({ has: page.locator("#edge-angle") });
@@ -42,7 +42,7 @@ test("edges: custom-angle flat pattern survives a shared URL", async ({ page }) 
 test("edges: incomplete and impossible legs omit flat length and survive reload", async ({
   page,
 }) => {
-  await page.goto("/tools/edges?ba_t=2&ba_r=2&ba_a=90&ba_l1=30&ba_l2=30");
+  await page.goto("/tools/edges?k=0.4&ba_t=2&ba_r=2&ba_a=90&ba_l1=30&ba_l2=30");
   const extra = page.locator("details").filter({ has: page.locator("#edge-angle") });
   await extra.locator(":scope > summary").click();
   await expect(extra).toContainText("56,4 mm");
